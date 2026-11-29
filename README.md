@@ -13,7 +13,15 @@ Rohrnetz zeichnen, Dimensionen, Druckverluste, Pumpe und hydraulischen Abgleich 
 1. [`OpenTGA.html`](OpenTGA.html) herunterladen (Button „Download raw file“).
 2. Doppelklick: die Datei öffnet sich im Browser. Kein Internet und keine Installation nötig.
 
-### Was es kann (Version 0.8)
+### Was es kann (Version 0.9)
+- **Ebenen je Gewerk:** Architektur, Heizung, Trinkwasser, Abwasser, Lüftung, Elektro, Brandschutz, Außenanlagen, Allgemein – jede mit Unterebenen (z. B. Heizleitungen, Heizkörper, Wärmeerzeuger) ein-/ausschaltbar; gilt für 2D, 3D und DXF (ausgeschaltete Layer im DXF „aus“) und wird mit dem Projekt gespeichert.
+- **Lesbarer Plan:** Schrift wächst und schrumpft mit dem Zoom wie Planschrift (1:50), Texte überdecken sich nicht; **Raumstempel** (Nr., Name, NGF, Umfang, lichte Höhe, Bodenbelag, Temperatur, Heizlast); **Nordpfeil**; Wandtypen AW1/IW1 am Bauteil und Legende der Aufbauten mit Schraffur und U-Wert.
+- **Treppe nach DIN 18065** (zweiläufig mit Podest oder gerade): Grenzmaße werden geprüft, Lauflinie und Schnittdarstellung im Plan, Deckenloch und Geländer, 3D.
+- **Heizkörper an der Wand** (Typ 22, 40 mm Wandabstand), Anschluss **aus der Wand** über Hahnblock – keine Leitung läuft sichtbar über den Boden; in 3D werden Leitungen im Fußbodenaufbau des Obergeschosses mit dem Geschoss ausgeblendet.
+- **Brandschutz:** Gebäudeklasse (MBO § 2), 1. Rettungsweg je Raum (Treppe → Ausgang) mit Länge, 2. Rettungsweg über Rettungsfenster (lichte Öffnung ≥ 0,90 × 1,20 m, Brüstung ≤ 1,20 m, MBO § 37), Rauchwarnmelder (Schlafräume, Kinderzimmer, Flure der Rettungswege; ≥ 0,5 m von Wand und Leuchte), Zugang Feuerwehr ≥ 1,25 m und Anleiterstellen (≤ 8 m Brüstungshöhe), Absperrungen Wasser/Strom, Sammelstelle.
+- **Lageplan mit Grundstücksentwässerung:** Grundstück, Straße, öffentlicher SW- und RW-Kanal, Grundleitungen mit Gefälle und frostfreier Überdeckung, Kontrollschacht DN 1000 direkt hinter der Grundstücksgrenze (≤ 15 m zum Kanal), Anschlusskanal, Absturz, Höhen (Deckel, Sohle), Regenwasser mit Fallrohren und eigenem Schacht, Versorgungsleitungen zur Mehrsparten-Hauseinführung, Rückstauebene, Prüfung Fettabscheider.
+- **Echte Produkte als Referenz:** Geberit Duofix (WC), Zehnder ComfoAir Q350 (KWL), Vaillant aroTHERM plus VWL 75/6 A (Außeneinheit), Vaillant uniSTOR plus VIH RW 200/2 B, Reflex N 25, Zählerschrank 1 Zählerplatz + Verteiler mit APZ – mit Maßen aus den Datenblättern.
+- **Platzprüfung:** Objekte, Geräte, Heizkörper, Treppe, Türaufschläge und Bedienflächen (1,20 m vor Zählerschrank und Hauseinführung) dürfen sich nicht überlagern.
 - **Kollisionsfreie Haustechnik:** alle Leitungen werden auf einem Raster trassiert, das Wände (nur rechtwinklig durchquert), Schächte, Vorwände und alle anderen Gewerke kennt; danach 3D-Kollisionsprüfung aller Leitungen mit Dämmung (Mindestabstand 10 mm). Installationsebenen wie in der Praxis: Heizung und Trinkwasser im Fußbodenaufbau auf der Rohdecke (Kreuzungen übereinander, Aufbauhöhe wird geprüft), Grundleitungen unter der Bodenplatte im Sandbett, Lüftung in der abgehängten Decke der Nebenräume mit Ventilen über den Türen.
 - **Formteile wie beim Monteur:** Lüftungsbögen mit Radius, Abwasser nur mit 45°-Bögen und 45°-Abzweigen, Fallrohrfuß, Pressfittings, Kreuzungsbögen, Geruchsverschlüsse, Reinigungsöffnungen.
 - **Befestigung:** Gewindestangen mit Rohrschellen an der Decke, Wandschellen an Fall- und Steigleitungen, Rohrhalter auf der Rohdecke, Sandbettung, Heizkörperkonsolen, Vorwandelemente mit Montagerahmen, Schachtverkleidung – mit Stückliste.
@@ -40,7 +48,7 @@ Rohrnetz zeichnen, Dimensionen, Druckverluste, Pumpe und hydraulischen Abgleich 
 - Oberfläche Deutsch, Russisch, Englisch; Desktop und Handy; heller und dunkler Modus.
 
 ### Grenzen dieser Version
-Noch nicht enthalten: Elektro, Brandschutz, Regenwasser (siehe Roadmap). Die Haustechnik wird automatisch und vereinfacht trassiert; einzelne Leitungen sind noch nicht frei editierbar. Nur verzweigte Zweirohr-Heizungsnetze (keine Ringe). Die Simulation ist ein vereinfachtes Modell für Verständnis und Varianten, kein Nachweis. ζ-Werte, Heizlast und Rohrmaße sind Richtwerte: **vor dem Einsatz in echten Projekten prüfen.** DWG wird nicht direkt gelesen, bitte als DXF speichern. Plan: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Lage und Tiefe von Kanal und Leitungen im Lageplan sind schematisch (Werte des Netzbetreibers eintragen); Brandschutz ist eine Planungshilfe für Wohngebäude der Gebäudeklassen 1–2, kein Brandschutznachweis. Die Haustechnik wird automatisch und vereinfacht trassiert; einzelne Leitungen sind noch nicht frei editierbar. Nur verzweigte Zweirohr-Heizungsnetze (keine Ringe). Die Simulation ist ein vereinfachtes Modell für Verständnis und Varianten, kein Nachweis. ζ-Werte, Heizlast und Rohrmaße sind Richtwerte: **vor dem Einsatz in echten Projekten prüfen.** DWG wird nicht direkt gelesen, bitte als DXF speichern. Plan: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ---
 
@@ -50,7 +58,15 @@ Noch nicht enthalten: Elektro, Brandschutz, Regenwasser (siehe Roadmap). Die Hau
 1. Скачайте [`OpenTGA.html`](OpenTGA.html) (кнопка «Download raw file»).
 2. Откройте двойным щелчком: программа запустится в браузере. Интернет и установка не нужны.
 
-### Возможности (версия 0.8)
+### Возможности (версия 0.9)
+- **Слои по разделам (Gewerke):** архитектура, отопление, водопровод, канализация, вентиляция, электрика, пожарная безопасность, участок, общее — у каждого подслои (например трубы отопления, радиаторы, генератор), включаются и выключаются в 2D, 3D и DXF и сохраняются в проекте.
+- **Читаемый чертёж:** текст масштабируется с зумом как надписи чертежа (1:50) и не накладывается друг на друга; **штампы помещений** (номер, название, площадь, периметр, высота в свету, покрытие пола, температура, теплопотери); **знак севера**; марки стен AW1/IW1 и легенда конструкций со штриховкой и U.
+- **Лестница по DIN 18065** (двухмаршевая с площадкой или прямая): проверка размеров, линия хода и разрез на плане, проём в перекрытии с ограждением, 3D.
+- **Радиаторы на стене** (тип 22, 40 мм от стены), подключение **из стены** через узел (Hahnblock) — по полу ничего не идёт; в 3D трубы в полу верхнего этажа скрываются вместе с этажом.
+- **Пожарная безопасность:** класс здания (MBO § 2), 1-й путь эвакуации из каждой комнаты (лестница → выход) с длиной, 2-й путь через окно спасения (проём ≥ 0,90 × 1,20 м, подоконник ≤ 1,20 м, MBO § 37), дымовые извещатели (спальни, детские, коридоры путей эвакуации; ≥ 0,5 м от стен и светильников), проход пожарных ≥ 1,25 м и места установки лестниц (подоконник ≤ 8 м), перекрытие воды и главный выключатель, место сбора.
+- **Генплан с наружной канализацией:** участок, улица, городские бытовой и ливневый коллекторы, подземные трубы с уклоном и глубиной ниже промерзания, ревизионный колодец DN 1000 сразу за границей участка (≤ 15 м до коллектора), присоединение, перепад, отметки (крышка, лоток), ливнёвка с водосточными трубами и своим колодцем, вводы сетей к многосетевому вводу, уровень подпора, проверка жироуловителя.
+- **Реальные изделия как пример:** Geberit Duofix, Zehnder ComfoAir Q350, Vaillant aroTHERM plus VWL 75/6 A, Vaillant uniSTOR plus VIH RW 200/2 B, Reflex N 25, щит учёта с одним счётчиком — с размерами из паспортов.
+- **Проверка места:** приборы, оборудование, радиаторы, лестница, открывание дверей и зоны обслуживания (1,20 м перед щитом и вводом) не должны перекрываться.
 - **Инженерные системы без коллизий:** все трассы прокладываются по сетке, которая знает стены (пересекаются только под прямым углом), шахты, инсталляции и все остальные системы; затем 3D-проверка коллизий всех труб с изоляцией (минимум 10 мм). Монтажные уровни как на практике: отопление и водопровод в конструкции пола на плите (пересечения друг над другом, высота пола проверяется), канализация 1-го этажа под плитой в песчаной подушке, вентиляция в подвесном потолке подсобных помещений с клапанами над дверями.
 - **Фитинги как у монтажника:** отводы воздуховодов с радиусом, канализация только с отводами 45° и тройниками 45°, основание стояка, пресс-фитинги, обводные отводы на пересечениях, сифоны, ревизии.
 - **Крепления:** шпильки с хомутами к потолку, хомуты к стене на стояках, держатели труб на плите, песчаная подушка, кронштейны радиаторов, рамы инсталляций, обшивка шахт — со спецификацией.
@@ -77,7 +93,7 @@ Noch nicht enthalten: Elektro, Brandschutz, Regenwasser (siehe Roadmap). Die Hau
 - Интерфейс на немецком, русском и английском; компьютер и телефон; светлая и тёмная тема.
 
 ### Ограничения
-Пока нет: электрики, пожарной безопасности, ливнёвки (см. план). Инженерные системы трассируются автоматически и упрощённо; отдельные трубы пока нельзя редактировать вручную. Только тупиковые двухтрубные системы отопления (без колец). Симуляция — упрощённая модель для понимания и сравнения вариантов, не расчётное обоснование. Значения ζ, теплопотери и размеры труб ориентировочные: **проверяйте перед реальными проектами.** DWG напрямую не читается, сохраните как DXF.
+Положение и глубина сетей на генплане схематичны (подставьте данные оператора сети); пожарная часть — помощь при проектировании жилых домов классов 1–2, не расчёт пожарной безопасности. Инженерные системы трассируются автоматически и упрощённо; отдельные трубы пока нельзя редактировать вручную. Только тупиковые двухтрубные системы отопления (без колец). Симуляция — упрощённая модель для понимания и сравнения вариантов, не расчётное обоснование. Значения ζ, теплопотери и размеры труб ориентировочные: **проверяйте перед реальными проектами.** DWG напрямую не читается, сохраните как DXF.
 
 ---
 
@@ -86,14 +102,16 @@ Noch nicht enthalten: Elektro, Brandschutz, Regenwasser (siehe Roadmap). Die Hau
 ### Run it
 Download [`OpenTGA.html`](OpenTGA.html) and open it in any browser. No installation, works offline.
 
-### Features (version 0.8)
+### Features (version 0.9)
+Layers per trade with sub-layers (2D, 3D, DXF, saved with the project); readable plans with zoom-scaled, non-overlapping text, room stamps, north arrow, wall types and a build-up legend; stairs to DIN 18065 with slab opening and railing; radiators on the wall with the connection out of the wall; fire protection (building class, escape routes, rescue windows, smoke alarms, fire brigade access and ladder positions); site plan with public sewers, inspection chambers, levels, rainwater, supply lines, backflow level and the grease separator check; real reference products; space check of objects, door swings and operating areas.
+
 Clash-free services: grid routing that knows walls, shafts, pre-walls and all trades, then a 3D clash check of all lines incl. insulation; installation zones as in practice (floor build-up, under the slab, suspended ceiling); fittings like an installer (duct bends with radius, 45° drainage branches, crossing offsets); fixings (rods, clamps, clips, sand bed, brackets, pre-wall frames); electrical installation per DIN 18015; detailed 3D fixtures and plant; MEP-only 3D view.
 
 Building services generated from the building model: place sanitary fixtures and get drinking water (cold, hot, circulation) with the house connection and DIN 1988-300 peak flows, drainage with stack, ground drain at 2 % to the inspection chamber and sewer (EN 12056-2), mechanical ventilation with unit, ducts and terminals, and the heating plant with flow/return, generator, buffer, pump, expansion vessel and hot-water cylinder; trade layers, draggable plant, systems tab, BOM per system, DXF layers per system.
 Draw heat source, pipes and radiators (tees on branches are automatic); import an architect’s DXF as a background; live pipe sizing, pressure losses, index circuit, pump duty and per-radiator balancing; bill of materials; building model (site, floors, rooms, windows, layered constructions with U-values per ISO 6946); room heat loads from geometry with automatic radiator sizing; ventilation with air flows between rooms; time-based thermal simulation with time slider and heat map in 2D/3D; project data and new-project wizard; issues on the plan with BCF 2.1 export; 3D view next to the plan with laying heights and risers; GEG insulation and pipe clearance/collision checks; project archive (ZIP); export to project JSON, DXF in the plan’s original coordinates, CSV and an HTML/PDF report. UI in German, Russian and English.
 
 ### Limits
-Not yet: electrical, fire protection, rainwater. Services are routed automatically and simplified. Branched two-pipe heating networks only (no loops). ζ values, heat loads and pipe dimensions are typical values: **verify before using results on real projects.**
+Sewer positions and depths in the site plan are schematic (enter the operator's values); the fire protection part is a planning aid for residential buildings of classes 1–2, not a fire safety certificate. Services are routed automatically and simplified. Branched two-pipe heating networks only (no loops). ζ values, heat loads and pipe dimensions are typical values: **verify before using results on real projects.**
 
 ---
 

@@ -6,7 +6,7 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -41,6 +41,7 @@ let floorId = LS.get('otga_floor') || 'F0';
 let BG = null, AIR = null, HLR = null;    // building geometry, air flows, room heat loads
 let WL = null, QTY = null;                // wall solids per floor, quantities
 let SYS = null;                           // generated building services (water, drainage, ventilation, plant)
+let FS = null, GREASE = null, SITEC = null;  // fire safety, grease separator check, site checks
 let roomStart = null;
 let SIM = null, simOn = false, simT = 0, simPlay = false, simSpeed = 3600, simDirty = true;
 const simOpt = { scenario: 'winter', days: 1 };
@@ -66,7 +67,12 @@ function sanitizeBuilding(b) {
   const D = DEFAULT_BUILDING();
   if (!b || typeof b !== 'object') return D;
   const site = b.site || {}, vent = b.vent || {};
-  D.site = { key: SITES[site.key] ? site.key : 'custom', te: num(site.te, -12), tm: num(site.tm, 9.5), altitude: num(site.altitude, 0), level0: num(site.level0, 0) };
+  const DS = DEFAULT_SITE(), st0 = site.street || {}, sw0 = site.sewer || {};
+  D.site = { key: SITES[site.key] ? site.key : 'custom', te: num(site.te, -12), tm: num(site.tm, 9.5), altitude: num(site.altitude, 0), level0: num(site.level0, 0),
+    north: ((num(site.north, 0) % 360) + 360) % 360, ground: clamp(num(site.ground, DS.ground), -5000, 5000), front: clamp(num(site.front, DS.front), 1500, 100000), back: clamp(num(site.back, DS.back), 1500, 100000), lateral: clamp(num(site.lateral, DS.lateral), 1500, 100000),
+    street: { side: SIDES_ALL.includes(st0.side) ? st0.side : 'N', name: String(st0.name ?? '').slice(0, 60), level: clamp(num(st0.level, DS.street.level), -5000, 5000), walk: clamp(num(st0.walk, DS.street.walk), 500, 6000), road: clamp(num(st0.road, DS.street.road), 3000, 30000) },
+    sewer: { sys: sw0.sys === 'misch' ? 'misch' : 'trenn', swDN: clamp(num(sw0.swDN, 300), 150, 2000), swDepth: clamp(num(sw0.swDepth, DS.sewer.swDepth), 800, 10000), rwDN: clamp(num(sw0.rwDN, 400), 150, 2000), rwDepth: clamp(num(sw0.rwDepth, DS.sewer.rwDepth), 800, 10000) },
+    rain: clamp(num(site.rain, 300), 50, 1000), use: site.use === 'gastro' ? 'gastro' : 'wohnen', units: clamp(Math.round(num(site.units, 1)), 1, 99), detached: site.detached !== false };
   const fl = (Array.isArray(b.floors) ? b.floors : []).filter(f => f && typeof f.id === 'string').slice(0, 30)
     .map(f => ({ id: f.id.slice(0, 20), name: String(f.name ?? f.id).slice(0, 30), elev: num(f.elev), height: Math.max(1500, num(f.height, 2750)) }));
   if (fl.length) D.floors = fl;
@@ -74,7 +80,8 @@ function sanitizeBuilding(b) {
   D.rooms = (Array.isArray(b.rooms) ? b.rooms : []).filter(r => r && typeof r.id === 'string' && fids.has(r.floor)).slice(0, 500).map(r => {
     const x0 = num(r.x0), x1 = num(r.x1), y0 = num(r.y0), y1 = num(r.y1);
     return { id: r.id.slice(0, 20), floor: r.floor, name: String(r.name ?? '').slice(0, 60), x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1),
-      ti: num(r.ti, 20), role: ['supply', 'extract', 'hall', 'none'].includes(r.role) ? r.role : 'none', sup: Math.max(0, num(r.sup)), ext: Math.max(0, num(r.ext)) };
+      ti: num(r.ti, 20), role: ['supply', 'extract', 'hall', 'none'].includes(r.role) ? r.role : 'none', sup: Math.max(0, num(r.sup)), ext: Math.max(0, num(r.ext)),
+      use: USES.includes(r.use) ? r.use : (r.role === 'hall' ? 'hall' : r.role === 'none' ? 'tech' : 'other'), finish: FINISHES.includes(r.finish) ? r.finish : 'estrich' };
   }).filter(r => r.x1 - r.x0 >= 300 && r.y1 - r.y0 >= 300);
   const rids = new Set(D.rooms.map(r => r.id));
   D.windows = (Array.isArray(b.windows) ? b.windows : []).filter(w => w && rids.has(w.room) && SIDES_ALL.includes(w.side)).slice(0, 2000)
@@ -93,6 +100,11 @@ function sanitizeBuilding(b) {
   D.vent = { system: vent.system === 'none' ? 'none' : 'mech', hr: clamp(num(vent.hr, 0.8), 0, 0.95), n_inf: clamp(num(vent.n_inf, 0.1), 0, 3) };
   D.fixtures = (Array.isArray(b.fixtures) ? b.fixtures : []).filter(f => f && FIXTURES[f.type] && rids.has(f.room)).slice(0, 1000)
     .map(f => ({ id: String(f.id || uuid()).slice(0, 40), type: f.type, room: f.room, x: num(f.x), y: num(f.y), rot: [0, 90, 180, 270].includes(+f.rot) ? +f.rot : 0 }));
+  D.stairs = (Array.isArray(b.stairs) ? b.stairs : []).filter(q => q && fids.has(q.floor)).slice(0, 50).map(q => {
+    const x0 = num(q.x0), x1 = num(q.x1), y0 = num(q.y0), y1 = num(q.y1);
+    return { id: String(q.id || uuid()).slice(0, 20), floor: q.floor, type: q.type === 'I' ? 'I' : 'U', x0: Math.min(x0, x1), y0: Math.min(y0, y1), x1: Math.max(x0, x1), y1: Math.max(y0, y1),
+      open: SIDES_ALL.includes(q.open) ? q.open : 'S', first: q.first === 'R' ? 'R' : 'L', w: clamp(num(q.w, 900), 500, 3000), going: clamp(num(q.going, 260), 150, 450), ...(Number.isFinite(+q.n) && +q.n > 0 ? { n: clamp(Math.round(+q.n), 3, 40) } : {}) };
+  }).filter(q => q.x1 - q.x0 >= 600 && q.y1 - q.y0 >= 600);
   const e = b.equip && typeof b.equip === 'object' ? b.equip : {};
   D.equip = { persons: clamp(Math.round(num(e.persons, 4)), 1, 50), gen: e.gen === 'gas' ? 'gas' : 'hp' };
   for (const k of EQUIP_KEYS) if (e[k] && Number.isFinite(+e[k].x) && Number.isFinite(+e[k].y)) D.equip[k] = { x: +e[k].x, y: +e[k].y };
@@ -172,6 +184,13 @@ function fromFile(d) {
   if (d.underlay) p.underlay = sanitizeUnderlay(d.underlay);
   p.info = sanitizeInfo(d.info);
   p.building = sanitizeBuilding(d.building);
+  // layer state saved with the project (on/off per group and sub-layer)
+  if (d.layers && typeof d.layers === 'object') {
+    const g = {}, sl = {};
+    for (const [k] of LAYERS) if (d.layers.g && typeof d.layers.g[k] === 'boolean') g[k] = d.layers.g[k];
+    for (const k of Object.keys(LGROUP)) if (d.layers.s && typeof d.layers.s[k] === 'boolean') sl[k] = d.layers.s[k];
+    p.layers = { g, s: sl }; opts.layers = Object.assign({}, opts.layers, g); opts.ly = Object.assign({}, sl);
+  }
   p.criteria.auto_rad = c.auto_rad !== false; p.criteria.reserve_pct = clamp(num(c.reserve_pct, 10), 0, 100);
   p.issues = sanitizeIssues(d.issues);
   return p;
@@ -187,6 +206,7 @@ function toFile(withUnderlay) {
         zeta_extra: s.zeta_extra, system: 'HEATING' })),
     },
     criteria: P.criteria, origin: P.origin, rooms: P.rooms, info: P.info, issues: P.issues, building: P.building,
+    layers: { g: Object.assign({}, opts.layers || {}), s: Object.assign({}, opts.ly || {}) },
   };
   if (withUnderlay) o.underlay = P.underlay ? { name: P.underlay.name, unit: P.underlay.unit, visible: P.underlay.visible,
     opacity: P.underlay.opacity, polys: P.underlay.polys, texts: P.underlay.texts } : null;
@@ -314,8 +334,22 @@ function recalc(light) {
   const bIss = buildingCalc();
   RES = solveNetwork(P);
   RES.issues.push(...bIss);
-  if (!light) SYS = P.building.rooms.length && BG ? buildSystems(P, P.building, BG, WL, RES) : null;
+  if (!light) {
+    SYS = P.building.rooms.length && BG ? buildSystems(P, P.building, BG, WL, RES) : null;
+    FS = SYS ? fireSafety(P.building, BG, WL, SYS) : null;
+    // site: drain points below the backflow level, grease separator
+    if (SYS) {
+      const L = siteLayout(P.building, WL), f0 = floors()[0], kitchenQ = (P.building.fixtures || []).filter(f => ['sp', 'gs'].includes(f.type)).reduce((a, f) => a + FIXTURES[f.type].du, 0);
+      const below = (P.building.fixtures || []).filter(f => { const r = P.building.rooms.find(q => q.id === f.room), fl = r && P.building.floors.find(q => q.id === r.floor); return fl && fl.elev + FIXTURES[f.type].zw < L.backflow; });
+      SITEC = { below, L }; GREASE = greaseCheck(P.building, kitchenQ); void f0;
+    } else { SITEC = null; GREASE = null; }
+  }
   if (SYS) RES.issues.push(...SYS.issues);
+  if (FS) for (const c of FS.checks) if (!c.ok && c.k !== 'fs_win') { const fl = P.building.floors.find(q => q.id === c.a[0]), rm = P.building.rooms.find(q => q.id === c.a[0]); RES.issues.push({ lvl: 'warn', k: 'iss_' + c.k, a: [fl ? fl.name : rm ? rm.name : c.a[0], ...c.a.slice(1)] }); }
+  if (FS) for (const r of FS.floors) if (r.kind === 'upper') for (const id of r.noWin || []) { const rm = P.building.rooms.find(q => q.id === id); RES.issues.push({ lvl: 'warn', k: 'iss_fs_nowin', a: [rm ? rm.name : id] }); }
+  if (SYS && SYS.site && SYS.site.drain) for (const c of SYS.site.drain.checks) if (!c.ok) RES.issues.push({ lvl: 'warn', k: 'iss_' + c.k, a: c.a });
+  if (GREASE && GREASE.required) RES.issues.push({ lvl: 'warn', k: 'iss_grease', a: [GREASE.size] });
+  if (SITEC && SITEC.below.length) RES.issues.push({ lvl: 'warn', k: 'iss_backflow', a: [SITEC.below.length] });
   simDirty = true; if (simOn) scheduleSim();
   FIT = countFittings(P, sid => (RES.segs[sid] && RES.segs[sid].size) || P.segs[sid].size);
   CLR = clearanceCheck(P, RES);
@@ -340,6 +374,7 @@ function bounds() {
   for (const n of Object.values(P.nodes)) ext(n.x, n.y, n.x, n.y);
   for (const r of P.building.rooms) ext(r.x0, r.y0, r.x1, r.y1);
   if (P.underlay && P.underlay.visible && P.underlay.bbox) ext(...P.underlay.bbox);
+  if (siteMode() && WL && P.building.rooms.length) { const L = siteLayout(P.building, WL); ext(L.plot[0], L.plot[1], L.plot[2], L.plot[3]); ext(L.road[0], L.road[1], L.road[2], L.road[3]); }
   return b;
 }
 function fit() {
@@ -375,10 +410,6 @@ function velColor(r) {
     return `rgb(${ca.map((c, j) => Math.round(c + (cb[j] - c) * u)).join(',')})`;
   }
   return 'rgb(225,50,60)';
-}
-function htext(s, x, y, color, font) {
-  ctx.font = font; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = COL['cv-bg'];
-  ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y);
 }
 function drawGrid() {
   const levels = [[100, 1000], [500, 5000], [1000, 5000], [5000, 50000], [10000, 50000], [50000, 500000]];
@@ -500,9 +531,9 @@ function drawRooms(F) {
     fillRectW([r.x0, r.y0, r.x1, r.y1]);
   }
   if (!L) return;
-  const fine = L.T * view.scale >= 5;
+  const fine = L.T * view.scale >= 5, wallsOn = layerOn('a_wall');
   const selWall = sel && sel.t === 'wall' && sel.floor === fl.id ? sel.kind : null, hovWall = hover && hover.t === 'wall' ? hover.kind : null;
-  if (fine) {
+  if (!wallsOn) { /* walls switched off */ } else if (fine) {
     for (const ly of L.ext) { ctx.fillStyle = matPattern(ly.mat); ly.rects.forEach(fillRectW); }
     ctx.fillStyle = matPattern(L.coreMat); L.intCore.forEach(fillRectW);
     ctx.fillStyle = matPattern(L.finMat); L.intFin.forEach(fillRectW);
@@ -511,13 +542,13 @@ function drawRooms(F) {
   }
   // outlines of the wall solids
   const outline = (R, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; for (const x of R) { const [p0, q0] = w2s(x[0], x[3]), [p1, q1] = w2s(x[2], x[1]); ctx.strokeRect(p0, q0, p1 - p0, q1 - q0); } };
-  if (fine) { ctx.globalAlpha = 0.35; outline(L.ext.flatMap(l => l.rects), COL.ink, 0.6); outline(L.intCore, COL.ink, 0.6); ctx.globalAlpha = 1; }
+  if (fine && wallsOn) { ctx.globalAlpha = 0.35; outline(L.ext.flatMap(l => l.rects), COL.ink, 0.6); outline(L.intCore, COL.ink, 0.6); ctx.globalAlpha = 1; }
   if (selWall || hovWall) {
     ctx.globalAlpha = selWall ? 0.35 : 0.2; ctx.fillStyle = COL.sel;
     ((selWall || hovWall) === 'ext' ? L.ext.flatMap(l => l.rects) : L.intCore.concat(L.intFin)).forEach(fillRectW); ctx.globalAlpha = 1;
   }
   // openings: clear the wall, then window or door symbol
-  for (const r of rooms) for (const o of openingsOf(P.building, BG, r)) {
+  if (layerOn('a_open')) for (const r of rooms) for (const o of openingsOf(P.building, BG, r)) {
     const bx = openingBox(r, o), isSel = sel && sel.t === 'o' && sel.id === o.el.id;
     const horiz = o.side === 'S' || o.side === 'N';
     ctx.fillStyle = COL['cv-bg']; fillRectW(bx);
@@ -545,6 +576,7 @@ function drawRooms(F) {
     }
   }
   // overall dimensions of the floor (outer faces)
+  if (!layerOn('a_dim')) return;
   const ob = L.outer.reduce((b, x) => [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])], [Infinity, Infinity, -Infinity, -Infinity]);
   const [bx0, by0] = w2s(ob[0], ob[1]), [bx1, by1] = w2s(ob[2], ob[3]);
   ctx.strokeStyle = COL.sub; ctx.lineWidth = 1; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
@@ -555,20 +587,7 @@ function drawRooms(F) {
   ctx.save(); ctx.translate(xD - 3, (by0 + by1) / 2); ctx.rotate(-Math.PI / 2); htext(`${fmt((ob[3] - ob[1]) / 1000, 2)} m`, 0, 0, COL.sub, `600 11px ${FONT}`); ctx.restore();
   if (hover && hover.t === 'wall' && hover.at) {
     const [hx, hy] = w2s(hover.at[0], hover.at[1]); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-    htext(hover.kind === 'ext' ? `${t('cons_ext_wall')} ${fmt(L.T / 10, 1)} cm` : `${t('cons_int_wall')} ${fmt(consThickness(P.building.cons.int_wall) / 10, 1)} cm`, hx + 12, hy - 8, COL.sel, `600 12px ${FONT}`);
-  }
-}
-function drawRoomLabels(F) {
-  for (const r of floorRooms()) {
-    const [cx, cy] = w2s((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2), wpx = (r.x1 - r.x0) * view.scale;
-    if (wpx < 50) continue;
-    const i = roomIdx(r.id), big = F && i >= 0 ? `${fmt(F.Ta[i], 1)} °C` : `${fmt(r.ti, 0)} °C`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    htext(r.name || r.id, cx, cy - 16, COL.ink, `600 12px ${FONT}`);
-    htext(big, cx, cy + 2, F && i >= 0 ? COL.ink : COL.sub, `${F ? 700 : 500} ${F ? 15 : 12}px ${FONT}`);
-    const hl = HLR && HLR.rooms[r.id];
-    const sub = F && i >= 0 ? `${t('sim_valve')} ${fmt(F.valve[i] * 100, 0)} % · ${fmt(F.qRoom[i], 0)} W` : hl ? `${fmt(hl.A, 1)} m² · ${fmt(hl.total, 0)} W` : '';
-    if (sub && wpx > 110) htext(sub, cx, cy + 19, COL.sub, `11px ${FONT}`);
+    htext(hover.kind === 'ext' ? `AW1 · ${t('cons_ext_wall')} ${fmt(L.T / 10, 1)} cm: ${consText(P.building.cons.ext_wall.layers)}` : `IW1 · ${t('cons_int_wall')} ${fmt(consThickness(P.building.cons.int_wall) / 10, 1)} cm: ${consText(P.building.cons.int_wall.layers)}`, hx + 12, hy - 8, COL.sel, `600 12px ${FONT}`, 'ui');
   }
 }
 function drawAir() {
@@ -600,14 +619,397 @@ function drawAir() {
     if (r.ext > 0) htext(`↑ ${t('air_ext')} ${fmt(r.ext, 0)}`, sx + 30, sy, '#c46a1b', `700 10.5px ${FONT}`);
   }
 }
+// ---------------- layers by trade (Ebenen) ----------------
+// group, colour, sub-layers; every drawn element belongs to one sub-layer (2D, 3D and DXF)
+const LAYERS = [
+  ['arch', '#8a7a66', ['a_wall', 'a_open', 'a_stair', 'a_stamp', 'a_dim', 'a_wtype']],
+  ['hzg', '#d42a3c', ['h_pipe', 'h_rad', 'h_plant']],
+  ['tw', '#2e9e4f', ['t_pipe', 't_obj', 't_plant']],
+  ['aw', '#8a6a3f', ['d_pipe', 'd_ground', 'd_rain']],
+  ['lu', '#3fa0e8', ['l_duct', 'l_term', 'l_unit']],
+  ['el', '#d4a017', ['e_cable', 'e_dev', 'e_board', 'e_earth']],
+  ['bs', '#d93b30', ['b_route', 'b_rwm', 'b_fw']],
+  ['site', '#6e8b3d', ['s_plot', 's_sewer', 's_util']],
+  ['gen', '#7d8590', ['g_fit', 'g_sup', 'g_text']],
+];
+const LGROUP = {}; for (const [g, , subs] of LAYERS) for (const k of subs) LGROUP[k] = g;
+const layerOn = k => { const g = LGROUP[k] || k; if (opts.layers && opts.layers[g] === false) return false; return !LGROUP[k] || !opts.ly || opts.ly[k] !== false; };
+const segLayer = s => (s.sys === 'vl' || s.sys === 'rl' ? 'h_pipe' : s.sys === 'ww' ? (s.under ? 'd_ground' : 'd_pipe') : s.sys === 'rw' ? 'd_rain' : s.sys === 'el' ? 'e_cable' : s.sys === 'pe' ? 'e_earth' : LAYER_OF[s.sys] === 'lu' ? 'l_duct' : 't_pipe');
+const eqLayer = k => ({ unit: 'l_unit', zul: 'l_term', abl: 'l_term', grille: 'l_term', vshaft: 'l_duct', gen: 'h_plant', buffer: 'h_plant', mag: 'h_plant', outdoor: 'h_plant', rad: 'h_rad', store: 't_plant', meter: 't_plant', entry: 't_plant', shaft: 't_pipe', board: 'e_board', pit: 'd_ground', exit: 'd_ground' })[k] || 'h_plant';
+let lyOpen = null;
+function saveLayers() { LS.set('otga_opts', JSON.stringify(opts)); P.layers = { g: Object.assign({}, opts.layers), s: Object.assign({}, opts.ly || {}) }; scheduleSave(); render(); if (V3) V3.invalidate(); }
+function renderSysSw() {
+  const el = $('#sysSw'); if (!el) return;
+  if (!P.building.rooms.length) { el.innerHTML = ''; return; }
+  const coll = opts.lyColl ?? isNarrow();
+  el.classList.toggle('coll', !!coll);
+  let h = `<div class="lyh"><b data-lcoll="1">${coll ? '▸' : '▾'} ${esc(t('ly_title'))}</b><button data-lall="1" title="${esc(t('ly_all'))}">${esc(t('ly_all'))}</button><button data-lall="0" title="${esc(t('ly_none'))}">${esc(t('ly_none'))}</button></div>`;
+  for (const [g, c, subs] of LAYERS) {
+    const on = layerOn(g), open = lyOpen === g;
+    h += `<div class="lyg"><button data-lg="${g}" class="${on ? 'on' : ''}" title="${esc(t('ly_' + g))}"><i style="color:${c};background:${on ? c : 'transparent'}"></i><span>${esc(t('ly_' + g))}</span></button><button class="lyx" data-lx="${g}" aria-label="${esc(t('ly_sub'))}">${open ? '▾' : '▸'}</button></div>`;
+    if (open) for (const k of subs) { const so = !opts.ly || opts.ly[k] !== false; h += `<button class="lys ${so ? 'on' : ''}" data-ly="${k}"><i style="color:${c};background:${so ? c : 'transparent'}"></i><span>${esc(t('ly_' + k))}</span></button>`; }
+  }
+  el.innerHTML = h;
+}
+$('#sysSw').addEventListener('click', e => {
+  if (e.target.closest('[data-lcoll]')) { opts.lyColl = !(opts.lyColl ?? isNarrow()); LS.set('otga_opts', JSON.stringify(opts)); renderSysSw(); return; }
+  const b = e.target.closest('button'); if (!b) return;
+  opts.layers = Object.assign({}, opts.layers || {}); opts.ly = Object.assign({}, opts.ly || {});
+  if (b.dataset.lx) { lyOpen = lyOpen === b.dataset.lx ? null : b.dataset.lx; renderSysSw(); return; }
+  if (b.dataset.lall) { const v = b.dataset.lall === '1'; for (const [g, , subs] of LAYERS) { opts.layers[g] = v; for (const k of subs) opts.ly[k] = true; } }
+  else if (b.dataset.lg) opts.layers[b.dataset.lg] = !layerOn(b.dataset.lg);
+  else if (b.dataset.ly) { const k = b.dataset.ly; opts.ly[k] = opts.ly[k] === false; if (opts.ly[k]) opts.layers[LGROUP[k]] = true; }
+  renderSysSw(); saveLayers();
+});
+
+// ---------------- text: scaled like drawing text, collected and placed without overlaps ----------------
+// Font sizes in the code are the sizes at 1:50 on paper (1 mm ≈ 4.4 px); text grows and shrinks with the zoom and
+// is left out when it would be smaller than 5.5 px or would cover text of a higher priority.
+let TQ = [], TPRIO = 1, TK = 1, LBL = [];
+const siteMode = () => floorId === 'SITE';
+const sheetScale = () => (siteMode() ? 200 : num(opts.sheet, 50));
+function htext(s, x, y, color, font, mode) {
+  if (mode === 'ui') { ctx.font = font; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = COL['cv-bg']; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); return; }
+  TQ.push({ s: String(s), x, y, color, font, force: mode === 'force', prio: TPRIO + (mode === 'force' ? 100 : 0), T: ctx.getTransform(), al: ctx.textAlign, bl: ctx.textBaseline, i: TQ.length });
+}
+function flushText() {
+  TQ.sort((a, b) => b.prio - a.prio || a.i - b.i);
+  for (const q of TQ) {
+    const m = /(\d+(?:\.\d+)?)px/.exec(q.font); if (!m) continue;
+    const px = parseFloat(m[1]) * TK; if (px < 5.5 && !q.force) continue;
+    const f = q.font.replace(m[0], Math.max(px, 5.5).toFixed(1) + 'px');
+    ctx.setTransform(q.T); ctx.textAlign = q.al; ctx.textBaseline = q.bl; ctx.font = f;
+    const w = ctx.measureText(q.s).width, h = Math.max(px, 5.5);
+    const x0 = q.al === 'center' ? q.x - w / 2 : q.al === 'right' || q.al === 'end' ? q.x - w : q.x;
+    const y0 = q.bl === 'middle' ? q.y - h / 2 : q.bl === 'top' ? q.y : q.y - h;
+    const T = q.T, c4 = [[x0 - 1, y0 - 1], [x0 + w + 1, y0 - 1], [x0 + w + 1, y0 + h + 1], [x0 - 1, y0 + h + 1]].map(([a, b]) => [T.a * a + T.c * b + T.e, T.b * a + T.d * b + T.f]);
+    const bb = [Math.min(...c4.map(p => p[0])), Math.min(...c4.map(p => p[1])), Math.max(...c4.map(p => p[0])), Math.max(...c4.map(p => p[1]))];
+    if (!q.force && LBL.some(r => r[0] < bb[2] && r[2] > bb[0] && r[1] < bb[3] && r[3] > bb[1])) continue;
+    LBL.push(bb);
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = COL['cv-bg']; ctx.strokeText(q.s, q.x, q.y); ctx.fillStyle = q.color; ctx.fillText(q.s, q.x, q.y);
+  }
+  TQ = []; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+// reserve a screen box (device px) for a frame drawn by the caller (room stamps)
+const reserve = (x0, y0, x1, y1) => LBL.push([x0 * DPR, y0 * DPR, x1 * DPR, y1 * DPR]);
+
+// ---------------- room stamps (DIN 277 terms: net floor area, perimeter, clear height) ----------------
+const USES = ['living', 'kitchen', 'office', 'sleep', 'kid', 'hall', 'wc', 'bath', 'tech', 'store', 'other'];
+const FINISHES = ['parkett', 'fliesen', 'vinyl', 'estrich', 'teppich'];
+function roomNo(r) {
+  const fl = floors(), i = fl.findIndex(f => f.id === r.floor), list = P.building.rooms.filter(q => q.floor === r.floor);
+  return `${Math.max(0, i)}.${String(list.indexOf(r) + 1).padStart(2, '0')}`;
+}
+function clearHeight(r) {
+  const fl = floors(), i = fl.findIndex(f => f.id === r.floor), f = fl[i], nx = fl[i + 1], B = P.building;
+  const roofBelow = (B.cons.roof.layers || []).filter(l => MATERIALS[l[0]] && MATERIALS[l[0]].l >= 0.06).reduce((s, l) => s + l[1], 0);
+  const C = nx ? nx.elev - consThickness(B.cons.ceiling) : f.elev + f.height - roofBelow;
+  return C - f.elev;
+}
+function drawRoomStamps(F) {
+  if (!layerOn('a_stamp')) return;
+  const B = P.building, sc = view.scale;
+  TPRIO = 60;
+  for (const r of floorRooms()) {
+    const wpx = (r.x1 - r.x0) * sc, hpx = (r.y1 - r.y0) * sc; if (wpx < 40 || hpx < 30) continue;
+    const i = roomIdx(r.id), A = (r.x1 - r.x0) * (r.y1 - r.y0) / 1e6, U = 2 * (r.x1 - r.x0 + r.y1 - r.y0) / 1000, hl = HLR && HLR.rooms[r.id];
+    const lines = [[`${roomNo(r)}  ${r.name || r.id}`, `700 12px ${FONT}`, COL.ink], [`NGF ${fmt(A, 2)} m²`, `600 11px ${FONT}`, COL.ink],
+      [`U ${fmt(U, 2)} m · LH ${fmt(clearHeight(r) / 1000, 2)} m`, `10px ${FONT}`, COL.sub],
+      [`${t('fin_' + (r.finish || 'estrich'))} · ${fmt(r.ti, 0)} °C${hl ? ' · ' + fmt(hl.total, 0) + ' W' : ''}`, `10px ${FONT}`, COL.sub]];
+    if (F && i >= 0) lines.splice(1, 0, [`${fmt(F.Ta[i], 1)} °C · ${t('sim_valve')} ${fmt(F.valve[i] * 100, 0)} %`, `700 12px ${FONT}`, COL.ink]);
+    const k = Math.min(1.4, TK), lh = 13 * k;
+    ctx.font = `600 ${11 * k}px ${FONT}`;
+    const w = Math.max(...lines.map(l => { ctx.font = l[1].replace(/(\d+(?:\.\d+)?)px/, (_, p) => (parseFloat(p) * k).toFixed(1) + 'px'); return ctx.measureText(l[0]).width; })) + 10 * k, h = lines.length * lh + 6 * k;
+    if (w > wpx - 6 || h > hpx - 6 || 9 * k < 5.5) { // small room or far out: name only
+      if (wpx > 30) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const [cx, cy] = w2s((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2); htext(`${roomNo(r)} ${r.name || ''}`, cx, cy, COL.ink, `700 11px ${FONT}`); }
+      continue;
+    }
+    // position: centre of the room, moved off fixtures, stairs and plant
+    const obst = [];
+    for (const f of B.fixtures || []) if (f.room === r.id) { const T2 = FIXTURES[f.type], tr = f.rot === 90 || f.rot === 270; obst.push([f.x - (tr ? T2.d : T2.w) / 2, f.y - (tr ? T2.w : T2.d) / 2, f.x + (tr ? T2.d : T2.w) / 2, f.y + (tr ? T2.w : T2.d) / 2]); }
+    for (const s of B.stairs || []) { const g = stairGeom(B, s); if (g.f.id === r.floor || (g.up && g.up.id === r.floor)) obst.push([s.x0, s.y0, s.x1, s.y1]); }
+    if (SYS) for (const e of SYS.equip) if (e.floor === r.floor && !['zul', 'abl', 'grille', 'pit'].includes(e.kind)) obst.push([e.x - e.w / 2, e.y - (e.d || e.w) / 2, e.x + e.w / 2, e.y + (e.d || e.w) / 2]);
+    const ww = w / sc, hh = h / sc, cx0 = (r.x0 + r.x1) / 2, cy0 = (r.y0 + r.y1) / 2;
+    let best = [cx0, cy0], bs = Infinity;
+    for (let a = 0; a <= 6; a++) for (let b = 0; b <= 6; b++) {
+      const cx = r.x0 + ww / 2 + 80 + (r.x1 - r.x0 - ww - 160) * a / 6, cy = r.y0 + hh / 2 + 80 + (r.y1 - r.y0 - hh - 160) * b / 6;
+      const box = [cx - ww / 2, cy - hh / 2, cx + ww / 2, cy + hh / 2], hit = obst.some(o => o[0] < box[2] && o[2] > box[0] && o[1] < box[3] && o[3] > box[1]);
+      const s = (hit ? 1e9 : 0) + Math.hypot(cx - cx0, cy - cy0); if (s < bs) { bs = s; best = [cx, cy]; }
+    }
+    const [sx, sy] = w2s(best[0], best[1]), x0 = sx - w / 2, y0 = sy - h / 2;
+    ctx.fillStyle = COL['cv-bg']; ctx.globalAlpha = 0.92; ctx.fillRect(x0, y0, w, h); ctx.globalAlpha = 1;
+    const isSel = sel && sel.t === 'r' && sel.id === r.id;
+    ctx.strokeStyle = isSel ? COL.sel : COL.sub; ctx.lineWidth = isSel ? 1.6 : 0.8; ctx.strokeRect(x0, y0, w, h);
+    ctx.beginPath(); ctx.moveTo(x0, y0 + lh + 3 * k); ctx.lineTo(x0 + w, y0 + lh + 3 * k); ctx.stroke();
+    reserve(x0, y0, x0 + w, y0 + h);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    lines.forEach((l, j) => htext(l[0], x0 + 5 * k, y0 + 3 * k + lh * (j + 0.5), l[2], l[1], 'force'));
+  }
+  TPRIO = 1;
+}
+
+// ---------------- wall types (tags on the walls, legend with the build-ups) ----------------
+function consText(L) { return L.map(([m, d]) => `${fmt(d)} ${matLabel(m)}`).join(' | '); }
+function drawWallTypes() {
+  const fl = activeFloor(), L = WL && WL[fl.id], B = P.building; if (!L || !layerOn('a_wtype')) return;
+  const sc = view.scale, k = TK;
+  const tag = (txt, R, out) => {
+    if (!R || !R.length) return null;
+    const r = R.reduce((a, q) => (Math.max(q[2] - q[0], q[3] - q[1]) > Math.max(a[2] - a[0], a[3] - a[1]) ? q : a), R[0]);
+    const horiz = r[2] - r[0] >= r[3] - r[1], cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
+    const [ax, ay] = w2s(cx, cy), d = (out ? 900 : 700) * sc;
+    const [tx, ty] = horiz ? [ax + d * 0.6, ay + (out ? (cy < (L.outer[0][1] + L.outer[0][3]) / 2 ? d : -d) : -d)] : [ax + (out ? (cx < (L.outer[0][0] + L.outer[0][2]) / 2 ? -d : d) : d), ay - d * 0.6];
+    ctx.strokeStyle = COL.ink; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ax, ay, 2, 0, 7); ctx.fillStyle = COL.ink; ctx.fill();
+    const w = 30 * k, h = 15 * k;
+    ctx.fillStyle = COL['cv-bg']; ctx.beginPath(); ctx.ellipse(tx, ty, w / 2, h / 2, 0, 0, 7); ctx.fill(); ctx.stroke();
+    TPRIO = 40; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; htext(txt, tx, ty, COL.ink, `700 10px ${FONT}`, 'force'); TPRIO = 1;
+    return [tx, ty];
+  };
+  if (9 * k < 5.5) return;
+  tag('AW1', L.ext[L.ext.length - 1] && L.ext[L.ext.length - 1].rects, true);
+  tag('IW1', L.intCore, false);
+  TPRIO = 1;
+}
+// legend of the build-ups (fixed size, bottom left of the plan): layer strip to scale and the layers in words
+function drawLegend() {
+  const fl = activeFloor(), B = P.building; if (!WL || !WL[fl.id] || !layerOn('a_wtype') || W < 640 || H < 560 || simOn) return;
+  const fi = floors().findIndex(f => f.id === fl.id), gk = fi === 0 ? 'floor_ground' : 'ceiling';
+  const rows = [['AW1', t('cons_ext_wall'), B.cons.ext_wall.layers, consU('ext_wall', B.cons.ext_wall).U], ['IW1', t('cons_int_wall'), B.cons.int_wall.layers, null], [fi === 0 ? 'BP1' : 'DE1', t('cons_' + gk), B.cons[gk].layers, consU(gk, B.cons[gk]).U]];
+  ctx.font = `10px ${FONT}`;
+  const ls = $('#leftSw') ? $('#leftSw').getBoundingClientRect() : null, cr = cv.getBoundingClientRect();
+  let left = Math.min(W - 300, (ls ? ls.right - cr.left : 0) + 12), bw = Math.min(W - left - 70, 420);
+  if (bw < 220) return;
+  const wrap = L => { const out = [[]]; for (const [m, d] of L) { const s2 = `${fmt(d)} ${matLabel(m)}`, cur = out[out.length - 1], tr = cur.concat([s2]).join(' | '); if (cur.length && ctx.measureText(tr).width > bw - 16) out.push([s2]); else cur.push(s2); } return out.map(q => q.join(' | ')); };
+  let wr = rows.map(r => wrap(r[2])), bh = 18 + rows.reduce((a, r, k) => a + 30 + wr[k].length * 12, 0);
+  if (ls && H - bh - 24 > ls.bottom - cr.top && W > 520) { left = 12; bw = Math.min(W - 90, 420); wr = rows.map(r => wrap(r[2])); bh = 18 + rows.reduce((a, r, k) => a + 30 + wr[k].length * 12, 0); }
+  const x0 = Math.max(12, left), y0 = H - bh - 12;
+  ctx.fillStyle = COL['cv-bg']; ctx.globalAlpha = 0.93; ctx.fillRect(x0, y0, bw, bh); ctx.globalAlpha = 1; ctx.strokeStyle = COL.sub; ctx.lineWidth = 0.8; ctx.strokeRect(x0, y0, bw, bh);
+  ctx.fillStyle = COL.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `700 11px ${FONT}`; ctx.fillText(t('lg_title'), x0 + 8, y0 + 10);
+  let y = y0 + 20;
+  rows.forEach(([code, name, layers, U], k) => {
+    const d = layers.reduce((a, l) => a + l[1], 0);
+    ctx.font = `700 10.5px ${FONT}`; ctx.fillStyle = COL.ink; ctx.fillText(`${code} · ${name} · d = ${fmt(d / 10, 1)} cm${U ? ` · U = ${fmt(U, 2)} W/(m²K)` : ''}`, x0 + 8, y + 7);
+    let x = x0 + 8; const sw = bw - 16;
+    for (const [m, dd] of layers) { const w = Math.max(3, sw * dd / d); ctx.fillStyle = matPattern(m); ctx.fillRect(x, y + 14, w, 9); ctx.strokeStyle = COL.sub; ctx.lineWidth = 0.5; ctx.strokeRect(x, y + 14, w, 9); x += w; }
+    ctx.font = `10px ${FONT}`; ctx.fillStyle = COL.sub; wr[k].forEach((ln, i) => ctx.fillText(ln, x0 + 8, y + 32 + i * 12));
+    y += 30 + wr[k].length * 12;
+  });
+  reserve(x0, y0, x0 + bw, y0 + bh);
+}
+
+// ---------------- north arrow ----------------
+function drawNorth() {
+  const ang = num(P.building.site && P.building.site.north, 0) * Math.PI / 180, x = W - 40, y = viewMode === 'split' ? 46 : 150, r = 19;
+  ctx.save(); ctx.translate(x, y);
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fillStyle = COL['cv-bg']; ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.rotate(ang);
+  ctx.beginPath(); ctx.moveTo(0, -r + 2); ctx.lineTo(7, 9); ctx.lineTo(0, 4); ctx.closePath(); ctx.fillStyle = COL.ink; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -r + 2); ctx.lineTo(-7, 9); ctx.lineTo(0, 4); ctx.closePath(); ctx.stroke();
+  ctx.fillStyle = COL.ink; ctx.font = `800 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('N', 0, -r - 2);
+  ctx.restore();
+}
+
+// ---------------- stairs in the plan (DIN 1356-1: cut at about 1 m, parts above dashed; walking line) ----------------
+function drawStairs() {
+  if (!layerOn('a_stair')) return;
+  const B = P.building, fl = activeFloor(), sc = view.scale;
+  for (const s of B.stairs || []) {
+    const g = stairGeom(B, s), lower = g.f.id === fl.id, upper = g.up && g.up.id === fl.id; if (!lower && !upper) continue;
+    const isSel = sel && sel.t === 'st' && sel.id === s.id, col = isSel ? COL.sel : COL.ink;
+    const rectS = (R, dash, fill) => { const [p0, q0] = w2s(R[0], R[3]), [p1, q1] = w2s(R[2], R[1]); if (fill) { ctx.fillStyle = fill; ctx.fillRect(p0, q0, p1 - p0, q1 - q0); } ctx.setLineDash(dash ? [6, 4] : []); ctx.strokeRect(p0, q0, p1 - p0, q1 - q0); ctx.setLineDash([]); };
+    ctx.strokeStyle = col; ctx.lineWidth = isSel ? 1.8 : 1;
+    const cutZ = g.f.elev + 1000;
+    if (lower) {
+      for (const st of g.steps) rectS(st.r, st.z > cutZ, st.z > cutZ ? null : 'rgba(200,190,170,0.18)');
+      if (g.landing) rectS(g.landing.r, true, null);
+      // break line across the flight at the cut
+      const cut = g.steps.find(st => st.z > cutZ);
+      if (cut) { const r = cut.r, [p0, q0] = w2s(r[0], r[1]), [p1, q1] = w2s(r[2], r[3]); ctx.lineWidth = 1.4; ctx.beginPath(); const mx = (p0 + p1) / 2, my = (q0 + q1) / 2; ctx.moveTo(p0, q1); ctx.lineTo(mx - 4, my); ctx.lineTo(mx + 4, my); ctx.lineTo(p1, q0); ctx.stroke(); }
+    } else {
+      ctx.fillStyle = 'rgba(127,127,127,0.06)'; const [v0, w0] = w2s(g.voidR[0], g.voidR[3]), [v1, w1] = w2s(g.voidR[2], g.voidR[1]); ctx.fillRect(v0, w0, v1 - v0, w1 - w0);
+      for (const st of g.steps) rectS(st.r, false, null);
+      if (g.landing) rectS(g.landing.r, false, null);
+      ctx.lineWidth = 2.4; ctx.strokeStyle = isSel ? COL.sel : COL.ink;
+      for (const rl of g.rails) { const [a0, b0] = w2s(rl[0], rl[1]), [a1, b1] = w2s(rl[2], rl[3]); ctx.beginPath(); ctx.moveTo(a0, b0); ctx.lineTo(a1, b1); ctx.stroke(); }
+    }
+    // walking line from the first riser (circle) to the last (arrow)
+    ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+    const pts = g.walk.map(p => w2s(p[0], p[1]));
+    let cutAt = lower ? g.walk.findIndex(p => p[2] > cutZ) : -1;
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    if (lower && cutAt > 0) { ctx.stroke(); ctx.setLineDash([5, 4]); ctx.beginPath(); pts.slice(cutAt - 1).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); }
+    ctx.stroke(); ctx.setLineDash([]);
+    const [fx, fy] = pts[0]; ctx.beginPath(); ctx.arc(fx, fy, Math.max(3, 60 * sc), 0, 7); ctx.fillStyle = COL['cv-bg']; ctx.fill(); ctx.stroke();
+    const [ex, ey] = pts[pts.length - 1], [px, py] = pts[pts.length - 2], an = Math.atan2(ey - py, ex - px), ah = Math.max(6, 150 * sc);
+    ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - ah * Math.cos(an - 0.4), ey - ah * Math.sin(an - 0.4)); ctx.lineTo(ex - ah * Math.cos(an + 0.4), ey - ah * Math.sin(an + 0.4)); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+    TPRIO = 20; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    htext(`${g.n} STG ${fmt(g.rise / 10, 2)}/${fmt(g.a / 10, 1)}`, fx + 8, fy + 6, col, `600 10.5px ${FONT}`);
+    if (lower) htext(t('st_up'), fx + 8, fy + 20, COL.sub, `10px ${FONT}`);
+    TPRIO = 1;
+  }
+}
+function hitStair(sx, sy) {
+  const [wx, wy] = s2w(sx, sy), fl = activeFloor();
+  for (const s of P.building.stairs || []) { const g = stairGeom(P.building, s); if ((g.f.id === fl.id || (g.up && g.up.id === fl.id)) && wx >= s.x0 && wx <= s.x1 && wy >= s.y0 && wy <= s.y1) return s; }
+  return null;
+}
+
+// ---------------- fire protection in the plan ----------------
+const FIRE = '#d93b30', ESC = '#1f9d55';
+function drawFire() {
+  if (!FS) return;
+  const fl = activeFloor(), sc = view.scale, f0 = floors()[0];
+  const inFl = z => z >= fl.elev - 300 && z < fl.elev + fl.height - 300;
+  // escape routes (first route over the stairs to the front door)
+  if (layerOn('b_route')) {
+    TPRIO = 15;
+    const drawn = new Set();
+    for (const rt of FS.routes) {
+      if (!rt.pts.length) continue;
+      const pts = rt.pts.filter(p => inFl(p[2])); if (pts.length < 2) continue;
+      const key = pts.map(p => p.map(Math.round).join(',')).join(';'); if (drawn.has(key)) continue; drawn.add(key);
+      const S = pts.map(p => w2s(p[0], p[1]));
+      ctx.strokeStyle = ESC; ctx.lineWidth = 2.2; ctx.setLineDash([10, 5]); ctx.beginPath(); S.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.setLineDash([]);
+      for (let i = 1; i < S.length; i++) { const [ax, ay] = S[i - 1], [bx, by] = S[i], L = Math.hypot(bx - ax, by - ay); if (L < 40) continue; const mx = (ax + bx) / 2, my = (ay + by) / 2, an = Math.atan2(by - ay, bx - ax); ctx.save(); ctx.translate(mx, my); ctx.rotate(an); ctx.fillStyle = ESC; ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, -5); ctx.lineTo(-5, 5); ctx.closePath(); ctx.fill(); ctx.restore(); }
+      const r0 = P.building.rooms.find(q => q.id === rt.room);
+      if (r0 && r0.floor === fl.id) { ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; htext(`${t('fs_rw1')} ${fmt(rt.len / 1000, 1)} m`, S[0][0] + 6, S[0][1] - 4, ESC, `700 10px ${FONT}`); }
+    }
+    // exits and rescue windows
+    for (const x of FS.exits) if (fl === f0) {
+      const [ex, ey] = w2s(x.out[0], x.out[1]), w = 22, h = 13;
+      ctx.fillStyle = ESC; ctx.fillRect(ex - w / 2, ey - h / 2, w, h); ctx.fillStyle = '#fff'; ctx.font = `800 9px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('➜', ex, ey);
+      ctx.textBaseline = 'top'; htext(t(x.kind === 'front' ? 'fs_exit' : 'fs_exit2'), ex, ey + 9, ESC, `700 10px ${FONT}`);
+    }
+    for (const w of FS.win) if (w.floor === fl.id && w.ok) {
+      const [x, y] = w2s(w.at[0], w.at[1]), r = Math.max(7, 160 * sc);
+      ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = FIRE; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = FIRE; ctx.font = `800 ${Math.max(7, r * 0.9)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('R', x, y + 0.5);
+      ctx.textBaseline = 'top'; htext(`${t('fs_rwin')} ${fmt(w.clear.w / 1000, 2)} × ${fmt(w.clear.h / 1000, 2)}`, x, y + r + 2, FIRE, `600 9.5px ${FONT}`);
+    }
+    TPRIO = 1;
+  }
+  // smoke alarms
+  if (layerOn('b_rwm')) for (const s of FS.smoke) {
+    if (s.floor !== fl.id) continue;
+    const [x, y] = w2s(s.x, s.y), r = Math.max(6, 110 * sc);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = FIRE; ctx.lineWidth = 1.6; ctx.setLineDash(s.req ? [] : [3, 2]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = FIRE; ctx.font = `800 ${Math.max(6, r * 0.75)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('RM', x, y + 0.5);
+  }
+  // fire brigade: access path, ladder positions, shut-off valves and main switch (ground floor plan)
+  if (layerOn('b_fw') && fl === f0) drawFireBrigade();
+}
+function drawFireBrigade() {
+  const sc = view.scale;
+  TPRIO = 12;
+  for (const a of FS.access) {
+    const [p, q] = a.pts, horiz = Math.abs(q[1] - p[1]) < 1, h = a.w / 2;
+    const R = horiz ? [Math.min(p[0], q[0]), p[1] - h, Math.max(p[0], q[0]), p[1] + h] : [p[0] - h, Math.min(p[1], q[1]), p[0] + h, Math.max(p[1], q[1])];
+    const [x0, y0] = w2s(R[0], R[3]), [x1, y1] = w2s(R[2], R[1]);
+    ctx.fillStyle = 'rgba(217,59,48,0.08)'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.strokeStyle = FIRE; ctx.lineWidth = 1.2; ctx.setLineDash([8, 4]); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.setLineDash([]);
+    ctx.save(); ctx.translate((x0 + x1) / 2, (y0 + y1) / 2); if (!horiz) ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; htext(t('fs_access'), 0, 0, FIRE, `700 10px ${FONT}`); ctx.restore();
+  }
+  for (const l of FS.ladders) {
+    const [x, y] = w2s(l.x, l.y), [tx, ty] = w2s(l.top[0], l.top[1]), w = Math.max(5, 250 * sc);
+    const an = Math.atan2(ty - y, tx - x), nx = -Math.sin(an) * w, ny = Math.cos(an) * w;
+    ctx.strokeStyle = FIRE; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x + nx, y + ny); ctx.lineTo(tx + nx, ty + ny); ctx.moveTo(x - nx, y - ny); ctx.lineTo(tx - nx, ty - ny);
+    for (let i = 1; i < 6; i++) { const u = i / 6, mx = x + (tx - x) * u, my = y + (ty - y) * u; ctx.moveTo(mx + nx, my + ny); ctx.lineTo(mx - nx, my - ny); } ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; htext(`${t('fs_ladder')} · ${t('fs_sill')} ${fmt(l.sillAbove / 1000, 2)} m`, x, y + 6, l.ok ? FIRE : COL.err, `600 9.5px ${FONT}`);
+  }
+  if (SYS && SYS.E) {
+    const mark = (p, txt) => { const [x, y] = w2s(p.x, p.y); ctx.fillStyle = FIRE; ctx.fillRect(x - 5, y - 5, 10, 10); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; htext(txt, x + 8, y, FIRE, `700 9.5px ${FONT}`); };
+    if (SYS.E.entry) mark({ x: SYS.E.entry.x - 300, y: SYS.E.entry.y - 300 }, t('fs_shut_w'));
+    if (SYS.el && SYS.el.board) mark({ x: SYS.el.board.x + SYS.el.board.nx * 400, y: SYS.el.board.y + SYS.el.board.ny * 400 }, t('fs_shut_e'));
+  }
+  TPRIO = 1;
+}
+
+// ---------------- site plan (Lageplan): plot, street, sewers, house connections, fire brigade ----------------
+function drawSite() {
+  if (!WL) return;
+  const B = P.building, L = siteLayout(B, WL), sc = view.scale, f0 = floors()[0], SI = SYS && SYS.site;
+  const R = (r, fill, stroke, dash, lw) => { const [x0, y0] = w2s(r[0], r[3]), [x1, y1] = w2s(r[2], r[1]); if (fill) { ctx.fillStyle = fill; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.setLineDash(dash || []); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.setLineDash([]); } };
+  const line = (a, b, col, lw, dash) => { const [x0, y0] = w2s(a[0], a[1]), [x1, y1] = w2s(b[0], b[1]); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); };
+  const lvl = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v) / 1000, 2);
+  const label = (txt, wx, wy, col, font, prio, al) => { const [x, y] = w2s(wx, wy); TPRIO = prio || 5; ctx.textAlign = al || 'left'; ctx.textBaseline = 'middle'; htext(txt, x, y, col, font || `600 10px ${FONT}`); TPRIO = 1; };
+  if (layerOn('s_plot')) {
+    R(L.road, 'rgba(120,120,125,0.22)', null); R(L.walk, 'rgba(170,170,175,0.18)', null);
+    R(L.plot, 'rgba(110,139,61,0.07)', '#4f6b2a', [16, 4, 3, 4], 1.6);
+    const mid = L.at(L.S.street.walk + L.S.street.road / 2, L.ns ? (L.plot[0] + L.plot[2]) / 2 : (L.plot[1] + L.plot[3]) / 2);
+    label(`${L.name || t('si_street')} · ${t('si_okstr')} ${lvl(L.street)}`, mid[0], mid[1], COL.ink, `700 12px ${FONT}`, 8, 'center');
+    const wk = L.at(L.S.street.walk / 2, L.ns ? L.plot[0] + 1500 : L.plot[1] + 1500); label(t('si_walk'), wk[0], wk[1], COL.sub, `10px ${FONT}`, 4);
+    label(t('si_plot'), L.plot[0] + 600, L.plot[1] + 600, '#4f6b2a', `700 11px ${FONT}`, 6);
+    label(`${t('si_ground')} ${lvl(L.ground)}`, L.plot[0] + 600, L.plot[1] + 1400, COL.sub, `10px ${FONT}`, 5);
+  }
+  // house: walls of the ground floor, outline of the upper floors and roof, finished floor level
+  const L0 = WL[f0.id];
+  if (L0) {
+    for (const ly of L0.ext) { ctx.fillStyle = matPattern(ly.mat); ly.rects.forEach(fillRectW); }
+    ctx.fillStyle = matPattern(L0.coreMat); L0.intCore.forEach(fillRectW);
+    const hb = L.hb; R(hb, null, COL.ink, [], 1.4);
+    label(`${t('si_house')} · FFB EG ±0,00 = ${fmt((B.site.altitude || 0) + (B.site.level0 || 0) / 1000, 2)} m NN`, (hb[0] + hb[2]) / 2, (hb[1] + hb[3]) / 2, COL.ink, `700 12px ${FONT}`, 9, 'center');
+    for (const d of B.doors.filter(q => q.kind === 'front')) { const r = B.rooms.find(q => q.id === d.room); if (!r) continue; const o = openingsOf(B, BG, r).find(q => q.el === d); if (!o) continue; const bx = openingBox(r, o); label('▲ ' + t('lbl_entry'), (bx[0] + bx[2]) / 2 + 300, (bx[1] + bx[3]) / 2 + (o.side === 'N' ? 900 : -900), COL.accent, `700 11px ${FONT}`, 7); }
+  }
+  // public sewers and supply lines in the street
+  if (layerOn('s_sewer')) for (const s of L.sewers) {
+    const col = s.k === 'sw' ? SYSCOL.ww : SYSCOL.rw;
+    line(s.line[0], s.line[1], col, clamp(s.dn * sc, 2.5, 9));
+    const p = L.at(s.d, L.ns ? L.plot[2] + 2500 : L.plot[3] + 2500);
+    label(`${t(s.k === 'sw' ? 'si_sw' : 'si_rw')} DN ${s.dn} · ${t('si_inv')} ${lvl(s.inv)}`, p[0], p[1] + (L.ns ? 260 : 0), col, `700 10.5px ${FONT}`, 6);
+  }
+  if (layerOn('s_util')) for (const u of L.utils) {
+    const col = u.k === 'pw' ? SYSCOL.pwc : u.k === 'el' ? '#c48a00' : '#8e44ad';
+    line(u.line[0], u.line[1], col, 1.4, u.k === 'tel' ? [2, 3] : u.k === 'el' ? [10, 3, 2, 3] : []);
+    const p = L.at(u.d, L.ns ? L.plot[0] - 3000 : L.plot[1] - 3000); label(t('si_u_' + u.k), p[0], p[1], col, `600 9.5px ${FONT}`, 4);
+  }
+  // house connections: drain, rainwater, supply lines (from the generated services)
+  if (SYS) {
+    for (const s of SYS.segs) {
+      const lay = segLayer(s); if (!layerOn(lay)) continue;
+      const site = s.site || (s.under && (s.sys === 'ww' || s.sys === 'pwc')) || s.sys === 'rw';
+      if (!site || Math.hypot(s.a[0] - s.b[0], s.a[1] - s.b[1]) < 1) continue;
+      const col = SYSCOL[s.sys], inside = !s.site && s.sys === 'ww';
+      line(s.a, s.b, col, s.sys === 'pwc' ? 1.6 : clamp((s.d || 110) * sc, 2, 6), inside ? [9, 4] : s.ak ? [14, 4] : []);
+    }
+    if (SI && SI.drain && layerOn('d_ground')) {
+      const D = SI.drain, sh = D.shaft, ln = D.lines.filter(l => !l.vert && !l.conn), last = ln[ln.length - 1];
+      shaft(sh, SYSCOL.ww, `${t('si_ks_sw')} DN 1000`, [`${t('si_lid')} ${lvl(sh.lid)} · ${t('si_inv')} ${lvl(sh.invIn)}${sh.drop > 0 ? ' / ' + lvl(sh.invOut) : ''}`, sh.drop > 0 ? `${t('si_drop')} ${fmt(sh.drop / 1000, 2)} m` : '']);
+      if (last) { const m = [(ln[0].a[0] + last.b[0]) / 2, (ln[0].a[1] + last.b[1]) / 2]; label(`KG DN 150 · I = ${fmt(parseFloat(D.checks.find(c => c.k === 'ss_slope').a[1]), 1)} %`, m[0] + 250, m[1], SYSCOL.ww, `600 10px ${FONT}`, 6); }
+      const cm = [(sh.x + D.conn.x) / 2, (sh.y + D.conn.y) / 2]; label(`${t('si_ak')} DN 150 · I = ${fmt(D.conn.slope * 100, 1)} %`, cm[0] + 250, cm[1], SYSCOL.ww, `600 10px ${FONT}`, 6);
+    }
+    if (SI && SI.rain && SI.rain.shaft && layerOn('d_rain')) {
+      const RW = SI.rain, sh = RW.shaft;
+      shaft(sh, SYSCOL.rw, `${t('si_ks_rw')} DN 1000`, [`${t('si_lid')} ${lvl(sh.lid)} · ${t('si_inv')} ${lvl(sh.invIn)}`, `Q_r = ${fmt(RW.Q, 2)} l/s (A ${fmt(RW.A, 0)} m²)`]);
+      for (const d of RW.downpipes) { const [x, y] = w2s(d.x, d.y); ctx.beginPath(); ctx.arc(x, y, Math.max(3, 60 * sc), 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = SYSCOL.rw; ctx.lineWidth = 1.6; ctx.stroke(); label(t('si_dp'), d.x - 250, d.y + 250, SYSCOL.rw, `600 9.5px ${FONT}`, 5, 'right'); }
+    }
+    for (const e of SYS.equip) if (e.kind === 'outdoor' && layerOn('h_plant')) { R([e.x - e.w / 2, e.y - e.d / 2, e.x + e.w / 2, e.y + e.d / 2], 'rgba(154,165,177,0.4)', COL.ink); label(t('eq_outdoor'), e.x + e.w / 2 + 150, e.y, COL.ink, `600 10px ${FONT}`, 6); }
+    if (SI && SI.utils && layerOn('s_util')) for (const u of SI.utils) { if (u.k === 'pw') continue; line(u.a, u.b, u.k === 'el' ? '#c48a00' : '#8e44ad', 1.6, u.k === 'tel' ? [2, 3] : [10, 3, 2, 3]); }
+    if (SYS.E && SYS.E.entry && layerOn('s_util')) { const p = SYS.E.entry; label(t('si_msh'), p.x + 300, p.y + 900, COL.ink, `600 10px ${FONT}`, 5); }
+  }
+  // backflow level and grease separator
+  TPRIO = 7; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  const notes = [`${t('si_rsl')} ${lvl(L.backflow)} (${t('si_rsl_note')})`, t(SITEC && SITEC.below.length ? 'si_rsl_need' : 'si_rsl_ok'), GREASE && GREASE.required ? t('si_fett_req', GREASE.size) : t('si_fett_no')];
+  const [nx, ny] = w2s(L.hb[0], L.plot[1] + 3200); notes.forEach((s, i) => htext(s, nx, ny + i * 15 * TK, COL.ink, `600 10.5px ${FONT}`, 'force'));
+  TPRIO = 1;
+  if (FS && layerOn('b_fw')) drawFireBrigade();
+  if (FS && layerOn('b_fw')) { const p = L.at(400, L.ns ? (L.hb[0] + L.hb[2]) / 2 - 2500 : (L.hb[1] + L.hb[3]) / 2); const [x, y] = w2s(p[0], p[1]); ctx.fillStyle = ESC; ctx.fillRect(x - 9, y - 9, 18, 18); ctx.fillStyle = '#fff'; ctx.font = `800 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('S', x, y + 0.5); label(t('fs_assembly'), p[0] + 400, p[1], ESC, `700 10px ${FONT}`, 8); }
+  function shaft(sh, col, title, more) {
+    const [x, y] = w2s(sh.x, sh.y), r = Math.max(5, 500 * sc);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, 7); ctx.lineWidth = 1; ctx.stroke();
+    TPRIO = 9; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    htext(title, x + r + 6, y - 7 * TK, col, `700 10.5px ${FONT}`); more.filter(Boolean).forEach((s, i) => htext(s, x + r + 6, y + (7 + i * 13) * TK, col, `600 9.5px ${FONT}`));
+    TPRIO = 1;
+  }
+}
+
 // ---------------- building services: plan drawing ----------------
-const LAYER_OF = { pwc: 'tw', pwh: 'tw', pwhc: 'tw', ww: 'aw', zul: 'lu', abl: 'lu', aul: 'lu', fol: 'lu', vl: 'hzg', rl: 'hzg', el: 'el', pe: 'el' };
+const LAYER_OF = { pwc: 'tw', pwh: 'tw', pwhc: 'tw', ww: 'aw', rw: 'aw', zul: 'lu', abl: 'lu', aul: 'lu', fol: 'lu', vl: 'hzg', rl: 'hzg', el: 'el', pe: 'el' };
 const EQ_LAYER = k => (['zul', 'abl', 'grille', 'unit', 'vshaft'].includes(k) ? 'lu' : ['pit', 'exit'].includes(k) ? 'aw' : ['meter', 'store', 'shaft', 'entry'].includes(k) ? 'tw' : k === 'board' ? 'el' : 'hzg');
 const EQ_KEY = { meter: 'meter', store: 'store', buffer: 'buffer', mag: 'mag', unit: 'unit', outdoor: 'outdoor', shaft: 'shaft', vshaft: 'vshaft', exit: 'exit', board: 'board', entry: 'entry' };
-const layerOn = k => !opts.layers || opts.layers[k] !== false;
 const floorOfZ = z => { let f = floors()[0]; for (const q of floors()) if (z >= q.elev - 1) f = q; return f; };
 const fxName = type => (FIXTURES[type] ? FIXTURES[type].name[LI[lang]] : type);
-const SYS_ABBR = { pwc: 'PWC', pwh: 'PWH', pwhc: 'PWH-C', ww: 'SW', zul: 'ZUL', abl: 'ABL', aul: 'AUL', fol: 'FOL', vl: 'VL', rl: 'RL', el: 'E', pe: 'PE' };
+const SYS_ABBR = { pwc: 'PWC', pwh: 'PWH', pwhc: 'PWH-C', ww: 'SW', rw: 'RW', zul: 'ZUL', abl: 'ABL', aul: 'AUL', fol: 'FOL', vl: 'VL', rl: 'RL', el: 'E', pe: 'PE' };
 function fxFrame(f) { // (u across, v from back -d/2 to front +d/2) -> screen
   const r = (f.rot || 0) * Math.PI / 180, bx = Math.sin(r), by = -Math.cos(r), sx = Math.cos(r), sy = Math.sin(r);
   return (u, v) => w2s(f.x + sx * u - bx * v, f.y + sy * u - by * v);
@@ -647,15 +1049,15 @@ function drawSystems(F) {
     return [x, y, w, h];
   };
   // pre-walls (hatched) and service shafts (crossed rectangle) under the lines
-  for (const pw of SYS.prewalls) if (pw.floor === fl.id && (layerOn('tw') || layerOn('aw'))) rectW([pw.box[0], pw.box[1], 0, pw.box[3], pw.box[4]], 'rgba(160,150,130,0.18)', 'rgba(120,110,95,0.8)', true);
-  for (const sh of SYS.shafts) if (sh.floor === fl.id) {
+  for (const pw of SYS.prewalls) if (pw.floor === fl.id && layerOn('t_obj')) rectW([pw.box[0], pw.box[1], 0, pw.box[3], pw.box[4]], 'rgba(160,150,130,0.18)', 'rgba(120,110,95,0.8)', true);
+  for (const sh of SYS.shafts) if (sh.floor === fl.id && layerOn(sh.kind === 'vshaft' ? 'l_duct' : 't_pipe')) {
     const [x, y, w, h] = rectW([sh.box[0], sh.box[1], 0, sh.box[3], sh.box[4]], 'rgba(120,120,120,0.08)', COL.sub, false);
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); ctx.strokeStyle = COL.sub; ctx.lineWidth = 0.8; ctx.stroke();
   }
-  const segs = SYS.segs.filter(s => layerOn(LAYER_OF[s.sys]));
+  const segs = SYS.segs.filter(s => layerOn(segLayer(s)) && !(s.dp && s.a[2] > fl.elev + fl.height));
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const risers = [];
-  for (const sys of ['pe', 'ww', 'rl', 'vl', 'pwc', 'pwh', 'pwhc', 'zul', 'abl', 'aul', 'fol', 'el']) for (const s of segs) {
+  for (const sys of ['pe', 'ww', 'rw', 'rl', 'vl', 'pwc', 'pwh', 'pwhc', 'zul', 'abl', 'aul', 'fol', 'el']) for (const s of segs) {
     if (s.sys !== sys) continue;
     if (Math.hypot(s.a[0] - s.b[0], s.a[1] - s.b[1]) < 1) {
       const zl = Math.min(s.a[2], s.b[2]), zh = Math.max(s.a[2], s.b[2]);
@@ -675,15 +1077,15 @@ function drawSystems(F) {
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
       continue;
     } else {
-      ctx.strokeStyle = col; ctx.lineWidth = sys === 'ww' ? clamp(s.d * sc, 2.4, 6) : clamp(2 * s.r * sc, 1.6, 4);
-      ctx.setLineDash(sys === 'pwh' ? [9, 4] : sys === 'pwhc' ? [2, 4] : sys === 'ww' && s.under ? [12, 5] : []);
+      ctx.strokeStyle = col; ctx.lineWidth = sys === 'ww' || sys === 'rw' ? clamp(s.d * sc, 2.4, 6) : clamp(2 * s.r * sc, 1.6, 4);
+      ctx.setLineDash(sys === 'pwh' ? [9, 4] : sys === 'pwhc' ? [2, 4] : (sys === 'ww' || sys === 'rw') && s.under ? [12, 5] : []);
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
       if (sys === 'ww' && s.conn) { // flow arrow towards the sewer
         const mx = (ax + bx) / 2, my = (ay + by) / 2, an = Math.atan2(by - ay, bx - ax);
         ctx.save(); ctx.translate(mx, my); ctx.rotate(an); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill(); ctx.restore();
       }
     }
-    if (opts.labels && !F && s.label && !s.hop && (LAYER_OF[sys] === 'lu' || sys === 'ww' || s.conn || (s.q && s.d >= 26))) {
+    if (opts.labels && layerOn('g_text') && !F && s.label && !s.hop && !s.radConn && (LAYER_OF[sys] === 'lu' || sys === 'ww' || sys === 'rw' || s.conn || (s.q && s.d >= 26))) {
       const len = Math.hypot(bx - ax, by - ay); if (len < 90) continue;
       let ang = Math.atan2(by - ay, bx - ax); if (ang > Math.PI / 2 || ang <= -Math.PI / 2) ang += Math.PI;
       const txt = `${SYS_ABBR[sys]} ${s.label}` + (s.q ? LAYER_OF[sys] === 'lu' ? ` · ${fmt(s.q, 0)} m³/h` : ` · ${fmt(s.q, 2)} l/s` : '');
@@ -693,7 +1095,7 @@ function drawSystems(F) {
   }
   // crossings: the upper line is drawn with a small bridge arc
   for (const f2 of SYS.fits) {
-    if (f2.kind !== 'bridge' || !layerOn(LAYER_OF[f2.sys]) || floorOfZ(f2.at[2] + 300) !== fl) continue;
+    if (f2.kind !== 'bridge' || !layerOn('g_fit') || !layerOn(segLayer({ sys: f2.sys })) || floorOfZ(f2.at[2] + 300) !== fl) continue;
     const [x, y] = w2s(f2.at[0], f2.at[1]); if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
     ctx.beginPath(); ctx.arc(x, y, Math.max(4, (f2.d || 30) * sc * 0.9), Math.PI, 0); ctx.strokeStyle = SYSCOL[f2.sys] || COL.ink; ctx.lineWidth = 1.4; ctx.stroke();
   }
@@ -708,7 +1110,7 @@ function drawSystems(F) {
   });
   // supports: hangers of the ducts and clamps of the stack; floor clips when zoomed in
   for (const sp of SYS.sups) {
-    if (!sp.at || (sp.sys && !layerOn(LAYER_OF[sp.sys])) || floorOfZ(sp.at[2] + 300) !== fl) continue;
+    if (!sp.at || !layerOn('g_sup') || (sp.sys && !layerOn(segLayer({ sys: sp.sys }))) || floorOfZ(sp.at[2] + 300) !== fl) continue;
     if (sp.kind === 'clip' && sc < 0.12) continue;
     if (sp.kind === 'bed' || sp.kind === 'bracket') continue;
     const [x, y] = w2s(sp.at[0], sp.at[1]); if (x < -10 || x > W + 10 || y < -10 || y > H + 10) continue;
@@ -721,7 +1123,7 @@ function drawSystems(F) {
   if (SYS.el && layerOn('el')) {
     const elc = SYSCOL.el;
     for (const p of SYS.el.points) {
-      if (p.floor !== fl.id) continue;
+      if (p.floor !== fl.id || !layerOn('e_dev')) continue;
       const [x, y] = w2s(p.x, p.y); if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
       const nx = p.nx || 0, ny = -(p.ny || 0); // screen: y is flipped
       ctx.strokeStyle = elc; ctx.fillStyle = COL['cv-bg']; ctx.lineWidth = 1.5;
@@ -736,10 +1138,10 @@ function drawSystems(F) {
         ctx.beginPath(); ctx.arc(cx2, cy2, 5.5, an - Math.PI / 2, an + Math.PI / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(cx2 + nx * 8 - ny * 5, cy2 + ny * 8 + nx * 5); ctx.lineTo(cx2 + nx * 8 + ny * 5, cy2 + ny * 8 - nx * 5); ctx.stroke();
       } else { ctx.fillStyle = elc; ctx.fillRect(x - 4 + nx * 4, y - 4 + ny * 4, 8, 8); }
-      if (opts.labels && sc > 0.06 && !F) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; htext(p.circ, x + nx * 12 + 4, y + ny * 12, elc, `600 9.5px ${FONT}`); }
+      if (opts.labels && layerOn('g_text') && !F) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; htext(p.circ, x + nx * 12 + 4, y + ny * 12, elc, `600 9.5px ${FONT}`); }
     }
     const b = SYS.el.board;
-    if (b && fl === f0) { const [x0, y0] = w2s(b.box[0], b.box[4]), [x1, y1] = w2s(b.box[3], b.box[1]); ctx.fillStyle = '#7a8691'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.fillStyle = COL['cv-bg']; ctx.fillRect(x0, y0, (x1 - x0) / 2, y1 - y0); ctx.strokeStyle = COL.ink; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.textAlign = 'left'; htext('UV / ZS', x1 + 4, (y0 + y1) / 2, COL.ink, `700 10.5px ${FONT}`); }
+    if (b && fl === f0 && layerOn('e_board')) { const [x0, y0] = w2s(b.box[0], b.box[4]), [x1, y1] = w2s(b.box[3], b.box[1]); ctx.fillStyle = '#7a8691'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.fillStyle = COL['cv-bg']; ctx.fillRect(x0, y0, (x1 - x0) / 2, y1 - y0); ctx.strokeStyle = COL.ink; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.textAlign = 'left'; htext('UV / ZS', x1 + 4, (y0 + y1) / 2, COL.ink, `700 10.5px ${FONT}`); }
   }
   // clash markers
   for (const c of SYS.clashes || []) {
@@ -750,7 +1152,7 @@ function drawSystems(F) {
   }
   // plant and terminals
   for (const e of SYS.equip) {
-    if (e.floor !== fl.id || !layerOn(EQ_LAYER(e.kind)) || e.kind === 'board') continue;
+    if (e.floor !== fl.id || !layerOn(e.rw ? 'd_rain' : eqLayer(e.kind)) || e.kind === 'board' || e.kind === 'rad') continue;
     const [x, y] = w2s(e.x, e.y); if (x < -60 || x > W + 60 || y < -60 || y > H + 60) continue;
     const k = EQ_KEY[e.kind], isSel = k && sel && sel.t === 'eq' && sel.k === k, isHov = k && hover && hover.t === 'eq' && hover.k === k;
     ctx.strokeStyle = isSel || isHov ? COL.sel : e.col; ctx.lineWidth = isSel ? 2.6 : 1.6;
@@ -767,7 +1169,7 @@ function drawSystems(F) {
   }
   // shafts and the drain outlet
   for (const m of SYS.marks) {
-    if (!(m.all || m.floor === fl.id) || !layerOn(EQ_LAYER(m.k))) continue;
+    if (!(m.all || m.floor === fl.id) || !layerOn(eqLayer(m.k))) continue;
     const isSel = sel && sel.t === 'eq' && sel.k === m.k, isHov = hover && hover.t === 'eq' && hover.k === m.k;
     const [x, y] = w2s(m.x, m.y), col = isSel || isHov ? COL.sel : COL.sub;
     if (m.k === 'exit') { ctx.fillStyle = isSel || isHov ? COL.sel : SYSCOL.ww; ctx.beginPath(); ctx.moveTo(x - 7, y - 2); ctx.lineTo(x + 7, y - 2); ctx.lineTo(x, y - 14); ctx.closePath(); ctx.fill(); continue; }
@@ -778,7 +1180,7 @@ function drawSystems(F) {
   // where things come in and go out
   if (fl === f0) {
     for (const l of SYS.labels) {
-      if (!layerOn(l.key === 'lbl_conn_in' ? 'tw' : 'aw')) continue;
+      if (!layerOn(l.key === 'lbl_conn_in' ? 't_pipe' : 'd_ground')) continue;
       const [x, y] = w2s(l.x, l.y); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       htext(t(l.key), x, y - 4, l.col, `700 12px ${FONT}`);
     }
@@ -807,9 +1209,9 @@ function hitFixture(sx, sy) {
 function hitEquip(sx, sy) {
   if (!SYS) return null;
   const fl = activeFloor(), [wx, wy] = s2w(sx, sy), tol = 8 / view.scale;
-  for (const m of SYS.marks) if ((m.all || m.floor === fl.id) && layerOn(EQ_LAYER(m.k)) && Math.abs(wx - m.x) <= 260 + tol && Math.abs(wy - m.y) <= 260 + tol) return m.k;
+  for (const m of SYS.marks) if ((m.all || m.floor === fl.id) && layerOn(eqLayer(m.k)) && Math.abs(wx - m.x) <= 260 + tol && Math.abs(wy - m.y) <= 260 + tol) return m.k;
   for (const e of SYS.equip) {
-    const k = EQ_KEY[e.kind]; if (!k || e.floor !== fl.id || !layerOn(EQ_LAYER(e.kind))) continue;
+    const k = EQ_KEY[e.kind]; if (!k || e.floor !== fl.id || !layerOn(eqLayer(e.kind))) continue;
     if (Math.abs(wx - e.x) <= e.w / 2 + tol && Math.abs(wy - e.y) <= (e.d || e.w) / 2 + tol) return k;
   }
   return null;
@@ -833,18 +1235,6 @@ function placeFixture(sx, sy) {
   commit();
 }
 let fxTool = LS.get('otga_fx') || 'wc';
-function renderSysSw() {
-  const el = $('#sysSw'); if (!el) return;
-  if (!P.building.rooms.length) { el.innerHTML = ''; return; }
-  const items = [['hzg', SYSCOL.vl], ['tw', SYSCOL.pwc], ['aw', SYSCOL.ww], ['lu', SYSCOL.zul], ['el', SYSCOL.el]];
-  el.innerHTML = items.map(([k, c]) => `<button data-ly="${k}" class="${layerOn(k) ? 'on' : ''}" title="${esc(t('ly_' + k))}"><i style="color:${c};background:${layerOn(k) ? c : 'transparent'}"></i><span>${esc(t('ly_' + k))}</span></button>`).join('');
-}
-$('#sysSw').addEventListener('click', e => {
-  const b = e.target.closest('button[data-ly]'); if (!b) return;
-  opts.layers = Object.assign({ hzg: true, tw: true, aw: true, lu: true, el: true }, opts.layers || {});
-  opts.layers[b.dataset.ly] = !opts.layers[b.dataset.ly];
-  LS.set('otga_opts', JSON.stringify(opts)); renderSysSw(); render(); if (V3) V3.invalidate();
-});
 function labelPos(n, x, y, dist) {
   const sids = ADJ[n.id] || [];
   let ux = 0, uy = -1;
@@ -862,17 +1252,43 @@ function drawDeviceLabel(lp, lines) {
   let y0 = base === 'top' ? lp.ly + lh / 2 : base === 'bottom' ? lp.ly - total + lh / 2 : lp.ly - total / 2 + lh / 2;
   lines.forEach(([s, c, f], i) => htext(s, lp.lx, y0 + i * lh, c, f));
 }
+// radiator in the plan where it hangs: on the wall, with the valve block; label into the room
+function drawRadiator(n, rd, F, stroke, isSel, isIdx) {
+  const [x0, y0] = w2s(rd.b[0], rd.b[4]), [x1, y1] = w2s(rd.b[3], rd.b[1]);
+  const fr = F && F.rad.find(q => q.id === n.id);
+  ctx.fillStyle = fr && F.Ts != null && fr.Q > 5 ? tempColor((F.Ts + fr.Tr) / 2, 20, 60) : COL['cv-bg'];
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.strokeStyle = stroke; ctx.lineWidth = isSel ? 2.4 : 1.4; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.beginPath(); const nn = Math.max(2, Math.round(rd.len / 150));
+  for (let i = 1; i < nn; i++) { const u = i / nn; if (rd.horiz) { const x = x0 + (x1 - x0) * u; ctx.moveTo(x, y0); ctx.lineTo(x, y1); } else { const y = y0 + (y1 - y0) * u; ctx.moveTo(x0, y); ctx.lineTo(x1, y); } }
+  ctx.lineWidth = 0.6; ctx.stroke();
+  // valve block (flow and return 50 mm apart) under the radiator end
+  const mid = rd.wall + rd.inw * 90, pv = rd.horiz ? w2s(rd.aV, mid) : w2s(mid, rd.aV), pr = rd.horiz ? w2s(rd.aR, mid) : w2s(mid, rd.aR);
+  ctx.fillStyle = SYSCOL.vl; ctx.beginPath(); ctx.arc(pv[0], pv[1], 2.4, 0, 7); ctx.fill(); ctx.fillStyle = SYSCOL.rl; ctx.beginPath(); ctx.arc(pr[0], pr[1], 2.4, 0, 7); ctx.fill();
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, side = rd.side, off = 14;
+  const lx = side === 'W' ? x1 + off : side === 'E' ? x0 - off : cx, ly = side === 'S' ? y0 - off : side === 'N' ? y1 + off : cy;
+  TPRIO = 25; ctx.textAlign = side === 'W' ? 'left' : side === 'E' ? 'right' : 'center'; ctx.textBaseline = side === 'S' ? 'bottom' : side === 'N' ? 'top' : 'middle';
+  const lines = [[n.name || n.id, stroke, `600 10.5px ${FONT}`], [fr ? `${fmt(fr.Q, 0)} / ${fmt(n.demand_w, 0)} W` : `${fmt(n.demand_w, 0)} W · ${t('rad_t22')} ${fmt(rd.len)}` + (isIdx ? ' · ' + t('idx_tag') : ''), isIdx && !fr ? COL.accent : COL.sub, `10px ${FONT}`]];
+  const step = 13 * TK, dir = side === 'S' ? -1 : 1, base = side === 'S' ? ly - step : ly;
+  lines.forEach(([s2, c, f], i) => htext(s2, lx, side === 'S' ? base + (i - lines.length + 2) * step : ly + i * step * (side === 'N' ? 1 : 1) - (side === 'W' || side === 'E' ? step / 2 : 0), c, f));
+  void dir;
+  TPRIO = 1;
+}
 function draw() {
   needDraw = false;
   if (!P) return;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = COL['cv-bg']; ctx.fillRect(0, 0, W, H);
+  TQ = []; LBL = []; TPRIO = 1; TK = Math.min(1.4, view.scale * sheetScale() / 4.4);
   drawGrid();
+  if (siteMode()) { drawSite(); flushText(); drawNorth(); return; }
   drawUnderlay();
   const F = simFrame(), act = F ? activeSegsOf(F) : null;
   drawRooms(F);
-  drawFixtures();
+  drawStairs();
+  if (layerOn('t_obj')) drawFixtures();
   drawSystems(F);
+  drawFire();
+  drawWallTypes();
   const S = {};
   for (const n of Object.values(P.nodes)) S[n.id] = w2s(n.x, n.y);
   const ok = RES && RES.ok;
@@ -886,8 +1302,8 @@ function draw() {
   }
   ctx.lineCap = 'round';
   // segments
-  const segVis = s => onFloor(P.nodes[s.a].z) || onFloor(P.nodes[s.b].z);
-  for (const s of Object.values(P.segs)) {
+  const segVis = s => onFloor(P.nodes[s.a].z) || onFloor(P.nodes[s.b].z), hOn = layerOn('h_pipe'), rOn = layerOn('h_rad');
+  if (hOn) for (const s of Object.values(P.segs)) {
     const [ax, ay] = S[s.a], [bx, by] = S[s.b];
     if (Math.max(ax, bx) < -20 || Math.min(ax, bx) > W + 20 || Math.max(ay, by) < -20 || Math.min(ay, by) > H + 20) continue;
     const r = ok ? RES.segs[s.id] : null;
@@ -907,7 +1323,7 @@ function draw() {
     ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = r ? clamp(1.6 + r.d_inner / 12, 2, 5) : 2.2; ctx.stroke(); ctx.setLineDash([]);
   }
   // segment labels
-  if (opts.labels && ok && !F) {
+  if (opts.labels && layerOn('g_text') && hOn && ok && !F) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     for (const s of Object.values(P.segs)) {
       const r = RES.segs[s.id]; if (!r || !segVis(s)) continue;
@@ -929,7 +1345,7 @@ function draw() {
     }
   }
   // risers (vertical pipes) as DIN-style circle symbols
-  for (const s of Object.values(P.segs)) {
+  if (hOn) for (const s of Object.values(P.segs)) {
     const A = P.nodes[s.a], B = P.nodes[s.b];
     if (Math.hypot(B.x - A.x, B.y - A.y) >= 1 || Math.abs(B.z - A.z) < 1) continue;
     const fl = activeFloor(), zl = Math.min(A.z, B.z), zh = Math.max(A.z, B.z);
@@ -970,6 +1386,9 @@ function draw() {
     const lp = labelPos(n, x, y, n.kind === 'terminal' ? 26 : 24);
     const isIdx = ok && RES.index === n.id;
     const stroke = isSel || isHov ? COL.sel : (isIdx ? COL.accent : (reach ? COL.ink : COL.sub));
+    const rd = n.kind === 'terminal' && SYS && SYS.rads && SYS.rads.find(q => q.id === n.id);
+    if (n.kind === 'terminal' && !rOn) continue;
+    if (rd) { drawRadiator(n, rd, F, stroke, isSel, isIdx); continue; }
     if (n.kind === 'terminal') {
       ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(lp.uy, lp.ux));
       const fr = F && F.rad.find(q => q.id === n.id);
@@ -991,13 +1410,13 @@ function draw() {
       drawDeviceLabel(lp, lines);
     }
   }
-  drawRoomLabels(F);
+  drawRoomStamps(F);
   drawAir();
   if (tool === 'room' && roomStart && cursorSnap) {
     const [p0, q0] = w2s(roomStart.x, roomStart.y), [p1, q1] = w2s(cursorSnap.x, cursorSnap.y);
     ctx.setLineDash([6, 4]); ctx.strokeStyle = COL.sel; ctx.lineWidth = 2; ctx.strokeRect(Math.min(p0, p1), Math.min(q0, q1), Math.abs(p1 - p0), Math.abs(q1 - q0)); ctx.setLineDash([]);
     ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-    htext(`${fmt(Math.abs(cursorSnap.x - roomStart.x) / 1000, 2)} × ${fmt(Math.abs(cursorSnap.y - roomStart.y) / 1000, 2)} m`, Math.max(p0, p1) + 8, Math.min(q0, q1) - 4, COL.sel, `600 12px ${FONT}`);
+    htext(`${fmt(Math.abs(cursorSnap.x - roomStart.x) / 1000, 2)} × ${fmt(Math.abs(cursorSnap.y - roomStart.y) / 1000, 2)} m`, Math.max(p0, p1) + 8, Math.min(q0, q1) - 4, COL.sel, `600 12px ${FONT}`, 'ui');
   }
   // issue markers (BCF topics)
   P.issues.forEach((q, i) => {
@@ -1011,6 +1430,9 @@ function draw() {
     ctx.fillText(String(i + 1), x, y - 20);
     if (q.title && view.scale > 0.02) { ctx.textAlign = 'left'; htext(q.title.slice(0, 40), x + 14, y - 20, q.status === 'closed' ? COL.sub : COL.ink, `600 11px ${FONT}`); }
   });
+  drawLegend();
+  flushText();
+  drawNorth();
   // drawing preview
   if (tool !== 'select' && cursorSnap) {
     const [cx, cy] = w2s(cursorSnap.x, cursorSnap.y);
@@ -1019,7 +1441,7 @@ function draw() {
       ctx.setLineDash([7, 5]); ctx.strokeStyle = COL.sel; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(cx, cy); ctx.stroke(); ctx.setLineDash([]);
       const L = Math.hypot(cursorSnap.x - drawStart.x, cursorSnap.y - drawStart.y);
-      if (L > 0) { ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; htext(`${fmt(L / 1000, 2)} m`, cx + 12, cy - 8, COL.sel, `600 12px ${FONT}`); }
+      if (L > 0) { ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; htext(`${fmt(L / 1000, 2)} m`, cx + 12, cy - 8, COL.sel, `600 12px ${FONT}`, 'ui'); }
     }
     ctx.strokeStyle = COL.sel; ctx.lineWidth = 1.8; ctx.beginPath();
     if (cursorSnap.kind === 'node') ctx.rect(cx - 7, cy - 7, 14, 14);
@@ -1291,6 +1713,7 @@ function deleteSel() {
   else if (sel.t === 'wall') { undoStack.pop(); updateUndo(); toast(t('wall_auto'), 4000); return; }
   else if (sel.t === 'eq') { undoStack.pop(); updateUndo(); toast(t('eq_drag'), 4000); return; }
   else if (sel.t === 'fx') P.building.fixtures = P.building.fixtures.filter(f => f.id !== sel.id);
+  else if (sel.t === 'st') P.building.stairs = P.building.stairs.filter(q => q.id !== sel.id);
   else if (sel.t === 'r') { P.building.rooms = P.building.rooms.filter(r => r.id !== sel.id); P.building.windows = P.building.windows.filter(w => w.room !== sel.id); P.building.doors = P.building.doors.filter(d => d.room !== sel.id); P.building.fixtures = P.building.fixtures.filter(f => f.room !== sel.id); balanceSupply(P.building); }
   else if (sel.t === 'n') {
     for (const sid of Object.keys(P.segs)) { const s = P.segs[sid]; if (s.a === sel.id || s.b === sel.id) delete P.segs[sid]; }
@@ -1314,6 +1737,8 @@ function onTap(sx, sy) {
     if (op) { select({ t: 'o', id: op.o.el.id }); return; }
     const wl = hitWall(sx, sy);
     if (wl) { select(wl); return; }
+    const stp = hitStair(sx, sy);
+    if (stp) { select({ t: 'st', id: stp.id }); return; }
     const rm = hitRoom(sx, sy);
     if (rm) { select({ t: 'r', id: rm.id }); return; }
     if (sel) select(null);
@@ -1517,8 +1942,19 @@ function issueText(i) {
     case 'iss_demand': return t('iss_demand', a[0]);
     case 'iss_clear': return a[2] < 0 ? t('iss_collide', a[0], a[1]) : t('iss_clear', a[0], a[1], fmt(a[2], 0), fmt(P.criteria.clear_mm, 0));
     case 'iss_unreach': return t('iss_unreach', fmt(a[0]));
+    case 'iss_overlap': return t('iss_overlap', objName(a[0]), objName(a[1]));
     default: return t(i.k, ...a.map(x => (typeof x === 'number' ? fmt(x) : (P.nodes[x] ? nodeName(x) : x))));
   }
+}
+function objName(lb) {
+  if (!lb || typeof lb !== 'object') return String(lb ?? '');
+  if (lb.t === 'fx') return fxName(lb.id);
+  if (lb.t === 'eq') return lb.name || t('eq_' + lb.id);
+  if (lb.t === 'zone') return t('zone_' + lb.id);
+  if (lb.t === 'door') { const r = P.building.rooms.find(q => q.id === lb.room); return t('zone_door', r ? r.name : ''); }
+  if (lb.t === 'stair') return t('st_title');
+  if (lb.t === 'void') return t('st_void');
+  return lb.id;
 }
 function renderSummary() {
   const ok = RES.ok;
@@ -1546,7 +1982,7 @@ $('#summary').addEventListener('click', e => {
 const fIn = (label, key, val, unit) => `<label class="f"><span>${esc(label)}</span><span class="u"><input type="text" class="num" inputmode="decimal" data-k="${key}" value="${esc(fnum(val))}"><em>${esc(unit || '')}</em></span></label>`;
 const fTxt = (label, key, val) => `<label class="f"><span>${esc(label)}</span><input type="text" data-k="${key}" value="${esc(val)}" maxlength="80"></label>`;
 const fSel = (label, key, val, options) => `<label class="f"><span>${esc(label)}</span><select data-k="${key}">${options.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(val) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-const ro = (label, value, cls = '') => `<div class="ro ${cls}"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+const ro = (label, value, cls = '') => `<div class="ro ${cls}${String(value).length > 30 ? ' lng' : ''}"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
 const matOptions = () => Object.keys(CATALOG).map(m => [m, matName(m)]);
 const kindLabel = k => t('k_' + k);
 function fittingLabel(n) {
@@ -1598,6 +2034,14 @@ function paneBuilding() {
   h += fSel(t('b_site'), 'b.site', st.key, [...Object.entries(SITES).map(([k, v]) => [k, `${v[0]} (θe ${v[1]} °C)`]), ['custom', t('b_custom')]]);
   h += fIn(t('pi_te'), 'b.te', st.te, '°C') + fIn(t('b_tm'), 'b.tm', st.tm, '°C') + fIn(t('b_alt'), 'b.altitude', st.altitude, 'm NN');
   h += `<p class="note">${esc(t('b_site_note'))}</p>`;
+  h += `<h3>${esc(t('h_plot'))}</h3>`;
+  h += fIn(t('si_north'), 'si.north', st.north || 0, '°') + fSel(t('si_side'), 'si.side', (st.street || {}).side || 'N', SIDES_ALL.map(sd => [sd, t('side_' + sd)]));
+  h += fTxt(t('si_sname'), 'si.name', (st.street || {}).name || '') + fIn(t('si_ground'), 'si.ground', st.ground ?? -250, 'mm') + fIn(t('si_okstr'), 'si.level', (st.street || {}).level ?? -350, 'mm');
+  h += fIn(t('si_front'), 'si.front', st.front ?? 6000, 'mm') + fIn(t('si_back'), 'si.back', st.back ?? 9000, 'mm') + fIn(t('si_lat'), 'si.lateral', st.lateral ?? 4000, 'mm');
+  h += fSel(t('si_sys'), 'si.sys', (st.sewer || {}).sys || 'trenn', [['trenn', t('si_trenn')], ['misch', t('si_misch')]]);
+  h += fIn(t('si_swdepth'), 'si.swDepth', (st.sewer || {}).swDepth ?? 2600, 'mm') + fIn(t('si_rwdepth'), 'si.rwDepth', (st.sewer || {}).rwDepth ?? 2000, 'mm') + fIn(t('si_rain'), 'si.rain', st.rain ?? 300, 'l/(s·ha)');
+  h += fSel(t('si_use'), 'si.use', st.use || 'wohnen', [['wohnen', t('si_use_w')], ['gastro', t('si_use_g')]]);
+  h += `<p class="note">${esc(t('si_note'))}</p>`;
   h += `<h3>${esc(t('h_floors'))}</h3><table class="t hl-tbl"><thead><tr><th style="text-align:left">${esc(t('fl_name'))}</th><th>${esc(t('fl_elev'))}</th><th>${esc(t('fl_h'))}</th><th></th></tr></thead><tbody>`;
   for (const f of floors()) h += `<tr><td><input data-k="fl.name" data-fid="${esc(f.id)}" value="${esc(f.name)}" style="min-width:70px"></td><td><input data-k="fl.elev" data-fid="${esc(f.id)}" inputmode="decimal" value="${esc(fnum(f.elev))}" style="width:72px"></td><td><input data-k="fl.height" data-fid="${esc(f.id)}" inputmode="decimal" value="${esc(fnum(f.height))}" style="width:64px"></td><td>${B.floors.length > 1 ? `<button class="btn" data-act="delfloor" data-fid="${esc(f.id)}" aria-label="−">−</button>` : ''}</td></tr>`;
   h += `</tbody></table><div class="btnrow" style="margin-top:4px"><button class="btn" data-act="addfloor">+ ${esc(t('h_floor'))}</button></div>`;
@@ -1627,6 +2071,8 @@ function paneRoom(r) {
   const B = P.building, l = HLR && HLR.rooms[r.id], f = B.floors.find(q => q.id === r.floor);
   let h = `<h2>${esc(r.name || r.id)}</h2><p class="note">${esc(f ? f.name : '')} · ${l ? `${fmt(l.A, 1)} m² · ${fmt(l.V, 1)} m³` : ''}</p>`;
   h += fTxt(t('n_name'), 'r.name', r.name) + fIn(t('r_ti'), 'r.ti', r.ti, '°C');
+  h += ro(t('r_no'), roomNo(r)) + fSel(t('r_use'), 'r.use', r.use || 'other', USES.map(u => [u, t('use_' + u)])) + fSel(t('r_finish'), 'r.finish', r.finish || 'estrich', FINISHES.map(u => [u, t('fin_' + u)]));
+  h += ro(t('r_lh'), `${fmt(clearHeight(r) / 1000, 2)} m`) + ro(t('r_perim'), `${fmt(2 * (r.x1 - r.x0 + r.y1 - r.y0) / 1000, 2)} m`);
   h += fSel(t('r_role'), 'r.role', r.role, ROLE_OPTS());
   if (r.role === 'extract') h += fIn(t('air_ext_l'), 'r.ext', r.ext, 'm³/h');
   if (r.role === 'supply') h += ro(t('air_sup_l'), `${fmt(r.sup)} m³/h`);
@@ -1648,9 +2094,26 @@ function paneRoom(r) {
     for (const w of ws) h += `<tr><td><select data-k="w.side" data-wid="${esc(w.id)}">${SIDES_ALL.map(sd => `<option value="${sd}"${sd === w.side ? ' selected' : ''}>${esc(t('side_' + sd))}</option>`).join('')}</select></td><td><input data-k="w.w" data-wid="${esc(w.id)}" inputmode="decimal" value="${fnum(w.w)}" style="width:64px"></td><td><input data-k="w.h" data-wid="${esc(w.id)}" inputmode="decimal" value="${fnum(w.h)}" style="width:64px"></td><td><button class="btn" data-act="delwin" data-wid="${esc(w.id)}" aria-label="−">−</button></td></tr>`;
     h += '</tbody></table>';
   } else h += `<p class="note">${esc(t('w_none'))}</p>`;
-  h += `<div class="btnrow" style="margin-top:6px"><button class="btn" data-act="wintool">+ ${esc(t('t_window'))}</button></div>`;
+  h += `<div class="btnrow" style="margin-top:6px"><button class="btn" data-act="wintool">+ ${esc(t('t_window'))}</button>${(r.use === 'hall' || r.role === 'hall') && !(B.stairs || []).some(q => q.floor === r.floor && q.x0 >= r.x0 - 1 && q.x1 <= r.x1 + 1 && q.y0 >= r.y0 - 1 && q.y1 <= r.y1 + 1) && floors().findIndex(f => f.id === r.floor) < floors().length - 1 ? `<button class="btn" data-act="addstair">+ ${esc(t('st_title'))}</button>` : ''}</div>`;
   h += `<h3>${esc(t('h_geom'))}</h3>` + fSel(t('h_floor'), 'r.floor', r.floor, floors().map(q => [q.id, q.name]));
   h += fIn('X1', 'r.x0', r.x0, 'mm') + fIn('Y1', 'r.y0', r.y0, 'mm') + fIn('X2', 'r.x1', r.x1, 'mm') + fIn('Y2', 'r.y1', r.y1, 'mm');
+  h += `<div class="btnrow"><button class="btn danger" data-act="delete">${esc(t('delete'))}</button><button class="btn" data-act="deselect">${esc(t('to_project'))}</button></div>`;
+  return h;
+}
+function paneStair(s) {
+  if (!s) return paneProject();
+  const g = stairGeom(P.building, s), c = g.chk, L = STAIR_LIM;
+  let h = `<h2>${esc(t('st_title'))}</h2><p class="note">${esc(t('st_note'))}</p>`;
+  h += fSel(t('st_type'), 'st.type', g.type, [['U', t('st_U')], ['I', t('st_I')]]) + fSel(t('st_open'), 'st.open', s.open || 'S', SIDES_ALL.map(sd => [sd, t('side_' + sd)]));
+  if (g.type === 'U') h += fSel(t('st_first'), 'st.first', s.first || 'L', [['L', t('st_L')], ['R', t('st_R')]]);
+  h += fIn(t('st_n'), 'st.n', g.n, '') + fIn(t('st_going'), 'st.going', g.a, 'mm') + fIn(t('st_w'), 'st.w', g.w, 'mm');
+  h += `<h3>${esc(t('st_check'))}</h3>`;
+  h += ro(t('st_rise'), `${fmt(g.rise, 1)} mm (${L.s[0]}–${L.s[1]})`, c.s ? '' : 'w') + ro(t('st_a'), `${fmt(g.a)} mm (${L.a[0]}–${L.a[1]})`, c.a ? '' : 'w');
+  h += ro(t('st_sm'), `${fmt(g.sm, 0)} mm (${L.sm[0]}–${L.sm[1]})`, c.sm ? '' : 'w') + ro(t('st_w'), `${fmt(g.w)} mm (≥ ${L.w})`, c.w ? '' : 'w');
+  if (g.type === 'U') h += ro(t('st_land'), `${fmt(g.D)} mm (≥ ${fmt(g.w)})`, c.land ? '' : 'w');
+  h += ro(t('st_fit'), c.fit ? t('ok') : t('st_nofit'), c.fit ? '' : 'w') + ro(t('st_void'), `${fmt((g.voidR[2] - g.voidR[0]) / 1000, 2)} × ${fmt((g.voidR[3] - g.voidR[1]) / 1000, 2)} m`);
+  h += `<p class="note">${esc(t('st_din'))}</p>`;
+  h += `<h3>${esc(t('h_geom'))}</h3>` + fIn('X1', 'st.x0', s.x0, 'mm') + fIn('Y1', 'st.y0', s.y0, 'mm') + fIn('X2', 'st.x1', s.x1, 'mm') + fIn('Y2', 'st.y1', s.y1, 'mm');
   h += `<div class="btnrow"><button class="btn danger" data-act="delete">${esc(t('delete'))}</button><button class="btn" data-act="deselect">${esc(t('to_project'))}</button></div>`;
   return h;
 }
@@ -1974,6 +2437,46 @@ function sysSummary() {
     if (worst) el.rows.push([t('el_du'), `${fmt(worst.du, 2)} % · ${worst.id}`, worst.du > 3 ? 'w' : '']);
   }
   out.push(el);
+  // fire protection: building class, escape and rescue routes, smoke alarms, fire brigade
+  if (FS) {
+    const B = P.building, nm = id => { const r = B.rooms.find(q => q.id === id); return r ? r.name : id; }, fs = { key: 'h_fire', rows: [] };
+    fs.rows.push([t('fs_gk_l'), t('fs_gk_v', FS.bc.gk, fmt(FS.bc.h / 1000, 2), FS.bc.ne, fmt(FS.bc.area, 0))]);
+    for (const f of FS.floors) { const fl = B.floors.find(q => q.id === f.floor); fs.rows.push([`${t('fs_routes')} · ${fl ? fl.name : f.floor}`, f.kind === 'ground' ? t('fs_r_ground', f.n) : f.ok ? t('fs_r_upper') : t('fs_r_missing'), f.ok ? '' : 'w']); }
+    for (const rt of FS.routes) if (!rt.missing) fs.rows.push([`${t('fs_rw1')} · ${nm(rt.room)}`, `${fmt(rt.len / 1000, 1)} m → ${t(rt.exit.kind === 'front' ? 'fs_exit' : 'fs_exit2')}`]);
+    const f0 = floors()[0];
+    for (const r of B.rooms.filter(q => q.floor !== f0.id && LIVING_USES.includes(q.use || 'other'))) {
+      const ws = FS.win.filter(w => w.room === r.id).sort((a, b) => b.ok - a.ok || b.clear.w * b.clear.h - a.clear.w * a.clear.h), w = ws[0];
+      fs.rows.push([`${t('fs_rwin')} · ${r.name}`, w && w.ok ? `${fmt(w.clear.w / 1000, 2)} × ${fmt(w.clear.h / 1000, 2)} m · ${t('fs_sill')} ${fmt(w.sill / 1000, 2)} m` : t('fs_nowin'), w && w.ok ? '' : 'w']);
+    }
+    if (FS.ladders.length) fs.rows.push([t('fs_ladder'), t('fs_ladder_v', FS.ladders.length, fmt(Math.max(...FS.ladders.map(l => l.sillAbove)) / 1000, 2)), FS.ladders.every(l => l.ok) ? '' : 'w']);
+    fs.rows.push([t('fs_access'), t('fs_access_v')]);
+    fs.rows.push([t('fs_rwm_l'), t('fs_rwm_v', FS.smoke.filter(q => q.req).length, FS.smoke.filter(q => !q.req).length)]);
+    out.push(fs);
+  }
+  // site drainage: inspection chambers, levels, slopes, backflow level, grease separator, rainwater
+  if (SYS.site && SYS.site.drain) {
+    const D = SYS.site.drain, sh = D.shaft, R2 = SYS.site.rain, lv = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v) / 1000, 2) + ' m', sd = { key: 'h_sitedrain', rows: [] };
+    const ck = k => D.checks.find(c => c.k === k);
+    sd.rows.push([t('si_ks_sw'), `DN 1000 · ${t('si_lid')} ${lv(sh.lid)} · ${t('si_depth')} ${fmt(sh.depth / 1000, 2)} m`]);
+    sd.rows.push([t('si_inv'), `${t('si_in')} ${lv(sh.invIn)} / ${t('si_out')} ${lv(sh.invOut)}` + (sh.drop > 0 ? ` · ${t('si_drop')} ${fmt(sh.drop / 1000, 2)} m` : '')]);
+    sd.rows.push([t('si_dist'), `${ck('ss_dist').a[0].replace('.', lang === 'en' ? '.' : ',')} m (≤ 15 m)`, ck('ss_dist').ok ? '' : 'w']);
+    sd.rows.push([t('si_cover'), `${fmt(ck('ss_cover').a[0])} mm (≥ 800 mm)`, ck('ss_cover').ok ? '' : 'w']);
+    sd.rows.push([t('si_slopes'), `${t('si_s_in')} ${fmt(parseFloat(ck('ss_slope').a[0]), 1)} % · KG ${fmt(parseFloat(ck('ss_slope').a[1]), 1)} % · ${t('si_ak')} ${fmt(parseFloat(ck('ss_slope').a[2]), 1)} %`]);
+    sd.rows.push([t('si_ak'), `DN 150 · L ${fmt(D.conn.L / 1000, 1)} m · ${t('si_conn_at')} ${lv(D.conn.z)}`]);
+    sd.rows.push([t('si_rsl'), `${lv(SITEC ? SITEC.L.backflow : -350)} · ${t(SITEC && SITEC.below.length ? 'si_rsl_need' : 'si_rsl_ok')}`, SITEC && SITEC.below.length ? 'w' : '']);
+    sd.rows.push([t('si_fett'), GREASE && GREASE.required ? t('si_fett_req', GREASE.size) : t('si_fett_no'), GREASE && GREASE.required ? 'w' : '']);
+    if (R2 && R2.shaft) { sd.rows.push([t('si_rain_l'), `A ${fmt(R2.A, 0)} m² · Q_r ${fmt(R2.Q, 2)} l/s · ${R2.downpipes.length} × ${t('si_dp')}`]); sd.rows.push([t('si_ks_rw'), `DN 1000 · ${t('si_lid')} ${lv(R2.shaft.lid)} · ${t('si_inv')} ${lv(R2.shaft.invIn)}`]); }
+    out.push(sd);
+  }
+  const pr = { key: 'h_products', rows: [] };
+  const usedP = new Set(SYS.equip.map(e => e.product).filter(Boolean));
+  if ((P.building.fixtures || []).some(f => f.type === 'wc')) usedP.add('wcframe');
+  if (SYS.el && SYS.el.board) usedP.add('board');
+  if (SYS.equip.some(e => e.kind === 'entry')) usedP.add('msh');
+  for (const k of ['wcframe', 'kwl', 'hpOut', 'dhw', 'mag', 'board', 'msh']) if (usedP.has(k)) pr.rows.push([t('pr_' + k), `${PRODUCTS[k].name}${PRODUCTS[k].dims ? ' · ' + PRODUCTS[k].dims + ' mm' : ''}${PRODUCTS[k].note ? ' · ' + PRODUCTS[k].note : ''}`]);
+  if (pr.rows.length) out.push(pr);
+  const ovl = SYS.overlaps || [];
+  cl.rows.push([t('ov_count'), ovl.length ? t('ov_n', ovl.length) : t('ov_none'), ovl.length ? 'w' : '']);
   return out;
 }
 function paneSystems() {
@@ -2009,7 +2512,7 @@ function sysBom() {
   const L = {};
   for (const s of SYS.segs) { const k = s.sys + '|' + s.label; (L[k] = L[k] || { sys: s.sys, label: s.label || '–', len: 0 }).len += Math.hypot(s.a[0] - s.b[0], s.a[1] - s.b[1], s.a[2] - s.b[2]) / 1000; }
   if (P.building.rooms.length) for (const s of Object.values(P.segs)) { const size = (RES.ok && RES.segs[s.id] && RES.segs[s.id].size) || s.size || '?', k = 'rl|' + size; (L[k] = L[k] || { sys: 'rl', label: size, len: 0 }).len += segLenMM(P, s) / 1000; }
-  const order = ['rl', 'pwc', 'pwh', 'pwhc', 'ww', 'zul', 'abl', 'aul', 'fol'];
+  const order = ['rl', 'pwc', 'pwh', 'pwhc', 'ww', 'rw', 'zul', 'abl', 'aul', 'fol'];
   const lines = Object.values(L).sort((a, b) => order.indexOf(a.sys) - order.indexOf(b.sys) || a.label.localeCompare(b.label, 'de', { numeric: true }));
   const c = [], add = (sys, txt, n) => { if (n > 0) c.push({ sys, txt, n }); };
   const Hp = SYS.heat, rads = Object.values(P.nodes).filter(n => n.kind === 'terminal').length, fx = P.building.fixtures || [];
@@ -2030,8 +2533,16 @@ function sysBom() {
     add('lu', t('cp_unit', fmt(SYS.vent.q), fmt(SYS.vent.hr * 100)), 1); add('lu', t('eq_zul'), SYS.vent.nZ); add('lu', t('eq_abl'), SYS.vent.nA);
     add('lu', t('cp_sil'), 2); add('lu', t('cp_grille'), 2);
   }
+  // real products, site drainage, fire protection, stairs
+  const wcs = fx.filter(f => f.type === 'wc').length; if (wcs) add('tw', PRODUCTS.wcframe.name, wcs);
+  for (const e of SYS.equip) if (e.product && PRODUCTS[e.product]) add(e.product === 'kwl' ? 'lu' : e.product === 'dhw' ? 'tw' : 'hzg', `${PRODUCTS[e.product].name} (${PRODUCTS[e.product].dims} mm)`, 1);
+  if (SYS.site && SYS.site.drain) { add('site', t('cp_ks', t('si_ks_sw')), 1); add('site', t('cp_ak'), 1); }
+  if (SYS.site && SYS.site.rain && SYS.site.rain.shaft) { add('site', t('cp_ks', t('si_ks_rw')), 1); add('site', t('cp_dp'), SYS.site.rain.downpipes.length); add('site', t('cp_standrohr'), SYS.site.rain.downpipes.length); }
+  if (SYS.equip.some(e => e.kind === 'entry')) add('site', PRODUCTS.msh.name, 1);
+  if (FS) { add('bs', t('cp_rwm'), FS.smoke.filter(q => q.req).length); add('bs', t('cp_rwm_rec'), FS.smoke.filter(q => !q.req).length); add('bs', t('cp_fl'), 1); }
+  for (const st of P.building.stairs || []) { const g = stairGeom(P.building, st); add('arch', t('cp_stair', g.n, fmt(g.rise, 1), g.a, g.w), 1); }
   // fittings as the installer orders them
-  const FK = { elbow: 'ft_elbow', tee: 'ft_tee', reducer: 'ft_reducer', bend90: 'ft_bend90', tee_duct: 'ft_tee_duct', bend45: 'ft_bend45', ybranch: 'ft_ybranch', tee87: 'ft_tee87', bridge: 'ft_bridge', trap: 'ft_trap', clean: 'ft_clean', sleeve: 'ft_sleeve', capvalve: 'ft_capvalve' };
+  const FK = { elbow: 'ft_elbow', tee: 'ft_tee', reducer: 'ft_reducer', bend90: 'ft_bend90', tee_duct: 'ft_tee_duct', bend45: 'ft_bend45', ybranch: 'ft_ybranch', tee87: 'ft_tee87', bridge: 'ft_bridge', trap: 'ft_trap', clean: 'ft_clean', sleeve: 'ft_sleeve', capvalve: 'ft_capvalve', hblock: 'ft_hblock' };
   const fc = {};
   for (const f of SYS.fits) { if (!FK[f.kind]) continue; const g = LAYER_OF[f.sys] || 'hzg', k = g + '|' + f.kind; fc[k] = (fc[k] || 0) + (f.n || 1) * (f.kind === 'bridge' ? 2 : 1); }
   for (const [k, n] of Object.entries(fc).sort()) { const [g, kind] = k.split('|'); add(g, t(FK[kind]), n); }
@@ -2100,7 +2611,7 @@ function paneBom() {
   return h;
 }
 const findOpening = id => P.building.windows.find(w => w.id === id) || P.building.doors.find(d => d.id === id);
-const selExists = s => (s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
+const selExists = s => (s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
 function updatePanel() {
   if (sel && !selExists(sel)) sel = null;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
@@ -2110,7 +2621,7 @@ function updatePanel() {
   else if (activeTab === 'iss') h = paneIssues();
   else if (activeTab === 'sim') h = paneSim();
   else if (activeTab === 'sys') h = paneSystems();
-  else h = !sel ? paneProject() : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
+  else h = !sel ? paneProject() : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
   const pane = $('#pane'), st = pane.scrollTop;
   pane.innerHTML = h;
   if (activeTab !== 'props') pane.scrollTop = st;
@@ -2175,9 +2686,31 @@ function setField(key, el) {
     else if (f === 'pos') el2.pos = clamp(Math.round(nv), el2.w / 2, len - el2.w / 2);
     commit(); return;
   }
+  if (o === 'st') {
+    const st = (P.building.stairs || []).find(q => q.id === (sel && sel.id)); if (!st) return;
+    const nv = parseNum(el.value), txt = ['type', 'open', 'first'].includes(f);
+    if (!txt && !Number.isFinite(nv)) { toast(t('bad_number')); updatePanel(); return; }
+    pushUndo();
+    if (f === 'type') st.type = el.value === 'I' ? 'I' : 'U'; else if (f === 'open') st.open = SIDES_ALL.includes(el.value) ? el.value : 'S'; else if (f === 'first') st.first = el.value === 'R' ? 'R' : 'L';
+    else if (f === 'n') st.n = clamp(Math.round(nv), 3, 40); else if (f === 'going') st.going = clamp(Math.round(nv), 150, 450); else if (f === 'w') st.w = clamp(Math.round(nv), 500, 3000);
+    else if (['x0', 'x1', 'y0', 'y1'].includes(f)) { st[f] = Math.round(nv); const [a, b] = f[0] === 'x' ? ['x0', 'x1'] : ['y0', 'y1']; if (st[a] > st[b]) [st[a], st[b]] = [st[b], st[a]]; if (st[b] - st[a] < 600) st[b] = st[a] + 600; }
+    commit(); return;
+  }
+  if (o === 'si') {
+    const S = P.building.site; S.street = S.street || {}; S.sewer = S.sewer || {};
+    const nv = parseNum(el.value), txt = ['side', 'name', 'sys', 'use'].includes(f);
+    if (!txt && !Number.isFinite(nv)) { toast(t('bad_number')); updatePanel(); return; }
+    pushUndo();
+    if (f === 'north') S.north = ((Math.round(nv) % 360) + 360) % 360; else if (f === 'side') S.street.side = SIDES_ALL.includes(el.value) ? el.value : 'N';
+    else if (f === 'name') S.street.name = String(el.value).slice(0, 60); else if (f === 'level') S.street.level = clamp(Math.round(nv), -5000, 5000);
+    else if (f === 'ground') S.ground = clamp(Math.round(nv), -5000, 5000); else if (['front', 'back', 'lateral'].includes(f)) S[f] = clamp(Math.round(nv), 1500, 100000);
+    else if (f === 'sys') S.sewer.sys = el.value === 'misch' ? 'misch' : 'trenn'; else if (f === 'swDepth' || f === 'rwDepth') S.sewer[f] = clamp(Math.round(nv), 800, 10000);
+    else if (f === 'rain') S.rain = clamp(nv, 50, 1000); else if (f === 'use') S.use = el.value === 'gastro' ? 'gastro' : 'wohnen';
+    commit(); return;
+  }
   if (['b', 'r', 'w', 'fl'].includes(o)) {
     const B = P.building, v = el.value, nv = parseNum(v);
-    const numeric = !['site', 'vsys', 'name', 'role', 'side', 'floor', 'mesh', 'kind'].includes(f);
+    const numeric = !['site', 'vsys', 'name', 'role', 'side', 'floor', 'mesh', 'kind', 'use', 'finish'].includes(f);
     if (numeric && !Number.isFinite(nv)) { toast(t('bad_number')); updatePanel(); return; }
     pushUndo();
     if (o === 'b') {
@@ -2196,6 +2729,8 @@ function setField(key, el) {
       const r = B.rooms.find(q => q.id === (sel && sel.id)); if (!r) return;
       if (f === 'name') r.name = String(v).slice(0, 60);
       else if (f === 'role') { r.role = v; if (v === 'extract' && !r.ext) r.ext = 45; balanceSupply(B); }
+      else if (f === 'use') r.use = USES.includes(v) ? v : 'other';
+      else if (f === 'finish') r.finish = FINISHES.includes(v) ? v : 'estrich';
       else if (f === 'floor') r.floor = v;
       else if (f === 'ti') r.ti = clamp(nv, 5, 35);
       else if (f === 'ext') { r.ext = clamp(nv, 0, 2000); balanceSupply(B); }
@@ -2448,73 +2983,115 @@ function csvExport() {
   for (const sec of sysSummary()) if (sec.rows.length) { L.push('', q(t(sec.key))); for (const [l, v] of sec.rows) L.push([q(l), q(v)].join(';')); }
   return '﻿' + L.join('\r\n') + '\r\n';
 }
+// DXF R12 with one layer per sub-layer of the layer system (switched-off layers are written as "off")
+const DXF_LAYERS = [['A_WAND', 8, 'a_wall'], ['A_OEFFNUNG', 4, 'a_open'], ['A_TREPPE', 6, 'a_stair'], ['A_RAUMSTEMPEL', 7, 'a_stamp'], ['A_WANDTYP', 7, 'a_wtype'],
+  ['H_VL', 1, 'h_pipe'], ['H_RL', 5, 'h_pipe'], ['H_TEXT', 7, 'h_pipe'], ['H_HK', 5, 'h_rad'], ['H_WE', 30, 'h_plant'],
+  ['S_PWC', 3, 't_pipe'], ['S_PWH', 1, 't_pipe'], ['S_PWHC', 6, 't_pipe'], ['S_OBJ', 8, 't_obj'], ['S_SW', 34, 'd_pipe'], ['S_GL', 34, 'd_ground'], ['S_RW', 150, 'd_rain'],
+  ['L_ZUL', 4, 'l_duct'], ['L_ABL', 40, 'l_duct'], ['L_AUL', 3, 'l_duct'], ['L_FOL', 42, 'l_duct'], ['L_GERAET', 8, 'l_unit'],
+  ['E_KABEL', 2, 'e_cable'], ['E_GERAET', 2, 'e_dev'], ['E_PE', 82, 'e_earth'], ['B_FLUCHT', 3, 'b_route'], ['B_RWM', 1, 'b_rwm'], ['B_FW', 1, 'b_fw'],
+  ['G_GRENZE', 94, 's_plot'], ['G_KANAL', 34, 's_sewer'], ['G_LEITUNG', 3, 's_util'], ['TGA_TEXT', 7, 'g_text']];
 function dxfExport() {
-  const ox = P.origin.x, oy = P.origin.y, L = [];
+  const ox = P.origin.x, oy = P.origin.y, L = [], B = P.building;
   const p = (c, v) => { L.push(String(c), String(v)); };
   const f = x => String(Math.round(x * 1000) / 1000);
   const ascii = s => String(s).replace(/[^\x20-\x7e]/g, ch => '\\U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
-  const layers = [['HZG_VL', 1], ['HZG_RL', 5], ['HZG_TEXT', 7], ['HZG_HK', 5], ['HZG_WE', 30], ['SAN_PWC', 3], ['SAN_PWH', 1], ['SAN_PWHC', 6], ['SAN_SW', 34], ['SAN_OBJ', 8], ['RLT_ZUL', 4], ['RLT_ABL', 40], ['RLT_AUL', 3], ['RLT_FOL', 42], ['TGA_TEXT', 7]];
   p(0, 'SECTION'); p(2, 'HEADER'); p(9, '$ACADVER'); p(1, 'AC1009'); p(9, '$DWGCODEPAGE'); p(3, 'ANSI_1252'); p(0, 'ENDSEC');
   p(0, 'SECTION'); p(2, 'TABLES');
   p(0, 'TABLE'); p(2, 'LTYPE'); p(70, 1); p(0, 'LTYPE'); p(2, 'CONTINUOUS'); p(70, 0); p(3, 'Solid line'); p(72, 65); p(73, 0); p(40, '0.0'); p(0, 'ENDTAB');
-  p(0, 'TABLE'); p(2, 'LAYER'); p(70, layers.length);
-  for (const [n, c] of layers) { p(0, 'LAYER'); p(2, n); p(70, 0); p(62, c); p(6, 'CONTINUOUS'); }
+  p(0, 'TABLE'); p(2, 'LAYER'); p(70, DXF_LAYERS.length);
+  for (const [n, c, k] of DXF_LAYERS) { p(0, 'LAYER'); p(2, n); p(70, 0); p(62, layerOn(k) ? c : -c); p(6, 'CONTINUOUS'); }
   p(0, 'ENDTAB'); p(0, 'ENDSEC');
   p(0, 'SECTION'); p(2, 'ENTITIES');
-  const line = (ly, x1, y1, x2, y2, z1 = 0, z2 = 0) => { p(0, 'LINE'); p(8, ly); p(10, f(x1 + ox)); p(20, f(y1 + oy)); p(30, f(z1)); p(11, f(x2 + ox)); p(21, f(y2 + oy)); p(31, f(z2)); };
-  const text = (ly, x, y, h, s, rot = 0) => { p(0, 'TEXT'); p(8, ly); p(10, f(x + ox)); p(20, f(y + oy)); p(30, '0'); p(40, h); p(1, ascii(s)); if (rot) p(50, f(rot)); p(72, 1); p(11, f(x + ox)); p(21, f(y + oy)); p(31, '0'); };
+  const line = (ly, x1, y1, x2, y2, z1 = 0, z2 = z1) => { p(0, 'LINE'); p(8, ly); p(10, f(x1 + ox)); p(20, f(y1 + oy)); p(30, f(z1)); p(11, f(x2 + ox)); p(21, f(y2 + oy)); p(31, f(z2)); };
+  const text = (ly, x, y, h, s, rot = 0, z = 0) => { p(0, 'TEXT'); p(8, ly); p(10, f(x + ox)); p(20, f(y + oy)); p(30, f(z)); p(40, h); p(1, ascii(s)); if (rot) p(50, f(rot)); p(72, 1); p(11, f(x + ox)); p(21, f(y + oy)); p(31, f(z)); };
+  const circle = (ly, x, y, r, z = 0) => { p(0, 'CIRCLE'); p(8, ly); p(10, f(x + ox)); p(20, f(y + oy)); p(30, f(z)); p(40, f(r)); };
+  const rect = (ly, R, z = 0) => { line(ly, R[0], R[1], R[2], R[1], z); line(ly, R[2], R[1], R[2], R[3], z); line(ly, R[2], R[3], R[0], R[3], z); line(ly, R[0], R[3], R[0], R[1], z); };
+  const poly = (ly, pts) => { for (let i = 1; i < pts.length; i++) line(ly, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], pts[i - 1][2] || 0, pts[i][2] || 0); };
   const ok = RES.ok;
+  // building: walls (outlines of the layers), openings, stairs, room stamps per floor
+  if (WL) for (const fl of floors()) {
+    const Lw = WL[fl.id]; if (!Lw) continue; const z = fl.elev;
+    for (const ly of Lw.ext) for (const R of ly.rects) rect('A_WAND', R, z);
+    for (const R of Lw.intCore.concat(Lw.intFin)) rect('A_WAND', R, z);
+    for (const r of B.rooms.filter(q => q.floor === fl.id)) {
+      for (const o of openingsOf(B, BG, r)) rect('A_OEFFNUNG', openingBox(r, o), z);
+      const A = (r.x1 - r.x0) * (r.y1 - r.y0) / 1e6, cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+      text('A_RAUMSTEMPEL', cx, cy + 260, 150, `${roomNo(r)} ${r.name}`, 0, z);
+      text('A_RAUMSTEMPEL', cx, cy + 40, 110, `NGF ${fmt(A, 2)} m2  U ${fmt(2 * (r.x1 - r.x0 + r.y1 - r.y0) / 1000, 2)} m`, 0, z);
+      text('A_RAUMSTEMPEL', cx, cy - 150, 110, `LH ${fmt(clearHeight(r) / 1000, 2)} m  ${t('fin_' + (r.finish || 'estrich'))}  ${fmt(r.ti, 0)} C`, 0, z);
+    }
+    const ext = Lw.ext[Lw.ext.length - 1]; if (ext && ext.rects.length) { const R = ext.rects[0]; text('A_WANDTYP', (R[0] + R[2]) / 2, (R[1] + R[3]) / 2 - 500, 120, `AW1: ${consText(B.cons.ext_wall.layers)}`, 0, z); }
+  }
+  for (const st of B.stairs || []) {
+    const g = stairGeom(B, st);
+    for (const s2 of g.steps) rect('A_TREPPE', s2.r, g.f.elev);
+    if (g.landing) rect('A_TREPPE', g.landing.r, g.f.elev);
+    poly('A_TREPPE', g.walk.map(q => [q[0], q[1], g.f.elev]));
+    if (g.up) { rect('A_TREPPE', g.voidR, g.up.elev); for (const rl of g.rails) line('A_TREPPE', rl[0], rl[1], rl[2], rl[3], g.up.elev); }
+    text('A_TREPPE', g.walk[0][0], g.walk[0][1] - 250, 100, `${g.n} STG ${fmt(g.rise / 10, 2)}/${fmt(g.a / 10, 1)}`, 0, g.f.elev);
+  }
+  // heating network as drawn
   for (const s of Object.values(P.segs)) {
-    const A = P.nodes[s.a], B = P.nodes[s.b];
-    line('HZG_VL', A.x, A.y, B.x, B.y, A.z, B.z);
-    if (P.building.rooms.length) line('HZG_RL', A.x + 90, A.y - 90, B.x + 90, B.y - 90, A.z, B.z);
-    const r = ok && RES.segs[s.id], len = Math.hypot(B.x - A.x, B.y - A.y);
+    const A = P.nodes[s.a], Bn = P.nodes[s.b];
+    line('H_VL', A.x, A.y, Bn.x, Bn.y, A.z, Bn.z);
+    if (B.rooms.length) line('H_RL', A.x + 100, A.y - 100, Bn.x + 100, Bn.y - 100, A.z, Bn.z);
+    const r = ok && RES.segs[s.id], len = Math.hypot(Bn.x - A.x, Bn.y - A.y);
     if (!r || len < 400) continue;
-    let ang = Math.atan2(B.y - A.y, B.x - A.x) * 180 / Math.PI;
+    let ang = Math.atan2(Bn.y - A.y, Bn.x - A.x) * 180 / Math.PI;
     if (ang > 90 || ang <= -90) ang += 180;
     const a = ang * Math.PI / 180, nx = -Math.sin(a) * 90, ny = Math.cos(a) * 90;
-    text('HZG_TEXT', (A.x + B.x) / 2 + nx, (A.y + B.y) / 2 + ny, 100, r.m > 0 ? `${r.size}  ${Math.round(r.lh)} l/h` : r.size, ang);
+    text('H_TEXT', (A.x + Bn.x) / 2 + nx, (A.y + Bn.y) / 2 + ny, 100, r.m > 0 ? `${r.size}  ${Math.round(r.lh)} l/h` : r.size, ang, (A.z + Bn.z) / 2);
   }
   for (const n of Object.values(P.nodes)) {
     if (n.kind === 'junction') continue;
-    const sids = ADJ[n.id] || [];
-    let ux = 0, uy = 1;
-    if (sids.length) { const o = P.nodes[otherEnd(P.segs[sids[0]], n.id)], d = Math.hypot(n.x - o.x, n.y - o.y); if (d > 0) { ux = (n.x - o.x) / d; uy = (n.y - o.y) / d; } }
-    const vx = -uy, vy = ux;
-    if (n.kind === 'terminal') {
-      const c = [[0, -300], [150, -300], [150, 300], [0, 300]].map(([a, b]) => [n.x + ux * a + vx * b, n.y + uy * a + vy * b]);
-      for (let i = 0; i < 4; i++) line('HZG_HK', c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]);
-      text('HZG_HK', n.x + ux * 420, n.y + uy * 420 + 70, 120, n.name || n.id);
-      text('HZG_HK', n.x + ux * 420, n.y + uy * 420 - 100, 100, `${Math.round(n.demand_w)} W`);
-    } else {
-      const c = [[-250, -250], [250, -250], [250, 250], [-250, 250]].map(([a, b]) => [n.x + a, n.y + b]);
-      for (let i = 0; i < 4; i++) line('HZG_WE', c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]);
-      text('HZG_WE', n.x + ux * 520, n.y + uy * 520, 120, n.name || n.id);
-    }
+    const rd = SYS && SYS.rads && SYS.rads.find(q => q.id === n.id);
+    if (rd) { rect('H_HK', [rd.b[0], rd.b[1], rd.b[3], rd.b[4]], rd.z0); text('H_HK', (rd.b[0] + rd.b[3]) / 2, (rd.b[1] + rd.b[4]) / 2 + (rd.side === 'S' ? 300 : -300), 110, `${n.name || n.id} ${Math.round(n.demand_w)} W`, 0, rd.z0); continue; }
+    const c = [[-250, -250], [250, -250], [250, 250], [-250, 250]].map(([a, b]) => [n.x + a, n.y + b]);
+    for (let i = 0; i < 4; i++) line(n.kind === 'terminal' ? 'H_HK' : 'H_WE', c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1], n.z || 0);
+    text(n.kind === 'terminal' ? 'H_HK' : 'H_WE', n.x, n.y + 400, 120, n.name || n.id, 0, n.z || 0);
   }
-  // generated building services and sanitary fixtures
-  const DXL = { pwc: 'SAN_PWC', pwh: 'SAN_PWH', pwhc: 'SAN_PWHC', ww: 'SAN_SW', zul: 'RLT_ZUL', abl: 'RLT_ABL', aul: 'RLT_AUL', fol: 'RLT_FOL' };
+  // generated services, fixtures, plant
+  const DXL = { vl: 'H_VL', rl: 'H_RL', pwc: 'S_PWC', pwh: 'S_PWH', pwhc: 'S_PWHC', ww: 'S_SW', rw: 'S_RW', zul: 'L_ZUL', abl: 'L_ABL', aul: 'L_AUL', fol: 'L_FOL', el: 'E_KABEL', pe: 'E_PE' };
   if (SYS) for (const s of SYS.segs) {
-    line(DXL[s.sys], s.a[0], s.a[1], s.b[0], s.b[1], s.a[2], s.b[2]);
+    if (s.user) continue;
+    const ly = s.sys === 'ww' && s.under ? 'S_GL' : DXL[s.sys] || 'TGA_TEXT';
+    line(ly, s.a[0], s.a[1], s.b[0], s.b[1], s.a[2], s.b[2]);
     const len = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
-    if (len >= 800 && s.label && (s.q || s.conn)) { let ang = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]) * 180 / Math.PI; if (ang > 90 || ang <= -90) ang += 180; text('TGA_TEXT', (s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2 + 80, 80, `${SYS_ABBR[s.sys]} ${s.label}`, ang); }
+    if (len >= 800 && s.label && (s.q || s.conn) && !s.cable) { let ang = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]) * 180 / Math.PI; if (ang > 90 || ang <= -90) ang += 180; text('TGA_TEXT', (s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2 + 80, 80, `${SYS_ABBR[s.sys]} ${s.label}`, ang, s.a[2]); }
   }
-  for (const fx of P.building.fixtures || []) {
-    const T = FIXTURES[fx.type]; if (!T) continue;
-    const turned = fx.rot === 90 || fx.rot === 270, hw = (turned ? T.d : T.w) / 2, hd = (turned ? T.w : T.d) / 2;
-    const c = [[fx.x - hw, fx.y - hd], [fx.x + hw, fx.y - hd], [fx.x + hw, fx.y + hd], [fx.x - hw, fx.y + hd]];
-    for (let i = 0; i < 4; i++) line('SAN_OBJ', c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]);
-    text('SAN_OBJ', fx.x, fx.y, 70, fxName(fx.type));
+  for (const fx of B.fixtures || []) {
+    const T = FIXTURES[fx.type], r = B.rooms.find(q => q.id === fx.room), fl = r && B.floors.find(q => q.id === r.floor); if (!T) continue;
+    const turned = fx.rot === 90 || fx.rot === 270, hw = (turned ? T.d : T.w) / 2, hd = (turned ? T.w : T.d) / 2, z = fl ? fl.elev : 0;
+    rect('S_OBJ', [fx.x - hw, fx.y - hd, fx.x + hw, fx.y + hd], z);
+    text('S_OBJ', fx.x, fx.y, 70, fxName(fx.type), 0, z);
   }
-  if (SYS) for (const e of SYS.equip) if (EQ_KEY[e.kind] || e.kind === 'pit') {
-    const c = [[e.x - e.w / 2, e.y - (e.d || e.w) / 2], [e.x + e.w / 2, e.y - (e.d || e.w) / 2], [e.x + e.w / 2, e.y + (e.d || e.w) / 2], [e.x - e.w / 2, e.y + (e.d || e.w) / 2]];
-    for (let i = 0; i < 4; i++) line('TGA_TEXT', c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]);
-    text('TGA_TEXT', e.x, e.y, 90, e.label);
+  if (SYS) {
+    for (const e of SYS.equip) if (EQ_KEY[e.kind] || e.kind === 'pit') {
+      const ly = e.kind === 'unit' ? 'L_GERAET' : e.kind === 'board' ? 'E_GERAET' : e.kind === 'pit' ? (e.rw ? 'S_RW' : 'S_GL') : ['meter', 'store', 'entry'].includes(e.kind) ? 'S_OBJ' : 'H_WE';
+      if (e.shape === 'cyl') circle(ly, e.x, e.y, e.w / 2, e.z); else rect(ly, [e.x - e.w / 2, e.y - (e.d || e.w) / 2, e.x + e.w / 2, e.y + (e.d || e.w) / 2], e.z);
+      text(ly, e.x, e.y, 90, e.label, 0, e.z);
+    }
+    if (SYS.el) for (const q of SYS.el.points) circle('E_GERAET', q.x, q.y, q.kind === 'light' ? 80 : 40, q.z);
+  }
+  // fire protection
+  if (FS) {
+    for (const rt of FS.routes) if (rt.pts.length > 1) poly('B_FLUCHT', rt.pts);
+    for (const sm of FS.smoke) { circle('B_RWM', sm.x, sm.y, 110, sm.z); text('B_RWM', sm.x, sm.y - 40, 80, 'RM', 0, sm.z); }
+    for (const w of FS.win) if (w.ok) text('B_FLUCHT', w.at[0], w.at[1], 100, `RF ${fmt(w.clear.w / 1000, 2)}x${fmt(w.clear.h / 1000, 2)}`, 0, (B.floors.find(q => q.id === w.floor) || {}).elev || 0);
+    for (const l of FS.ladders) { line('B_FW', l.x, l.y, l.top[0], l.top[1], FS.L.ground, l.top[2]); text('B_FW', l.x, l.y - 200, 100, t('fs_ladder'), 0, FS.L.ground); }
+    for (const a of FS.access) { const [q0, q1] = a.pts, hz = Math.abs(q1[1] - q0[1]) < 1, h = a.w / 2; rect('B_FW', hz ? [Math.min(q0[0], q1[0]), q0[1] - h, Math.max(q0[0], q1[0]), q0[1] + h] : [q0[0] - h, Math.min(q0[1], q1[1]), q0[0] + h, Math.max(q0[1], q1[1])], FS.L.ground); }
+  }
+  // site: plot, street, public sewers, supply lines
+  if (WL && B.rooms.length) {
+    const SL = siteLayout(B, WL);
+    rect('G_GRENZE', SL.plot, SL.ground); rect('G_GRENZE', SL.walk, SL.street); rect('G_GRENZE', SL.road, SL.street);
+    for (const sw of SL.sewers) { line('G_KANAL', sw.line[0][0], sw.line[0][1], sw.line[1][0], sw.line[1][1], sw.inv, sw.inv); text('G_KANAL', (sw.line[0][0] + sw.line[1][0]) / 2, sw.line[0][1] + 150, 150, `${sw.k === 'sw' ? 'SW' : 'RW'} DN ${sw.dn} Sohle ${fmt(sw.inv / 1000, 2)}`, 0, sw.inv); }
+    for (const u of SL.utils) line('G_LEITUNG', u.line[0][0], u.line[0][1], u.line[1][0], u.line[1][1], SL.ground - 700, SL.ground - 700);
   }
   p(0, 'ENDSEC'); p(0, 'EOF');
   return L.join('\r\n') + '\r\n';
 }
-const REPORT_CSS = '.rep{font:13px/1.45 "IBM Plex Sans",system-ui,sans-serif;color:#111;background:#fff;max-width:1000px;margin:0 auto;padding:16px}.rep h1{font-size:22px;margin:0 0 2px}.rep h2{font-size:15px;margin:22px 0 6px}.rep table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-variant-numeric:tabular-nums}.rep th,.rep td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:right;white-space:nowrap}.rep th{color:#555;font-weight:600}.rep th:first-child,.rep td:first-child{text-align:left}.rep svg{width:100%;height:auto;border:1px solid #ddd;background:#fff}.rep .note{color:#555;font-size:12px}.rep .idx td{font-weight:700}.rep table.stamp{width:auto;min-width:50%;margin:8px 0 12px}.rep table.stamp td{text-align:left;padding:3px 14px 3px 0}.rep table.stamp td:first-child{color:#555}@page{size:A4;margin:14mm}';
+const REPORT_CSS = '.rep{font:13px/1.45 "IBM Plex Sans",system-ui,sans-serif;color:#111;background:#fff;max-width:1000px;margin:0 auto;padding:16px}.rep h1{font-size:22px;margin:0 0 2px}.rep h2{font-size:15px;margin:22px 0 6px}.rep table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-variant-numeric:tabular-nums}.rep th,.rep td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:right;white-space:nowrap}.rep th{color:#555;font-weight:600}.rep th:first-child,.rep td:first-child{text-align:left}.rep svg{width:100%;height:auto;border:1px solid #ddd;background:#fff}.rep .note{color:#555;font-size:12px}.rep .idx td{font-weight:700}.rep table.stamp{width:auto;min-width:50%;margin:8px 0 12px}.rep table.stamp td{text-align:left;padding:3px 14px 3px 0}.rep table.stamp td:first-child{color:#555}.rep table.kv td{white-space:normal}.rep table.kv td:last-child{text-align:left}@page{size:A4;margin:14mm}';
 function planSVG() {
   const b = bounds(); if (!b) return '';
   const pad = 700, w = b[2] - b[0] + 2 * pad, h = b[3] - b[1] + 2 * pad, k = w / 1000;
@@ -2577,7 +3154,7 @@ function reportBody() {
   for (const r of b.rows) h += `<tr><td>${esc(matName(r.mat))}</td><td>${esc(r.size)}</td><td>${fmt(r.n)}</td><td>${fmt(r.len, 2)} m</td></tr>`;
   for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) if (b.fit[k]) h += `<tr><td>${esc(t('f_' + k))}</td><td></td><td>${fmt(b.fit[k])}</td><td></td></tr>`;
   h += '</tbody></table>';
-  for (const sec of sysSummary()) if (sec.rows.length) { h += `<h2>${esc(t(sec.key))}</h2><table><tbody>`; for (const [l, v] of sec.rows) h += `<tr><td>${esc(l)}</td><td>${esc(v)}</td></tr>`; h += '</tbody></table>'; }
+  for (const sec of sysSummary()) if (sec.rows.length) { h += `<h2>${esc(t(sec.key))}</h2><table class="kv"><tbody>`; for (const [l, v] of sec.rows) h += `<tr><td>${esc(l)}</td><td>${esc(v)}</td></tr>`; h += '</tbody></table>'; }
   const sb = sysBom();
   if (sb.lines.length) { h += `<h2>${esc(t('bom_sys'))}</h2><table><thead><tr><th>${esc(t('c_sys'))}</th><th>${esc(t('c_dim'))}</th><th>${esc(t('c_len'))}</th></tr></thead><tbody>`; for (const l of sb.lines) h += `<tr><td>${esc(t('sy_' + l.sys))}</td><td>${esc(l.label)}</td><td>${fmt(l.len, 1)} m</td></tr>`; h += '</tbody></table>'; }
   if (sb.comps.length) { h += `<h2>${esc(t('bom_comp'))}</h2><table><thead><tr><th>${esc(t('c_sys'))}</th><th>${esc(t('bom_dev'))}</th><th>${esc(t('c_count'))}</th></tr></thead><tbody>`; for (const c of sb.comps) h += `<tr><td>${esc(t('ly_' + c.sys))}</td><td style="text-align:left;white-space:normal">${esc(c.txt)}</td><td>${fmt(c.n)}</td></tr>`; h += '</tbody></table>'; }
@@ -2779,6 +3356,14 @@ function act(a, el) {
     case 'delete': deleteSel(); break;
     case 'deselect': select(null); break;
     case 'eqauto': if (sel && sel.t === 'eq') { pushUndo(); delete P.building.equip[sel.k]; commit(); } break;
+    case 'addstair': { // half-turn stair in the selected hall: 16 risers, 260 mm going, against the room's west and north walls
+      const r = sel && sel.t === 'r' && P.building.rooms.find(q => q.id === sel.id); if (!r) break;
+      const wd = Math.min(1800, r.x1 - r.x0), ln = Math.min(2720, r.y1 - r.y0);
+      pushUndo(); P.building.stairs = P.building.stairs || [];
+      let k = 1; while (P.building.stairs.some(q => q.id === 'T' + k)) k++;
+      P.building.stairs.push({ id: 'T' + k, floor: r.floor, type: 'U', x0: r.x0, y0: r.y1 - ln, x1: r.x0 + wd, y1: r.y1, open: 'S', first: 'L', w: Math.floor((wd - 60) / 2), going: 260 });
+      sel = { t: 'st', id: 'T' + k }; commit(); break;
+    }
     case 'heatload': if (sel && sel.t === 'n') heatLoadModal(sel.id); break;
     case 'uremove': P.underlay = null; uPath = null; uDirty = true; commit(); break;
     default: break;
@@ -2918,15 +3503,17 @@ $('#simClose').onclick = () => setSim(false);
 
 // ---------------- floors ----------------
 function setFloor(id) {
-  if (!P.building.floors.some(f => f.id === id)) return;
+  if (id !== 'SITE' && !P.building.floors.some(f => f.id === id)) return;
+  if (id === 'SITE' !== siteMode()) requestAnimationFrame(fit);
   floorId = id; LS.set('otga_floor', id); roomStart = null;
   if (sel && sel.t === 'r') { const r = P.building.rooms.find(q => q.id === sel.id); if (r && r.floor !== id) sel = null; }
   renderFloorSw(); updateDrawbar(); render(); if (V3) V3.invalidate(); updatePanel();
 }
 function renderFloorSw() {
   const el = $('#floorSw'), fl = floors();
-  if (!P.building.floors.some(f => f.id === floorId)) floorId = fl[0].id;
-  const html = fl.slice().reverse().map(f => `<button data-fl="${esc(f.id)}" class="${f.id === floorId ? 'on' : ''}" title="${esc(f.name)} ${fmt(f.elev / 1000, 2)} m">${esc(f.name)}</button>`).join('');
+  if (floorId !== 'SITE' && !P.building.floors.some(f => f.id === floorId)) floorId = fl[0].id;
+  const html = fl.slice().reverse().map(f => `<button data-fl="${esc(f.id)}" class="${f.id === floorId ? 'on' : ''}" title="${esc(f.name)} ${fmt(f.elev / 1000, 2)} m">${esc(f.name)}</button>`).join('')
+    + (P.building.rooms.length ? `<button data-fl="SITE" class="${floorId === 'SITE' ? 'on' : ''}" title="${esc(t('si_title'))}">${esc(t('si_short'))}</button>` : '');
   if (el.innerHTML !== html) el.innerHTML = html;
 }
 $('#floorSw').addEventListener('click', e => { const b = e.target.closest('[data-fl]'); if (b) setFloor(b.dataset.fl); });
@@ -2943,7 +3530,7 @@ function setView(m) {
       model: () => ({ P, RES, COL, sel, index: RES && RES.ok ? RES.index : null, walls: opts.walls, BG, floorId,
         F: simFrame(), act: activeSegsOf(simFrame()), tempColor, windowSpots, wallSegs, simRooms: SIM ? SIM.rooms : [],
         WL, openingsOf, openingBox, matColor, xray: !!opts.xray, showRoof: !!opts.roof,
-        sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga,
+        sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
         warnSegs: new Set(CLR.flatMap(c => [c.a, c.b])), colorOf: r => (opts.color === 'vel' && r ? velColor(r.v / P.criteria.v_max).match(/\d+/g).map(v => v / 255) : null) }),
       visible: () => viewMode !== '2d',
       pick: s => select(s),
@@ -2997,7 +3584,7 @@ function init() {
       const raw = JSON.parse(saved);
       P = fromFile(raw);
       // the sample house saved by an older version is replaced by the current sample (installation zones, fixtures, plant)
-      if (raw.building && !(raw.building.equip && raw.building.equip.board)) {
+      if (raw.building && (!(raw.building.equip && raw.building.equip.board) || !Array.isArray(raw.building.stairs))) {
         const D = demoBuilding({}), same = D.rooms.length === P.building.rooms.length && D.rooms.every(r => P.building.rooms.some(q => q.id === r.id && q.x0 === r.x0 && q.y0 === r.y0 && q.x1 === r.x1 && q.y1 === r.y1));
         if (same) P = demoProject();
       }

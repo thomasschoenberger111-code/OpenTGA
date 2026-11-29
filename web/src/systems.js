@@ -30,8 +30,18 @@ const FIXTURES = {
   wm: { name: ['Waschmaschine', 'Стиральная машина', 'Washing machine'], c: 0.15, h: 0, du: 0.8, dn: 50, w: 600, d: 600, ht: 850, p: 1.0, pw: 0, zc: 1000, zh: 0, zw: 900 },
 };
 // system colours (common practice in German TGA plans)
-const SYSCOL = { vl: '#d42a3c', rl: '#2f6fd6', pwc: '#2e9e4f', pwh: '#e0482a', pwhc: '#9b4dca', ww: '#8a6a3f', zul: '#3fa0e8', abl: '#e3a21a', aul: '#55b04a', fol: '#9c7b55', el: '#d4a017', pe: '#6b8e23' };
-const SYS_GROUPS = { hzg: ['vl', 'rl'], tw: ['pwc', 'pwh', 'pwhc'], aw: ['ww'], lu: ['zul', 'abl', 'aul', 'fol'], el: ['el'] };
+const SYSCOL = { vl: '#d42a3c', rl: '#2f6fd6', pwc: '#2e9e4f', pwh: '#e0482a', pwhc: '#9b4dca', ww: '#8a6a3f', rw: '#3d6fa8', zul: '#3fa0e8', abl: '#e3a21a', aul: '#55b04a', fol: '#9c7b55', el: '#d4a017', pe: '#6b8e23' };
+const SYS_GROUPS = { hzg: ['vl', 'rl'], tw: ['pwc', 'pwh', 'pwhc'], aw: ['ww', 'rw'], lu: ['zul', 'abl', 'aul', 'fol'], el: ['el'] };
+// Real products used as reference (dimensions from the manufacturers' data sheets; the planner chooses the product)
+const PRODUCTS = {
+  wcframe: { name: 'Geberit Duofix Element für Wand-WC, 112 cm, Sigma UP-Spülkasten 12 cm (111.300.00.5)', dims: '500 × 1120 × 120', note: 'Anschlussbogen PE-HD Ø 90 mm, Übergang Ø 90/110' },
+  kwl: { name: 'Zehnder ComfoAir Q350 TR', w: 725, d: 570, h: 850, dims: '725 × 570 × 850', note: 'max. 350 m³/h bei 200 Pa' },
+  hpOut: { name: 'Vaillant aroTHERM plus VWL 75/6 A (Monoblock, R290)', w: 1100, d: 450, h: 965, dims: '1100 × 450 × 965', note: '7 kW, 128 kg; Ausblasseite ≥ 3 m zum Gehweg' },
+  dhw: { name: 'Vaillant uniSTOR plus VIH RW 200/2 B', w: 590, d: 590, h: 1280, V: 200, dims: '590 × 590 × 1280' },
+  mag: { name: 'Reflex N 25 (4 bar, Vordruck 1,5 bar)', V: 25, w: 308, h: 477, dims: 'Ø 308 × 477' },
+  board: { name: 'Zählerschrank 1 Zählerplatz + Verteilerfeld mit APZ (z. B. ABN RS207Z0011)', w: 550, d: 210, h: 1100, dims: '550 × 210 × 1100' },
+  msh: { name: 'Mehrsparten-Hauseinführung für Bodenplatte (Strom, Wasser, Telekom)', note: 'gas- und wasserdicht (DIN 18012); an einer Innenwand max. 3,0 m von der Außenwand' },
+};
 const CLR = 10; // minimum clear distance between the outer surfaces of two lines [mm]
 
 // DIN 1988-300, residential buildings: V_S = a * (sum V_R)^b - c
@@ -495,6 +505,7 @@ function buildSystems(P, B, G0, WL, R) {
   const out = { segs: [], fits: [], sups: [], equip: [], prewalls: [], shafts: [], labels: [], marks: [], issues: [], clashes: [], probs: [], el: null, water: null, drain: null, vent: null, heat: null, E: null, ST: null };
   if (!B.rooms.length) return out;
   const ST = storeys(B), s0 = ST[0], sTop = ST[ST.length - 1]; out.ST = ST;
+  const VOIDS = slabVoids(B); out.site = {};
   const stOf = id => ST.find(s => s.f.id === id) || s0;
   const roomOf = id => B.rooms.find(r => r.id === id);
   const fixtures = (B.fixtures || []).filter(f => FIXTURES[f.type] && roomOf(f.room));
@@ -529,20 +540,47 @@ function buildSystems(P, B, G0, WL, R) {
   }
   const RLO = [100, -100];
   const nodeSt = z => { let s = s0; for (const q of ST) if (z >= q.slab - 1) s = q; return s; };
-  const radBox = n => { // radiator against the wall, 600 high, 150 above the finished floor
-    const st = nodeSt(n.z || 0), nb = Object.values(P.segs).find(s => s.a === n.id || s.b === n.id), o = nb && P.nodes[nb.a === n.id ? nb.b : nb.a];
-    let ux = 0, uy = 1; if (o) { const dd = Math.hypot(n.x - o.x, n.y - o.y); if (dd > 1) { ux = (n.x - o.x) / dd; uy = (n.y - o.y) / dd; } }
-    const len = Math.max(400, Math.min(1800, (n.demand_w || 1000) / 1600 * 1000)), z0 = Math.max(n.z || 0, st.E + 150);
-    const cx = n.x + ux * 60, cy = n.y + uy * 60, hx = Math.abs(uy) * len / 2 + Math.abs(ux) * 50, hy = Math.abs(ux) * len / 2 + Math.abs(uy) * 50;
-    return { st, z0, ux, uy, len, b: [cx - hx, cy - hy, z0, cx + hx, cy + hy, z0 + 600] };
-  };
+  // Radiators (panel type 22, 600 mm high, 150 mm above the finished floor, 40 mm off the wall) hang on the wall of the
+  // room nearest to their node. Flow and return come out of the floor build-up into a slot in the wall behind the
+  // radiator, rise in the wall and leave it 70 mm above the floor into the valve block (Hahnblock) under the
+  // radiator: nothing runs across the floor in front of it.
+  out.rads = [];
   for (const n of Object.values(P.nodes)) {
     if (n.kind !== 'terminal') continue;
-    const rb = radBox(n); box('rad', ...rb.b, { id: n.id });
-    if ((n.z || 0) < rb.st.E) { // connection from the floor build-up into the radiator valve
-      add('vl', [n.x, n.y, n.z], [n.x, n.y, rb.z0 + 60], 15, 6, { tree: vlTree, stub: true, label: '15x1' });
-      add('rl', [n.x + RLO[0], n.y + RLO[1], n.z], [n.x + RLO[0], n.y + RLO[1], rb.z0 + 60], 15, 6, { tree: 'rl', stub: true, label: '15x1' });
-      out.sups.push({ kind: 'bracket', at: [rb.b[0], rb.b[1], rb.z0], b: rb.b, n: 2 });
+    const st = nodeSt(n.z || 0), r = B.rooms.find(q => q.floor === st.f.id && n.x >= q.x0 - 1 && n.x <= q.x1 + 1 && n.y >= q.y0 - 1 && n.y <= q.y1 + 1);
+    const len = Math.round(Math.max(400, Math.min(1800, (n.demand_w || 1000) / 1600 * 1000)) / 100) * 100;
+    let side = 'S';
+    if (r) side = [['S', n.y - r.y0], ['N', r.y1 - n.y], ['W', n.x - r.x0], ['E', r.x1 - n.x]].sort((a, b) => a[1] - b[1])[0][0];
+    const horiz = side === 'S' || side === 'N', inw = side === 'S' || side === 'W' ? 1 : -1;
+    const wall = r ? (side === 'S' ? r.y0 : side === 'N' ? r.y1 : side === 'W' ? r.x0 : r.x1) : (horiz ? n.y : n.x);
+    const nA = horiz ? n.x : n.y, nN = horiz ? n.y : n.x;
+    let c = nA;
+    if (r) { const lo = (horiz ? r.x0 : r.y0) + len / 2 + 150, hi = (horiz ? r.x1 : r.y1) - len / 2 - 150; c = lo > hi ? ((horiz ? r.x0 + r.x1 : r.y0 + r.y1) / 2) : Math.max(lo, Math.min(hi, c)); }
+    const z0 = st.E + 150, back = wall + inw * 40, front = wall + inw * 140, zIn = (n.z || 0) < st.E ? n.z : st.slab + 20;
+    const P2 = (a, q, z) => (horiz ? [a, q, z] : [q, a, z]);
+    const b = horiz ? [c - len / 2, Math.min(back, front), z0, c + len / 2, Math.max(back, front), z0 + 600] : [Math.min(back, front), c - len / 2, z0, Math.max(back, front), c + len / 2, z0 + 600];
+    const end = nA >= c ? 1 : -1, outer = c + end * (len / 2 - 40), inner = outer - end * 50, slot = wall - inw * 25, mid = wall + inw * 90;
+    // the line that arrives farther from the wall takes the outer valve connection, so the two never cross
+    const dV = Math.abs(nN - wall), dR = Math.abs((horiz ? n.y + RLO[1] : n.x + RLO[0]) - wall), aV = dR > dV ? inner : outer, aR = dR > dV ? outer : inner;
+    const rd = { id: n.id, room: r ? r.id : null, floor: st.f.id, side, horiz, inw, wall, c, len, z0, b, aV, aR, end };
+    out.rads.push(rd);
+    box('rad', ...b, { id: n.id });
+    out.equip.push({ kind: 'rad', x: (b[0] + b[3]) / 2, y: (b[1] + b[4]) / 2, z: z0, floor: st.f.id, w: b[3] - b[0], d: b[4] - b[1], h: 600, shape: 'box', label: n.name || n.id, col: '#c9c9c4', noClash: true, node: n.id, room: rd.room });
+    if ((n.z || 0) < st.E) {
+      // in the floor build-up: from the node at right angles to the slot in the wall
+      const legs = (sys, start, a, tag) => {
+        const sN = horiz ? start[1] : start[0], sA = horiz ? start[0] : start[1];
+        add(sys, P2(sA, sN, zIn), P2(a, sN, zIn), 15, 6, { tree: tag, label: '15x1', radConn: n.id });
+        add(sys, P2(a, sN, zIn), P2(a, slot, zIn), 15, 6, { tree: tag, label: '15x1', radConn: n.id });
+        add(sys, P2(a, slot, zIn), P2(a, slot, st.E + 70), 15, 6, { tree: tag, stub: true, label: '15x1', radConn: n.id, inWall: true });
+        add(sys, P2(a, slot, st.E + 70), P2(a, mid, st.E + 70), 15, 0, { tree: tag, label: '15x1', radConn: n.id });
+        add(sys, P2(a, mid, st.E + 70), P2(a, mid, z0), 15, 0, { tree: tag, stub: true, label: '15x1', radConn: n.id });
+      };
+      legs('vl', [n.x, n.y], aV, vlTree);
+      legs('rl', [n.x + RLO[0], n.y + RLO[1]], aR, 'rl');
+      void nN;
+      out.fits.push({ kind: 'hblock', at: P2((aV + aR) / 2, mid, st.E + 110), d: 15, sys: 'vl', rad: n.id, horiz });
+      out.sups.push({ kind: 'bracket', at: [b[0], b[1], z0], b, n: 2 });
     }
   }
 
@@ -598,8 +636,8 @@ function buildSystems(P, B, G0, WL, R) {
   // ventilation unit stubs and duct risers
   const mech = B.vent.system === 'mech';
   const ductLevel = (st, d) => st.C - 40 - d / 2;
-  const unitTop = s0.E + 2050, unitBot = unitTop - 650;
-  const uX = [-412, -137, 137, 412], UK = ['aul', 'fol', 'zul', 'abl'];
+  const unitTop = s0.E + 2050, unitBot = unitTop - PRODUCTS.kwl.h;
+  const uX = [-270, -90, 90, 270], UK = ['aul', 'fol', 'zul', 'abl']; // four spigots on top of the unit
   const ventRooms = { zul: B.rooms.filter(r => r.sup > 0), abl: B.rooms.filter(r => r.ext > 0) };
   const qTot = { zul: ventRooms.zul.reduce((s, r) => s + r.sup, 0), abl: ventRooms.abl.reduce((s, r) => s + r.ext, 0) };
   const sizeD = q => { const vmax = q > 100 ? 3.0 : 2.5; for (const dn of DUCT_DN) if (q / 3600 / (Math.PI * (dn / 1000) ** 2 / 4) <= vmax) return dn; return 250; };
@@ -624,14 +662,17 @@ function buildSystems(P, B, G0, WL, R) {
   const meterRoot = { x: E.meter.x + 250, y: E.meter.y };
   if (fxW.length) {
     const nrm = outward(E.entry), wy = E.meter.y, zSt = s0.E + 1000;
-    add('pwc', [E.entry.x + nrm[0] * (T + 2500), E.entry.y + nrm[1] * (T + 2500), -1200], [E.entry.x, wy, -1200], 32, 0, { tree: 'conn', conn: true, label: 'PE 32', under: true });
-    add('pwc', [E.entry.x, wy, -1200], [E.entry.x, wy, zSt], 32, 0, { tree: 'conn', conn: true, label: 'PE 32 / 32x3', entryRiser: true });
+    const UT = siteUtils(B, WL, { x: E.entry.x + nrm[0] * T, y: E.entry.y + nrm[1] * T }); out.site.utils = UT;
+    const pw = UT.find(u => u.k === 'pw'), zW = pw ? pw.z : -1200, wStart = pw ? [pw.b[0], pw.b[1]] : [E.entry.x + nrm[0] * (T + 2500), E.entry.y + nrm[1] * (T + 2500)];
+    add('pwc', [wStart[0], wStart[1], zW], [wStart[0], wy, zW], 32, 0, { tree: 'conn', conn: true, label: 'PE 32', under: true, site: true });
+    if (Math.abs(wStart[0] - E.entry.x) > 1) add('pwc', [wStart[0], wy, zW], [E.entry.x, wy, zW], 32, 0, { tree: 'conn', conn: true, label: 'PE 32', under: true });
+    add('pwc', [E.entry.x, wy, zW], [E.entry.x, wy, zSt], 32, 0, { tree: 'conn', conn: true, label: 'PE 32 / 32x3', entryRiser: true });
     add('pwc', [E.entry.x, wy, zSt], [meterRoot.x, wy, zSt], 32, 9, { tree: 'conn', conn: true, label: '32x3' });
     add('pwc', [meterRoot.x, wy, zSt], [meterRoot.x, meterRoot.y, s0.slab + 20], 32, 9, { tree: 'conn', conn: true, label: '32x3', stub: true });
     ['meter', 'filter', 'prv', 'check'].forEach((k, i) => out.fits.push({ kind: 'w_' + k, at: [E.entry.x + (meterRoot.x - E.entry.x) * (0.2 + 0.2 * i), wy, zSt], d: 32, sys: 'pwc' }));
     out.labels.push({ key: 'lbl_conn_in', x: E.entry.x + nrm[0] * (T + 2600), y: E.entry.y + nrm[1] * (T + 2600), floor: s0.f.id, col: SYSCOL.pwc });
     out.equip.push({ kind: 'meter', x: (E.entry.x + meterRoot.x) / 2, y: wy, z: zSt - 150, floor: s0.f.id, w: Math.abs(meterRoot.x - E.entry.x) + 100, d: 160, h: 300, shape: 'box', label: 'WZ · F · DMV', col: SYSCOL.pwc, noClash: true });
-    out.fits.push({ kind: 'sleeve', at: [E.entry.x, E.entry.y, -1200], d: 32, sys: 'pwc' });
+    out.fits.push({ kind: 'sleeve', at: [E.entry.x, E.entry.y, zW], d: 32, sys: 'pwc' });
   }
 
   // routing helper: obstacles at the level z for a line of radius r
@@ -639,9 +680,24 @@ function buildSystems(P, B, G0, WL, R) {
     const ex = extraOpt && extraOpt.exclude;
     const G = gridOf(st), obst = lines.concat((extraOpt && extraOpt.extra) || []).filter(l => !(ex && ex(l)) && Math.max(l.a[2], l.b[2]) + l.r > z - rr - 300 && Math.min(l.a[2], l.b[2]) - l.r < z + rr + 300);
     const opt = Object.assign({ walls: true, bend: 3, crossPen: 8, margin: rr + 30, clearAround: 0, block: blockMask(G, obst, { r: rr, z, noCross: extraOpt && extraOpt.noCross }) }, extraOpt || {});
+    // openings for stairs: no floor build-up on the floor above, no ceiling zone on the floor below
+    const nxt = ST[ST.indexOf(st) + 1], vz = (z <= st.E ? VOIDS[st.f.id] || [] : []).concat(nxt && z >= st.E + 1800 ? VOIDS[nxt.f.id] || [] : []);
+    for (const v of vz) { const m = rr + 40; for (let j = G.cj(v[1] - m); j <= G.cj(v[3] + m); j++) for (let i = G.ci(v[0] - m); i <= G.ci(v[2] + m); i++) opt.block[j * G.nx + i] |= 1; }
     return kind === 'path' ? routePath(G, root, targets, opt) : routeTree(G, root, targets, opt);
   };
   const failedAll = [];
+  // stair openings in the slab above a storey (its ceiling zone has no room for ducts there)
+  const voidsAbove = st => { const nx = ST[ST.indexOf(st) + 1]; return nx ? VOIDS[nx.f.id] || [] : []; };
+  const inVoid = (st, p, m) => voidsAbove(st).some(v => p.x > v[0] - m && p.x < v[2] + m && p.y > v[1] - m && p.y < v[3] + m);
+  const clearOfVoid = (st, p, m, r) => {
+    for (const v of voidsAbove(st)) {
+      if (!(p.x > v[0] - m && p.x < v[2] + m && p.y > v[1] - m && p.y < v[3] + m)) continue;
+      const cand = [{ x: v[2] + m, y: p.y }, { x: v[0] - m, y: p.y }, { x: p.x, y: v[3] + m }, { x: p.x, y: v[1] - m }].filter(q => !r || (q.x > r.x0 + m && q.x < r.x1 - m && q.y > r.y0 + m && q.y < r.y1 - m));
+      cand.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+      if (cand.length) p = { x: Math.round(cand[0].x), y: Math.round(cand[0].y) };
+    }
+    return p;
+  };
 
   // the way in front of every water connection stays free: the pipe comes in from the front of the fixture
   const corridorsOf = (st, skipKey, len = 260) => fixtures.filter(f => fxSt(f) === st).flatMap(f => {
@@ -690,17 +746,18 @@ function buildSystems(P, B, G0, WL, R) {
       out.fits.push({ kind: 'bend45', at: [nodes[si].x, nodes[si].y, zN], d: 110, n: 2, sys: 'ww' }, { kind: 'clean', at: [nodes[si].x, nodes[si].y, s0.E + 500], d: 110, sys: 'ww' });
     } else if (stack) stack.a = [stP.x, stP.y, zFar];
     nodes.forEach((n, i) => { if (n.ref && n.ref.f) stubDrain(n.ref.f, zOf(i), s0); });
-    // out through the foundation (sleeve), to the inspection chamber and the public sewer
+    // out through the foundation (sleeve) to the inspection chamber at the property line and the public sewer (site plan)
     const nrm = outward({ x: E.exit.x, y: E.exit.y }), z0 = zOf(0), P0 = [E.exit.x, E.exit.y, z0];
-    const at = (d) => [E.exit.x + nrm[0] * d, E.exit.y + nrm[1] * d, z0 - slope * d];
     const qOut = wasteFlow(fixtures.reduce((a, f) => a + FIXTURES[f.type].du, 0), Math.max(...fixtures.map(f => FIXTURES[f.type].du)));
-    add('ww', P0, at(T + 400), 160, 0, { tree: 'exit', conn: true, label: 'DN 150', q: qOut, under: true });
-    add('ww', at(T + 400), at(T + 2000), 160, 0, { tree: 'exit', conn: true, label: 'DN 150', q: qOut, under: true });
-    add('ww', at(T + 2000), at(T + 5000), 160, 0, { tree: 'exit2', conn: true, label: 'DN 150', q: qOut, under: true });
-    out.fits.push({ kind: 'sleeve', at: at(T / 2), d: 160, sys: 'ww' }, { kind: 'clean', at: P0, d: 160, sys: 'ww' });
-    const pit = at(T + 2000);
-    out.equip.push({ kind: 'pit', x: pit[0], y: pit[1], z: pit[2] - 300, floor: s0.f.id, w: 1000, d: 1000, h: -pit[2] + 300 - 150, shape: 'cyl', label: 'RS DN 1000', col: '#8a6a3f' });
-    out.labels.push({ key: 'lbl_conn_out', x: at(T + 5000)[0], y: at(T + 5000)[1], floor: s0.f.id, col: SYSCOL.ww });
+    const wOut = [E.exit.x + nrm[0] * T, E.exit.y + nrm[1] * T, z0 - slope * T];
+    add('ww', P0, wOut, 160, 0, { tree: 'exit', conn: true, label: 'DN 150', q: qOut, under: true });
+    const SD = siteDrain(B, WL, { x: wOut[0], y: wOut[1] }, wOut[2], nrm, { od: 160, dn: 150, slope, wall: T });
+    SD.lines.forEach((l, k) => add('ww', l.a, l.b, 160, 0, { tree: k < 1 ? 'exit' : 'exit2', conn: true, label: l.conn ? 'DN 150' : 'DN 150', q: qOut, under: true, site: true, ak: !!l.conn }));
+    out.fits.push(...SD.fits.map(f => ({ ...f, sys: 'ww' })), { kind: 'clean', at: P0, d: 160, sys: 'ww' });
+    const sh = SD.shaft;
+    out.equip.push({ kind: 'pit', x: sh.x, y: sh.y, z: sh.invOut - 150, floor: s0.f.id, w: 1000, d: 1000, h: sh.lid - (sh.invOut - 150), shape: 'cyl', label: 'SW-KS DN 1000', col: '#8a6a3f', site: true });
+    out.site.drain = SD;
+    out.labels.push({ key: 'lbl_conn_out', x: SD.conn.x, y: SD.conn.y, floor: s0.f.id, col: SYSCOL.ww });
     out.marks.push({ k: 'exit', x: E.exit.x, y: E.exit.y, floor: s0.f.id });
     // upper floors: DN 50 in the floor build-up, WC DN 100 in the pre-wall
     let maxTopDrain = -Infinity;
@@ -730,7 +787,7 @@ function buildSystems(P, B, G0, WL, R) {
         out.fits.push({ kind: 'ybranch', at: [stP.x, stP.y, z1 - 0.01 * Ls], d: 110, sys: 'ww' });
       }
     }
-    drain = { sumDU: fixtures.reduce((s, f) => s + FIXTURES[f.type].du, 0), q: qOut, qStack: upLoad ? wasteFlow(upLoad.sum, upLoad.max) : 0, depth: at(T + 2000)[2] };
+    drain = { sumDU: fixtures.reduce((s, f) => s + FIXTURES[f.type].du, 0), q: qOut, qStack: upLoad ? wasteFlow(upLoad.sum, upLoad.max) : 0, depth: SD.shaft.invIn, shaft: SD.shaft };
     if (drain.qStack > 4.0) issue('iss_stack', [fmtSafe(drain.qStack)]);
   }
   out.drain = drain;
@@ -885,8 +942,8 @@ function buildSystems(P, B, G0, WL, R) {
         const tg = [], valves = [];
         for (const r of rooms) {
           const q = k === 'zul' ? r.sup : r.ext;
-          if (isServiceRoom(B, r)) { // ceiling valve in the suspended ceiling
-            const p = { x: Math.round((r.x0 + r.x1) / 2 + (k === 'abl' ? 250 : -250)), y: Math.round((r.y0 + r.y1) / 2 + Math.min(900, (r.y1 - r.y0) * 0.2)) };
+          if (isServiceRoom(B, r)) { // ceiling valve in the suspended ceiling (not over the stair opening)
+            const p = clearOfVoid(st, { x: Math.round((r.x0 + r.x1) / 2 + (k === 'abl' ? 250 : -250)), y: Math.round((r.y0 + r.y1) / 2 + Math.min(900, (r.y1 - r.y0) * 0.2)) }, rr + 200, r);
             tg.push({ ...p, ref: { room: r, q } }); valves.push({ r, p, q, ceiling: true });
           } else { // wall valve above the door, fed from the neighbouring service room
             const svcR = G.rooms.filter(q2 => isServiceRoom(B, q2));
@@ -898,8 +955,13 @@ function buildSystems(P, B, G0, WL, R) {
               if (hi < lo) continue;
               const door = (B.doors || []).find(d => d.room === r.id && d.side === side) || (B.doors || []).find(d => d.room === s.id && d.side === sideS);
               let c = (lo + hi) / 2;
-              if (door) { const dc = (ax ? (door.room === r.id ? r.x0 : s.x0) : (door.room === r.id ? r.y0 : s.y0)) + door.pos; c = dc + door.w / 2 + rr + 250 <= hi ? dc + door.w / 2 + rr + 250 : dc - door.w / 2 - rr - 250; }
+              const offS = cc => { const q = side === 'S' ? { x: cc, y: s.y1 - rr - 120 } : side === 'N' ? { x: cc, y: s.y0 + rr + 120 } : side === 'W' ? { x: s.x1 - rr - 120, y: cc } : { x: s.x0 + rr + 120, y: cc }; return inVoid(st, q, rr + 60); };
+              if (door) {
+                const dc = (ax ? (door.room === r.id ? r.x0 : s.x0) : (door.room === r.id ? r.y0 : s.y0)) + door.pos, cA = dc + door.w / 2 + rr + 250, cB = dc - door.w / 2 - rr - 250;
+                c = cA <= hi && !offS(cA) ? cA : cB >= lo && !offS(cB) ? cB : cA <= hi ? cA : cB;
+              }
               c = Math.max(lo, Math.min(hi, c));
+              if (offS(c)) continue;
               const score = (door ? 0 : 1000) + Math.abs(c - (lo + hi) / 2) * 0.01;
               if (!best || score < best.score) best = { s, side, gap, c, score, ax };
             }
@@ -948,11 +1010,28 @@ function buildSystems(P, B, G0, WL, R) {
       res[k] = { q: total, dp: maxPath, n: nT };
     }
     const qN = Math.max(res.zul ? res.zul.q : 0, res.abl ? res.abl.q : 0);
-    out.equip.push({ kind: 'unit', x: E.unit.x, y: E.unit.y, z: unitBot, floor: s0.f.id, w: 1100, d: 560, h: unitTop - unitBot, shape: 'box', label: 'KWL', col: '#cfd8e3' });
+    out.equip.push({ kind: 'unit', x: E.unit.x, y: E.unit.y, z: unitBot, floor: s0.f.id, w: PRODUCTS.kwl.w, d: PRODUCTS.kwl.d, h: unitTop - unitBot, shape: 'box', label: 'KWL', col: '#cfd8e3', product: 'kwl' });
     vent = { q: qN, dpExt: (res.zul ? res.zul.dp : 0) + (res.abl ? res.abl.dp : 0) + 40, hr: B.vent.hr, zul: res.zul || null, abl: res.abl || null, dn: unitDN, nZ: res.zul ? res.zul.n : 0, nA: res.abl ? res.abl.n : 0 };
     if (Object.keys(ductRiser).length) out.marks.push({ k: 'vshaft', x: E.vshaft.x, y: E.vshaft.y, all: true });
   }
   out.vent = vent;
+
+  // ---------- 7b. rainwater of the roof: downpipes, ground pipes, chamber, connection (site plan) ----------
+  {
+    const RW = siteRain(B, WL, E.exit ? (Math.abs(outward(E.exit)[1]) > 0 ? E.exit.x : E.exit.y) : null);
+    out.site.rain = RW;
+    if (RW.downpipes) {
+      for (const dp of RW.downpipes) {
+        const zG = (B.site && Number.isFinite(B.site.ground) ? B.site.ground : -250);
+        add('rw', [dp.x, dp.y, dp.top], [dp.x, dp.y, zG + 300], 100, 0, { tree: 'rw_dp', label: 'DN 100', dp: true, site: true });
+        add('rw', [dp.x, dp.y, zG + 300], [dp.x, dp.y, RW.lines.find(l => l.branch && Math.abs(l.a[0] - dp.x) < 1 && Math.abs(l.a[1] - dp.y) < 1).a[2]], 110, 0, { tree: 'rw_dp', label: 'DN 100', under: true, site: true });
+      }
+      RW.lines.forEach(l => add('rw', l.a, l.b, RW.od, 0, { tree: 'rw', label: 'DN ' + RW.dn, under: true, site: true, ak: !!l.conn, q: RW.Q }));
+      out.fits.push(...RW.fits.map(f => ({ ...f, sys: 'rw' })));
+      const sh = RW.shaft;
+      out.equip.push({ kind: 'pit', x: sh.x, y: sh.y, z: sh.invOut - 150, floor: s0.f.id, w: 1000, d: 1000, h: sh.lid - (sh.invOut - 150), shape: 'cyl', label: 'RW-KS DN 1000', col: SYSCOL.rw, site: true, rw: true });
+    }
+  }
 
   // ---------- 8. heating plant ----------
   if (R && R.ok && src) {
@@ -962,17 +1041,19 @@ function buildSystems(P, B, G0, WL, R) {
     const Va = vPipes + vRad + vGen + vBuf, n = waterAt(10).rho / waterAt(Math.min(95, P.supply_temp_c + 5)).rho - 1;
     const zTopN = Math.max(...Object.values(P.nodes).map(q => q.z || 0)) + 700, H = Math.max(0, (zTopN - (src.z || 0)) / 1000);
     const p0 = Math.max(1.0, H / 10 + 0.3), pe = 2.5, Ve = n * Va, Vv = Math.max(0.005 * Va, 3), Vn = (Ve + Vv) * (pe + 1) / (pe - p0);
-    const mag = [8, 12, 18, 25, 35, 50, 80].find(v => v >= Vn) || 100;
+    const mag = Vn <= PRODUCTS.mag.V ? PRODUCTS.mag.V : [35, 50, 80, 100, 140, 200].find(v => v >= Vn) || 300;
     out.heat = { Va, n, p0, Vn, mag, sv: 3.0, pumpQ: R.volLH / 1000, pumpH: R.headM, gen: E.gen, buffer: vBuf, qKW, store: water.store };
   }
   if (src) {
     const st = nodeSt(src.z || 0);
-    out.equip.push({ kind: 'gen', x: src.x + 50, y: src.y - 50, z: st.E, floor: st.f.id, w: 600, d: 600, h: E.gen === 'hp' ? 1800 : 900, shape: 'box', label: E.gen === 'hp' ? 'WP' : 'BW', col: '#d9534f', noClash: true });
+    out.equip.push({ kind: 'gen', x: src.x + 50, y: src.y - 50, z: st.E, floor: st.f.id, w: 600, d: 600, h: E.gen === 'hp' ? 1800 : 900, shape: 'box', label: E.gen === 'hp' ? 'WP-IM' : 'BW', col: '#d9534f', noClash: true });
     if (E.gen === 'hp') {
-      out.equip.push({ kind: 'outdoor', x: E.outdoor.x, y: E.outdoor.y, z: -150 + 300, floor: s0.f.id, w: 1100, d: 450, h: 900, shape: 'box', label: 'WP-AE', col: '#9aa5b1' });
+      const o = PRODUCTS.hpOut;
+      out.equip.push({ kind: 'outdoor', x: E.outdoor.x, y: E.outdoor.y, z: B.site && Number.isFinite(B.site.ground) ? B.site.ground + 300 : 150, floor: s0.f.id, w: o.w, d: o.d, h: o.h, shape: 'box', label: 'WP-AE', col: '#9aa5b1', product: 'hpOut' });
       out.equip.push({ kind: 'buffer', x: E.buffer.x, y: E.buffer.y, z: st.E + 60, floor: st.f.id, w: 500, d: 500, h: 950, shape: 'cyl', label: `PS ${out.heat ? out.heat.buffer : 50} l`, col: '#e07a5f' });
     }
-    out.equip.push({ kind: 'mag', x: E.mag.x, y: E.mag.y, z: st.E + 500, floor: st.f.id, w: 340, d: 340, h: 480, shape: 'cyl', label: `MAG ${out.heat ? out.heat.mag : ''} l`, col: '#d64545' });
+    const mg = out.heat && out.heat.mag === PRODUCTS.mag.V ? PRODUCTS.mag : null;
+    out.equip.push({ kind: 'mag', x: E.mag.x, y: E.mag.y, z: st.E + 500, floor: st.f.id, w: mg ? mg.w : 400, d: mg ? mg.w : 400, h: mg ? mg.h : 560, shape: 'cyl', label: `MAG ${out.heat ? out.heat.mag : ''} l`, col: '#d64545', product: mg ? 'mag' : null });
     // expansion vessel on the wall, connected at 350 mm into the generator return (with cap valve)
     const rlRoot = { x: src.x + RLO[0], y: src.y + RLO[1] }, zM = st.E + 350;
     add('rl', [E.mag.x, E.mag.y, st.E + 500], [E.mag.x, E.mag.y, zM], 22, 0, { tree: 'mag', stub: true, label: '22x1' });
@@ -982,10 +1063,12 @@ function buildSystems(P, B, G0, WL, R) {
     out.fits.push({ kind: 'capvalve', at: [E.mag.x, E.mag.y, zM + 40], d: 22, sys: 'rl' }, { kind: 'elbow', at: [rlRoot.x, E.mag.y, zM], d: 22, sys: 'rl' });
     out.sups.push({ kind: 'bracket', at: [E.mag.x, E.mag.y, st.E + 500], n: 1 });
   }
-  if (fixtures.length && anyHot) out.equip.push({ kind: 'store', x: E.store.x, y: E.store.y, z: s0.E + 60, floor: s0.f.id, w: 600, d: 600, h: 1500, shape: 'cyl', label: `TWW ${water.store} l`, col: '#f2a65a' });
+  if (fixtures.length && anyHot) { const dh = water.store <= PRODUCTS.dhw.V ? PRODUCTS.dhw : null; out.equip.push({ kind: 'store', x: E.store.x, y: E.store.y, z: s0.E + 60, floor: s0.f.id, w: dh ? dh.w : 650, d: dh ? dh.d : 650, h: dh ? dh.h : 1800, shape: 'cyl', label: `TWW ${water.store} l`, col: '#f2a65a', product: dh ? 'dhw' : null }); }
 
   // ---------- 9. electrical installation ----------
+  out._lines = lines;
   out.el = buildElectrical(B, ST, E, fixtures, WL, out);
+  delete out._lines;
   for (const c of out.el.cables) for (let k = 1; k < c.pts.length; k++) add('el', c.pts[k - 1], c.pts[k], c.d || 9, 0, { tree: 'el_' + c.id, cable: true, label: c.type });
   if (out.el.earth) for (let k = 1; k < out.el.earth.length; k++) add('pe', out.el.earth[k - 1], out.el.earth[k], 10, 0, { tree: 'pe', label: '30x3,5' });
   if (out.el.lug) for (let k = 1; k < out.el.lug.length; k++) add('pe', out.el.lug[k - 1], out.el.lug[k], 10, 0, { tree: 'pe', label: 'Anschlussfahne' });
@@ -1005,6 +1088,10 @@ function buildSystems(P, B, G0, WL, R) {
     if (f.type === 'wc') continue; // the WC outlet runs into the bowl
     box('fx', f.x - hw, f.y - hd, st.E + (F.drain ? 5 : 100), f.x + hw, f.y + hd, st.E + Math.max(F.ht, 200), { fx: f.id });
   }
+
+  // ---------- 10b. objects in each other's way: fixtures, plant, radiators, stairs, door swings, operating areas ----------
+  out.overlaps = overlapCheck(B, ST, out, fixtures);
+  for (const o of out.overlaps) issue('iss_overlap', [o.a.label, o.b.label], o.at);
 
   // ---------- 11. supports (what the lines are fixed to) ----------
   for (const l of lines) {
@@ -1045,6 +1132,54 @@ function buildSystems(P, B, G0, WL, R) {
   return out;
 }
 const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+// Plan boxes [x0, y0, z0, x1, y1, z1] of everything that needs its own space; two of them must not overlap.
+// Operating areas: 1.20 m free in front of the meter cabinet and the house entry (DIN 18012 working area).
+function overlapCheck(B, ST, out, fixtures) {
+  const items = [], s0 = ST[0], stOf = id => ST.find(s => s.f.id === id) || s0;
+  const lab = (t, id, extra) => Object.assign({ t, id }, extra || {});
+  for (const f of fixtures) {
+    const F = FIXTURES[f.type], st = stOf((B.rooms.find(r => r.id === f.room) || {}).floor), turned = f.rot === 90 || f.rot === 270;
+    const hw = (turned ? F.d : F.w) / 2, hd = (turned ? F.w : F.d) / 2;
+    items.push({ box: [f.x - hw, f.y - hd, st.E, f.x + hw, f.y + hd, st.E + Math.max(F.ht, 400)], label: lab('fx', f.type, { fx: f.id }), floor: st.f.id, kind: 'fx' });
+  }
+  for (const e of out.equip) {
+    if (['zul', 'abl', 'grille', 'pit', 'meter'].includes(e.kind)) continue;
+    const dd = e.d || e.w, z0 = e.z, z1 = e.z + (e.h || 0);
+    items.push({ box: [e.x - e.w / 2, e.y - dd / 2, z0, e.x + e.w / 2, e.y + dd / 2, z1], label: lab('eq', e.kind, e.kind === 'rad' ? { name: e.label } : null), floor: e.floor, kind: e.kind });
+  }
+  const zones = [];
+  const front = (e, depth) => { // operating area in front of a wall-mounted box: towards the room
+    const rm = B.rooms.find(r => r.floor === e.floor && e.x >= r.x0 - 1 && e.x <= r.x1 + 1 && e.y >= r.y0 - 1 && e.y <= r.y1 + 1); if (!rm) return;
+    const d = [['S', e.y - e.d / 2 - rm.y0], ['N', rm.y1 - (e.y + e.d / 2)], ['W', e.x - e.w / 2 - rm.x0], ['E', rm.x1 - (e.x + e.w / 2)]].sort((a, b) => a[1] - b[1])[0][0];
+    const st = stOf(e.floor), b = d === 'S' ? [e.x - e.w / 2, e.y + e.d / 2, e.x + e.w / 2, e.y + e.d / 2 + depth] : d === 'N' ? [e.x - e.w / 2, e.y - e.d / 2 - depth, e.x + e.w / 2, e.y - e.d / 2]
+      : d === 'W' ? [e.x + e.w / 2, e.y - e.d / 2, e.x + e.w / 2 + depth, e.y + e.d / 2] : [e.x - e.w / 2 - depth, e.y - e.d / 2, e.x - e.w / 2, e.y + e.d / 2];
+    zones.push({ box: [b[0], b[1], st.E, b[2], b[3], st.E + 2000], label: lab('zone', e.kind), floor: e.floor, kind: 'zone', owner: e.kind });
+  };
+  for (const e of out.equip) if (e.kind === 'board' || e.kind === 'entry') front(e, 1200);
+  for (const s of B.stairs || []) {
+    const g = stairGeom(B, s), st = stOf(g.f.id);
+    items.push({ box: [s.x0, s.y0, st.E, s.x1, s.y1, st.E + g.H], label: lab('stair', s.id), floor: st.f.id, kind: 'stair' });
+    if (g.up) { const su = stOf(g.up.id); items.push({ box: [g.voidR[0], g.voidR[1], su.E - 600, g.voidR[2], g.voidR[3], su.E + su.H], label: lab('void', s.id), floor: su.f.id, kind: 'void' }); }
+  }
+  for (const r of B.rooms) for (const d of (B.doors || []).filter(q => q.room === r.id)) {
+    const st = stOf(r.floor), c = (d.side === 'S' || d.side === 'N' ? r.x0 : r.y0) + d.pos, w = d.w;
+    const b = d.side === 'S' ? [c - w / 2, r.y0, c + w / 2, r.y0 + w] : d.side === 'N' ? [c - w / 2, r.y1 - w, c + w / 2, r.y1] : d.side === 'W' ? [r.x0, c - w / 2, r.x0 + w, c + w / 2] : [r.x1 - w, c - w / 2, r.x1, c + w / 2];
+    zones.push({ box: [b[0], b[1], st.E, b[2], b[3], st.E + 2000], label: lab('door', d.id, { room: r.id }), floor: r.floor, kind: 'door' });
+  }
+  const res = [], all = items.concat(zones), ov = (a, b) => Math.min(a[3], b[3]) - Math.max(a[0], b[0]) > 5 && Math.min(a[4], b[4]) - Math.max(a[1], b[1]) > 5 && Math.min(a[5], b[5]) - Math.max(a[2], b[2]) > 5;
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const a = all[i], b = all[j];
+    if (a.floor !== b.floor && !(a.kind === 'void' || b.kind === 'void')) continue;
+    if ((a.kind === 'door' || a.kind === 'zone') && (b.kind === 'door' || b.kind === 'zone')) continue;
+    if ((a.kind === 'zone' && a.owner === b.kind) || (b.kind === 'zone' && b.owner === a.kind)) continue;
+    if ((a.kind === 'stair' && b.kind === 'void') || (a.kind === 'void' && b.kind === 'stair')) continue;
+    if (!ov(a.box, b.box)) continue;
+    const at = [(Math.max(a.box[0], b.box[0]) + Math.min(a.box[3], b.box[3])) / 2, (Math.max(a.box[1], b.box[1]) + Math.min(a.box[4], b.box[4])) / 2, Math.max(a.box[2], b.box[2])];
+    res.push({ a: a.label, b: b.label, at, floor: a.floor });
+  }
+  return res;
+}
 
 // ===================================================================
 // Electrical installation of a dwelling
@@ -1164,7 +1299,7 @@ function buildElectrical(B, ST, E, fixtures, WL, out) {
   const bRoom = B.rooms.find(r => r.floor === s0.f.id && E.board.x >= r.x0 - 1 && E.board.x <= r.x1 + 1 && E.board.y >= r.y0 - 1 && E.board.y <= r.y1 + 1) || tech || B.rooms[0];
   const bd = [['W', E.board.x - bRoom.x0], ['E', bRoom.x1 - E.board.x], ['S', E.board.y - bRoom.y0], ['N', bRoom.y1 - E.board.y]].sort((a, b) => a[1] - b[1])[0][0];
   const bc = bd === 'S' || bd === 'N' ? E.board.x : E.board.y, bp = per(bRoom).pt(per(bRoom).s(bd, bc)), bn = inward(bd);
-  const bw = 550, bdp = 160, z0b = s0.E + 400, z1b = s0.E + 1800;
+  const bw = PRODUCTS.board.w, bdp = PRODUCTS.board.d, z1b = s0.E + 1800, z0b = z1b - PRODUCTS.board.h;
   const bbx = bd === 'S' || bd === 'N' ? [bp[0] - bw / 2, Math.min(bp[1], bp[1] + bn[1] * bdp), z0b, bp[0] + bw / 2, Math.max(bp[1], bp[1] + bn[1] * bdp), z1b] : [Math.min(bp[0], bp[0] + bn[0] * bdp), bp[1] - bw / 2, z0b, Math.max(bp[0], bp[0] + bn[0] * bdp), bp[1] + bw / 2, z1b];
   el.board = { x: bp[0], y: bp[1], room: bRoom.id, side: bd, nx: bn[0], ny: bn[1], box: bbx };
   // ---- cable routes: graph over the room perimeters at zone height, crossings through the walls near the doors
@@ -1257,7 +1392,12 @@ function buildElectrical(B, ST, E, fixtures, WL, out) {
         for (const { p } of branch) {
           const sp = sOf(p); perPath(r, sPrev, sp, z).slice(1).forEach(q => run.push(q));
           const top = run[run.length - 1];
-          if (p.ceiling) polys.push([top, [top[0], top[1], st.C + 40], [p.x, p.y, st.C + 40], [p.x, p.y, st.C]]);
+          if (p.ceiling) { // rise in the wall to the slab, beside ducts and pipes that pass through the wall there
+            const free = q => !(out._lines || []).some(l => l.sys !== 'el' && l.sys !== 'pe' && segSegClosest(l.a, l.b, [q[0], q[1], z - 5], [q[0], q[1], st.C + 45]).d < l.r + 4.5 + CLR);
+            let rise = top;
+            if (!free(top)) for (const ds of [200, -200, 400, -400, 600, -600, 900, -900]) { const q = wallPt(r, ((sp + ds) % P.L + P.L) % P.L, z); if (free(q)) { rise = q; break; } }
+            polys.push(rise === top ? [top, [top[0], top[1], st.C + 40], [p.x, p.y, st.C + 40], [p.x, p.y, st.C]] : [top, rise, [rise[0], rise[1], st.C + 40], [p.x, p.y, st.C + 40], [p.x, p.y, st.C]]);
+          }
           else if (p.outdoor) polys.push([top, [top[0], top[1], p.z], [p.x, p.y, p.z]]);
           else polys.push([top, [p.x - p.nx * 10, p.y - p.ny * 10, p.z]]);
           sPrev = sp;
@@ -1305,5 +1445,5 @@ function buildElectrical(B, ST, E, fixtures, WL, out) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { FIXTURES, SYSCOL, SYS_GROUPS, peakFlow, wasteFlow, routeTree, routePath, makeGrid, gridPath, accumulate, emitTree, bridgeSegs, clashCheck, buildSystems, buildElectrical, equipOf, storeys, fxConn, fxWorld, DRAIN_DN, DUCT_DN, isServiceRoom };
+  module.exports = { FIXTURES, SYSCOL, SYS_GROUPS, PRODUCTS, overlapCheck, peakFlow, wasteFlow, routeTree, routePath, makeGrid, gridPath, accumulate, emitTree, bridgeSegs, clashCheck, buildSystems, buildElectrical, equipOf, storeys, fxConn, fxWorld, DRAIN_DN, DUCT_DN, isServiceRoom };
 }

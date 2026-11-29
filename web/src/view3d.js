@@ -52,6 +52,12 @@ function View3D(canvas, host) {
     const zCut = act === flSorted[flSorted.length - 1] ? Infinity : act.elev + act.height - 1; // cut-away above the active floor
     const roomFloor = r => B.floors.find(f => f.id === r.floor) || flSorted[0];
     const tri = [], wall = [], line = [];
+    // services in the floor build-up of the storey above belong to that storey: cut at the ceiling of the active floor
+    const ceilT = (B.cons.ceiling.layers || []).reduce((q, l) => q + l[1], 0), nextF = flSorted[flSorted.indexOf(act) + 1];
+    const zSvc = nextF ? nextF.elev - ceilT : Infinity;
+    const lay = k => (m.lay ? m.lay(k) : true), voids = typeof slabVoids === 'function' ? slabVoids(B) : {};
+    const clipZ = (a, b, zm) => { if (Math.min(a[2], b[2]) > zm) return null; if (Math.max(a[2], b[2]) <= zm) return [a, b]; const u = (zm - a[2]) / (b[2] - a[2]), q = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, zm]; return a[2] < b[2] ? [a, q] : [q, b]; };
+    const minus2 = (R, holes) => { let parts = [R]; for (const h of holes || []) { const nx = []; for (const p of parts) { if (h[0] >= p[2] || h[2] <= p[0] || h[1] >= p[3] || h[3] <= p[1]) { nx.push(p); continue; } const x0 = Math.max(p[0], h[0]), x1 = Math.min(p[2], h[2]); if (h[0] > p[0]) nx.push([p[0], p[1], h[0], p[3]]); if (h[2] < p[2]) nx.push([h[2], p[1], p[2], p[3]]); if (h[1] > p[1]) nx.push([x0, p[1], x1, h[1]]); if (h[3] < p[3]) nx.push([x0, h[3], x1, p[3]]); } parts = nx; } return parts; };
     // centre
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     const ext = (x, y, z) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; };
@@ -102,13 +108,19 @@ function View3D(canvas, host) {
       quad(tri, B[3], B[2], B[1], B[0], col); quad(tri, T[0], T[1], T[2], T[3], col);
       for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(tri, B[i], B[j], T[j], T[i], col); }
     };
+    const boxA = (arr, bb, col) => {
+      const [x0, y0, z0, x1, y1, z1] = bb; if (x1 - x0 < 0.5 || y1 - y0 < 0.5 || z1 - z0 < 0.5) return;
+      const c4 = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], Bq = c4.map(([x, y]) => V(x, y, z0)), Tq = c4.map(([x, y]) => V(x, y, z1));
+      quad(arr, Bq[3], Bq[2], Bq[1], Bq[0], col); quad(arr, Tq[0], Tq[1], Tq[2], Tq[3], col);
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(arr, Bq[i], Bq[j], Tq[j], Tq[i], col); }
+    };
     const pipeC = hex(C.pipe), selC = hex(C.sel), subC = hex(C.sub), warnC = hex(C.warn);
     const adj = {};
     for (const id in P.nodes) adj[id] = [];
     for (const s of Object.values(P.segs)) { adj[s.a].push(s); adj[s.b].push(s); }
     const rOf = {};
     for (const s of Object.values(P.segs)) {
-      if (Math.min(P.nodes[s.a].z || 0, P.nodes[s.b].z || 0) > zCut) continue;
+      if (Math.min(P.nodes[s.a].z || 0, P.nodes[s.b].z || 0) > zSvc || !lay('h_pipe')) continue;
       const r = R && R.ok ? R.segs[s.id] : null;
       // outer radius incl. insulation, true to scale (the same value the clearance check uses)
       const rad = Math.max(pipeOuterRadius(P, R, s.id) / 1000, 0.006);
@@ -117,12 +129,13 @@ function View3D(canvas, host) {
       const isSel = sel && sel.t === 's' && sel.id === s.id;
       const simC = F && F.Ts != null ? (m.act.has(s.id) ? rgbOf(m.tempColor(F.Ts, 20, 60)) : [0.47, 0.59, 0.7]) : null;
       const col = isSel ? selC : warnSegs.has(s.id) ? warnC : (R && R.ok && !r) ? subC : (simC || (m.colorOf && m.colorOf(r)) || pipeC);
-      cyl(V(A.x, A.y, A.z || 0), V(B.x, B.y, B.z || 0), rad, col);
+      const cz = clipZ([A.x, A.y, A.z || 0], [B.x, B.y, B.z || 0], zSvc); if (cz) cyl(V(...cz[0]), V(...cz[1]), rad, col);
     }
+    const radsSys = m.sys && m.sys.rads ? m.sys.rads : null;
     for (const n of Object.values(P.nodes)) {
-      if ((n.z || 0) > zCut) continue;
+      if ((n.z || 0) > zSvc) continue;
       const segs = adj[n.id];
-      if (n.kind === 'junction' && segs.length >= 2) {
+      if (n.kind === 'junction' && segs.length >= 2 && lay('h_pipe')) {
         const r = Math.max(...segs.map(s => rOf[s.id])) * 1.04;
         const col = sel && sel.t === 'n' && sel.id === n.id ? selC : pipeC;
         sphere(V(n.x, n.y, n.z || 0), r, col);
@@ -131,6 +144,20 @@ function View3D(canvas, host) {
       const hs = segs.find(s => { const o = P.nodes[s.a === n.id ? s.b : s.a]; return Math.hypot(o.x - n.x, o.y - n.y) > 1; });
       if (hs) { const o = P.nodes[hs.a === n.id ? hs.b : hs.a], d = Math.hypot(n.x - o.x, n.y - o.y); ux = (n.x - o.x) / d; uy = (n.y - o.y) / d; }
       const isSel = sel && sel.t === 'n' && sel.id === n.id;
+      const rdS = n.kind === 'terminal' && radsSys ? radsSys.find(q => q.id === n.id) : null;
+      if (rdS) {
+        if (!lay('h_rad')) continue;
+        // panel radiator type 22 on two wall brackets, valve block (Hahnblock) under its end
+        const fr = F && F.rad.find(q => q.id === n.id);
+        const rc = fr && F.Ts != null && fr.Q > 5 ? rgbOf(m.tempColor((F.Ts + fr.Tr) / 2, 20, 60)) : (m.index === n.id && !F ? hex(C.accent) : [0.93, 0.93, 0.9]), cc = isSel ? selC : rc;
+        const b = rdS.b, hz = rdS.horiz, back = rdS.wall + rdS.inw * 40;
+        const pan = (d0, d1, z0, z1, col) => boxA(tri, hz ? [b[0], Math.min(back + rdS.inw * d0, back + rdS.inw * d1), z0, b[3], Math.max(back + rdS.inw * d0, back + rdS.inw * d1), z1] : [Math.min(back + rdS.inw * d0, back + rdS.inw * d1), b[1], z0, Math.max(back + rdS.inw * d0, back + rdS.inw * d1), b[4], z1], col);
+        pan(0, 28, b[2], b[5], cc); pan(72, 100, b[2], b[5], cc); pan(28, 72, b[2] + 20, b[5] - 10, [0.8, 0.8, 0.78]); pan(0, 100, b[5] - 8, b[5], [0.82, 0.82, 0.8]);
+        for (const tt of [0.15, 0.85]) { const a0 = (hz ? b[0] : b[1]) + (rdS.len) * tt; boxA(tri, hz ? [a0 - 20, Math.min(rdS.wall, back), b[2] + 450, a0 + 20, Math.max(rdS.wall, back), b[2] + 520] : [Math.min(rdS.wall, back), a0 - 20, b[2] + 450, Math.max(rdS.wall, back), a0 + 20, b[2] + 520], [0.45, 0.45, 0.47]); }
+        const mid = rdS.wall + rdS.inw * 90, a0 = Math.min(rdS.aV, rdS.aR) - 25, a1 = Math.max(rdS.aV, rdS.aR) + 25, zE = b[2] - 150;
+        boxA(tri, hz ? [a0, mid - 22, zE + 85, a1, mid + 22, zE + 150] : [mid - 22, a0, zE + 85, mid + 22, a1, zE + 150], [0.86, 0.87, 0.9]);
+        continue;
+      }
       if (n.kind === 'terminal') {
         const len = Math.max(400, Math.min(1800, (n.demand_w || 1000) / 1600 * 1000));
         const fr = F && F.rad.find(q => q.id === n.id);
@@ -153,18 +180,12 @@ function View3D(canvas, host) {
       const z = f.elev + 4, i = F ? m.simRooms.indexOf(r.id) : -1;
       const isSel = sel && sel.t === 'r' && sel.id === r.id;
       const fc = isSel ? selC : F && i >= 0 ? rgbOf(m.tempColor(F.Ta[i], 14, 26)) : (f.id === act.id ? [0.93, 0.91, 0.87] : [0.86, 0.85, 0.83]);
-      quad(tri, V(r.x0, r.y0, z), V(r.x1, r.y0, z), V(r.x1, r.y1, z), V(r.x0, r.y1, z), fc);
+      for (const q of minus2([r.x0, r.y0, r.x1, r.y1], voids[f.id])) quad(m.tga ? wall : tri, V(q[0], q[1], z), V(q[2], q[1], z), V(q[2], q[3], z), V(q[0], q[3], z), fc);
       const lc = hex(C.sub), zl = f.elev + 6;
       [[r.x0, r.y0, r.x1, r.y0], [r.x1, r.y0, r.x1, r.y1], [r.x1, r.y1, r.x0, r.y1], [r.x0, r.y1, r.x0, r.y0]].forEach(([a2, b2, c2, d2]) => { push(line, V(a2, b2, zl), [0, 0, 1], lc); push(line, V(c2, d2, zl), [0, 0, 1], lc); });
     }
     // building solids: layered walls with openings, slabs, ground slab, strip foundation, roof; reinforcement in x-ray
     const xr = !!m.xray, solid = xr ? wall : tri, WLm = m.WL || {}, rebarC = [0.75, 0.16, 0.12];
-    const boxA = (arr, bb, col) => {
-      const [x0, y0, z0, x1, y1, z1] = bb; if (x1 - x0 < 0.5 || y1 - y0 < 0.5 || z1 - z0 < 0.5) return;
-      const c4 = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], Bq = c4.map(([x, y]) => V(x, y, z0)), Tq = c4.map(([x, y]) => V(x, y, z1));
-      quad(arr, Bq[3], Bq[2], Bq[1], Bq[0], col); quad(arr, Tq[0], Tq[1], Tq[2], Tq[3], col);
-      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(arr, Bq[i], Bq[j], Tq[j], Tq[i], col); }
-    };
     const minus = (bb, holes) => {
       let parts = [bb];
       for (const h of holes) {
@@ -190,6 +211,9 @@ function View3D(canvas, host) {
     flSorted.forEach((f, idx) => {
       const L = WLm[f.id]; if (!L || f.elev > zCut || m.tga) return;
       const top = f.elev + f.height, holes = [], leaves = [];
+      // walls stand on the raw slab: the floor build-up (screed, insulation, pipes) runs up to them
+      const fc0 = (idx === 0 ? B.cons.floor_ground : B.cons.ceiling).layers, ci = fc0.findIndex(l => l[0] === 'concrete');
+      const wb = f.elev - (ci > 0 ? fc0.slice(0, ci).reduce((q, l) => q + l[1], 0) : 0);
       for (const r of B.rooms.filter(q => q.floor === f.id)) for (const o of m.openingsOf(B, m.BG, r)) {
         const bx = m.openingBox(r, o), z0 = f.elev + o.sill, z1 = f.elev + o.head, horiz = o.side === 'S' || o.side === 'N';
         holes.push([bx[0], bx[1], z0, bx[2], bx[3], z1]);
@@ -199,9 +223,11 @@ function View3D(canvas, host) {
           isSelO ? selC : o.kind === 'window' ? glassC : o.kind === 'front' ? [0.33, 0.25, 0.19] : [0.78, 0.64, 0.47], o.kind === 'window']);
       }
       const selW = sel && sel.t === 'wall' && sel.floor === f.id ? sel.kind : null;
-      for (const ly of L.ext) for (const rc of ly.rects) for (const p of minus([rc[0], rc[1], f.elev, rc[2], rc[3], top], holes)) boxA(solid, p, selW === 'ext' ? selC : mc(ly.mat));
-      for (const [R2, mt] of [[L.intCore, L.coreMat], [L.intFin, L.finMat]]) for (const rc of R2) for (const p of minus([rc[0], rc[1], f.elev, rc[2], rc[3], top], holes)) boxA(solid, p, selW === 'int' ? selC : mc(mt));
-      for (const [lb, col, glass] of leaves) boxA(glass ? wall : solid, lb, col);
+      if (lay('a_wall')) {
+        for (const ly of L.ext) for (const rc of ly.rects) for (const p of minus([rc[0], rc[1], wb, rc[2], rc[3], top], holes)) boxA(solid, p, selW === 'ext' ? selC : mc(ly.mat));
+        for (const [R2, mt] of [[L.intCore, L.coreMat], [L.intFin, L.finMat]]) for (const rc of R2) for (const p of minus([rc[0], rc[1], wb, rc[2], rc[3], top], holes)) boxA(solid, p, selW === 'int' ? selC : mc(mt));
+      }
+      if (lay('a_open')) for (const [lb, col, glass] of leaves) boxA(glass ? wall : solid, lb, col);
       if (idx === 0) {
         let z = f.elev, concTop = 0, concBot = 0;
         for (const [mt, d] of B.cons.floor_ground.layers) {
@@ -231,7 +257,9 @@ function View3D(canvas, host) {
       } else {
         const Lb = WLm[flSorted[idx - 1].id], plan = grow(Lb ? Lb.F : L.F, L.Ds);
         let z = f.elev, concTop = 0, concBot = 0;
-        for (const [mt, d] of B.cons.ceiling.layers) { for (const rc of plan) boxA(solid, [rc[0], rc[1], z - d, rc[2], rc[3], z], mc(mt)); if (mt === 'concrete') { concTop = z; concBot = z - d; } z -= d; }
+        const vh = voids[f.id] || [], planV = plan.flatMap(rc => minus2(rc, vh)), inner = L.F.flatMap(rc => minus2(rc, vh));
+        let below = false;
+        for (const [mt, d] of B.cons.ceiling.layers) { if (mt === 'concrete') below = true; for (const rc of (below ? planV : inner)) boxA(solid, [rc[0], rc[1], z - d, rc[2], rc[3], z], mc(mt)); if (mt === 'concrete') { concTop = z; concBot = z - d; } z -= d; }
         if (xr) { mesh(plan, concTop - 30); mesh(plan, concBot + 30); }
       }
       if (idx === flSorted.length - 1 && m.showRoof) {
@@ -250,9 +278,11 @@ function View3D(canvas, host) {
     const lineSeg = (a, b, col) => { push(line, V(...a), [0, 0, 1], col); push(line, V(...b), [0, 0, 1], col); };
     if (SY) {
       const ends = {};
-      for (const s of SY.segs) {
-        const grp = m.layerOf[s.sys];
-        if (!sysOn(grp) || Math.min(s.a[2], s.b[2]) > zCut) continue;
+      for (const s0 of SY.segs) {
+        const grp = m.layerOf[s0.sys];
+        if (!sysOn(grp) || (m.segLayer && !lay(m.segLayer(s0)))) continue;
+        const cz = clipZ(s0.a, s0.b, zSvc); if (!cz) continue;
+        const s = { ...s0, a: cz[0], b: cz[1] };
         const col = hex(SC[s.sys] || '#888888');
         if (s.sys === 'el' || s.sys === 'pe') { lineSeg(s.a, s.b, col); continue; }
         const r = Math.max(s.r / 1000, 0.006), duct = grp === 'lu';
@@ -262,17 +292,19 @@ function View3D(canvas, host) {
       for (const k in ends) { const [q, r, col] = ends[k]; sphere(V(...q), r * 1.01, col); }
       // fittings: press fittings and branch pieces slightly thicker, traps, roof vent, wall sleeves
       for (const f of SY.fits) {
-        if (!f.at || (f.sys && !sysOn(m.layerOf[f.sys])) || f.at[2] > zCut) continue;
+        if (!f.at || !lay('g_fit') || (f.sys && !sysOn(m.layerOf[f.sys])) || f.at[2] > zSvc) continue;
         const r = (f.d || 20) / 2000;
         if (['elbow', 'tee', 'reducer', 'ybranch', 'bend45', 'tee87', 'capvalve'].includes(f.kind)) sphere(V(...f.at), r * 1.3, f.sys ? hex(SC[f.sys]).map(v => v * 0.8) : steel);
         else if (f.kind === 'trap') sphere(V(...f.at), r * 1.6, white);
         else if (f.kind === 'roofvent') { cyl(V(...f.at), V(f.at[0], f.at[1], f.at[2] + 250), r * 1.1, [0.35, 0.35, 0.38], 12); disc([f.at[0], f.at[1]], (f.d || 110) * 0.8, f.at[2] + 250, [0.3, 0.3, 0.32], true); }
         else if (f.kind === 'sleeve') sphere(V(...f.at), r * 1.6, [0.55, 0.55, 0.55]);
+        else if (f.kind === 'hblock') continue;
         else if (f.kind.startsWith('w_')) { const c = { w_meter: [0.2, 0.45, 0.8], w_filter: [0.85, 0.85, 0.9], w_prv: [0.75, 0.55, 0.2], w_check: [0.5, 0.5, 0.55] }[f.kind]; box(f.at[0] - 60, f.at[1] - 45, f.at[2] - 60, 1, 0, 90, 120, 120, c); }
       }
       // supports: threaded rods with clamps, wall clamps, clips on the raw slab, sand bed, brackets
-      if (!F) for (const sp of SY.sups) {
+      if (!F && lay('g_sup')) for (const sp of SY.sups) {
         if (sp.sys && !sysOn(m.layerOf[sp.sys])) continue;
+        if (sp.at && sp.at[2] > zSvc) continue;
         if (sp.kind === 'hanger' && sp.at[2] <= zCut) {
           const top = sp.top, p = sp.at, d = sp.dir || [1, 0, 0], L = Math.hypot(...d) || 1, dd = d.map(v => v / L * 18);
           cyl(V(p[0], p[1], p[2] + sp.r), V(p[0], p[1], top), 0.005, steel, 6);
@@ -292,7 +324,7 @@ function View3D(canvas, host) {
       }
       // pre-walls (plasterboard on a steel frame) and service shafts
       for (const pw of SY.prewalls) {
-        const b = pw.box; if (b[2] > zCut || !(sysOn('tw') || sysOn('aw'))) continue;
+        const b = pw.box; if (b[2] > zCut || !lay('t_obj')) continue;
         boxA(wall, b, [0.86, 0.86, 0.84]);
         const along = Math.abs(b[3] - b[0]) >= Math.abs(b[4] - b[1]), n = Math.max(2, Math.round((along ? b[3] - b[0] : b[4] - b[1]) / 625) + 1);
         for (let i = 0; i < n; i++) { const t = i / (n - 1); const x = along ? b[0] + 30 + (b[3] - b[0] - 60) * t : (b[0] + b[3]) / 2, y = along ? (b[1] + b[4]) / 2 : b[1] + 30 + (b[4] - b[1] - 60) * t; box(x - 20, y - 20, b[2], 1, 0, 40, 40, b[5] - b[2], steel); }
@@ -301,7 +333,7 @@ function View3D(canvas, host) {
       // plant
       for (const e of SY.equip) {
         const cat = ['zul', 'abl', 'grille', 'unit'].includes(e.kind) ? 'lu' : e.kind === 'pit' ? 'aw' : ['meter', 'store', 'entry'].includes(e.kind) ? 'tw' : e.kind === 'board' ? 'el' : 'hzg';
-        if (!sysOn(cat) || e.z > zCut || e.kind === 'meter') continue;
+        if (!sysOn(cat) || e.z > zSvc || e.kind === 'meter' || e.kind === 'rad' || (m.eqLayer && !lay(e.rw ? 'd_rain' : m.eqLayer(e.kind)))) continue;
         const isSel = sel && sel.t === 'eq' && sel.k === e.kind, col = isSel ? selC : hex(e.col), dd = e.d || e.w;
         if (e.kind === 'zul' || e.kind === 'abl') { if (e.wall) boxA(tri, [e.x - e.w / 2, e.y - dd / 2, e.z, e.x + e.w / 2, e.y + dd / 2, e.z + e.h], white); else { disc([e.x, e.y], 130, e.z, white, false); cyl(V(e.x, e.y, e.z), V(e.x, e.y, e.z + 30), 0.13, col, 18); } continue; }
         if (e.kind === 'store' || e.kind === 'buffer') { tank(e.x, e.y, e.z, e.w / 2, e.h, col); tank(e.x, e.y, e.z + e.h, e.w / 2 - 40, 60, col.map(v => v * 0.9)); for (const a of [0, 2.1, 4.2]) cyl(V(e.x + Math.cos(a) * e.w * 0.35, e.y + Math.sin(a) * e.w * 0.35, e.z - 60), V(e.x + Math.cos(a) * e.w * 0.35, e.y + Math.sin(a) * e.w * 0.35, e.z), 0.015, steel, 6); continue; }
@@ -314,8 +346,8 @@ function View3D(canvas, host) {
         if (e.kind === 'board') boxA(tri, [e.x - e.w / 2 + 20, e.y - dd / 2 - 3, e.z + 30, e.x + e.w / 2 - 20, e.y + dd / 2 + 3, e.z + e.h - 30], [0.92, 0.92, 0.93]);
       }
       // electrical outlets on the walls, lights at the ceiling
-      if (sysOn('el') && SY.el) for (const p of SY.el.points) {
-        if (p.z > zCut + 50) continue;
+      if (sysOn('el') && SY.el && lay('e_dev')) for (const p of SY.el.points) {
+        if (p.z > zSvc + 50) continue;
         const ec = [0.98, 0.98, 0.96];
         if (p.kind === 'light') { disc([p.x, p.y], 70, p.z - 2, [1, 0.93, 0.6], false); continue; }
         const nx = p.nx || 0, ny = p.ny || 0, w = p.kind === 'cooker' ? 110 : 80, t = 12;
@@ -323,7 +355,7 @@ function View3D(canvas, host) {
         const bb = [Math.min(x0, x0 + nx * t) - (Math.abs(nx) > 0 ? 0 : 0), Math.min(y0, y0 + ny * t), p.z - w / 2, Math.max(x0 + (Math.abs(nx) > 0 ? 0 : w), x0 + nx * t), Math.max(y0 + (Math.abs(ny) > 0 ? 0 : w), y0 + ny * t), p.z + w / 2];
         boxA(tri, bb, p.kind === 'wall_light' ? [1, 0.93, 0.6] : ec);
       }
-      if (sysOn('el') && SY.el && SY.el.earth && m.xray) for (let k = 1; k < SY.el.earth.length; k++) lineSeg(SY.el.earth[k - 1], SY.el.earth[k], [0.35, 0.4, 0.2]);
+      if (sysOn('el') && SY.el && SY.el.earth && m.xray && lay('e_earth')) for (let k = 1; k < SY.el.earth.length; k++) lineSeg(SY.el.earth[k - 1], SY.el.earth[k], [0.35, 0.4, 0.2]);
       // clashes (should be none)
       for (const c of SY.clashes || []) sphere(V(...c.at), 0.07, [0.9, 0.1, 0.1]);
     }
@@ -344,7 +376,7 @@ function View3D(canvas, host) {
     const lcyl = (fx, u0, v0, z0, u1, v1, z1, r, col) => { const rr = (fx.rot || 0) * Math.PI / 180, c = Math.cos(rr), sn = Math.sin(rr); cyl(V(fx.x + c * u0 - sn * v0, fx.y + sn * u0 + c * v0, z0), V(fx.x + c * u1 - sn * v1, fx.y + sn * u1 + c * v1, z1), r / 1000, col, 10); };
     for (const fx of (B.fixtures || [])) {
       const T = m.FIXTURES && m.FIXTURES[fx.type], room = B.rooms.find(q => q.id === fx.room); if (!T || !room) continue;
-      const f = roomFloor(room); if (f.elev > zCut) continue;
+      const f = roomFloor(room); if (f.elev > zCut || !lay('t_obj')) continue;
       const isSel = sel && sel.t === 'fx' && sel.id === fx.id, wc = isSel ? selC : white, z = f.elev, w = T.w / 2, d = T.d / 2;
       if (fx.type === 'wc') {
         lbox(fx, -95, -d - 10, z + 255, 95, -d + 110, z + 400, wc);
@@ -390,13 +422,41 @@ function View3D(canvas, host) {
         lbox(fx, -w + 30, d, z + 760, w - 30, d + 4, z + 830, [0.85, 0.85, 0.88]);
       }
     }
-    // terrain around the building (level -0.15 m)
-    const L0 = flSorted.length && WLm[flSorted[0].id];
-    if (L0 && !m.tga) {
-      const [ox0, oy0, ox1, oy1] = bbox(L0.outer), e = 4000, zt = -150, gc2 = [0.62, 0.72, 0.5];
-      const frame = [[ox0 - e, oy0 - e, ox1 + e, oy0], [ox0 - e, oy1, ox1 + e, oy1 + e], [ox0 - e, oy0, ox0, oy1], [ox1, oy0, ox1 + e, oy1]];
-      for (const [a2, b2, c2, d2] of frame) quad(xr ? wall : tri, V(a2, b2, zt), V(c2, b2, zt), V(c2, d2, zt), V(a2, d2, zt), gc2);
+    // stairs: steps on a solid flight, intermediate landing, railing round the opening in the upper floor
+    if (lay('a_stair') && typeof stairGeom === 'function') for (const s of B.stairs || []) {
+      const g = stairGeom(B, s); if (g.f.elev > zCut) continue;
+      const isSelS = sel && sel.t === 'st' && sel.id === s.id, wood = isSelS ? selC : [0.72, 0.55, 0.36], conc = [0.8, 0.79, 0.76];
+      for (const st of g.steps) { const r = st.r; boxA(tri, [r[0], r[1], st.z - 45, r[2], r[3], st.z], wood); boxA(tri, [r[0], r[1], Math.max(g.f.elev, st.z - g.rise - 160), r[2], r[3], st.z - 45], conc); }
+      if (g.landing) { const r = g.landing.r; boxA(tri, [r[0], r[1], g.landing.z - 200, r[2], r[3], g.landing.z - 45], conc); boxA(tri, [r[0], r[1], g.landing.z - 45, r[2], r[3], g.landing.z], wood); }
+      if (g.up && g.up.elev <= zCut) for (const rl of g.rails) {
+        const zz = g.up.elev, mt = [0.32, 0.33, 0.35];
+        cyl(V(rl[0], rl[1], zz + 900), V(rl[2], rl[3], zz + 900), 0.02, mt, 10);
+        const L = Math.hypot(rl[2] - rl[0], rl[3] - rl[1]), nP = Math.max(1, Math.round(L / 120));
+        for (let i = 0; i <= nP; i++) { const u = i / nP, x = rl[0] + (rl[2] - rl[0]) * u, y = rl[1] + (rl[3] - rl[1]) * u; cyl(V(x, y, zz), V(x, y, zz + 900), i === 0 || i === nP ? 0.015 : 0.006, mt, 6); }
+      }
     }
+    // fire protection: smoke alarms on the ceilings, escape routes, ladders of the fire brigade
+    if (m.FS) {
+      if (lay('b_rwm')) for (const sm of m.FS.smoke) { if (sm.z > zSvc + 10) continue; cyl(V(sm.x, sm.y, sm.z - 35), V(sm.x, sm.y, sm.z), 0.055, [0.97, 0.97, 0.97], 18); disc([sm.x, sm.y], 18, sm.z - 36, sm.req ? [0.85, 0.2, 0.18] : [0.95, 0.6, 0.55], false); }
+      if (lay('b_route')) for (const rt of m.FS.routes) for (let i = 1; i < rt.pts.length; i++) { const a = rt.pts[i - 1], b = rt.pts[i]; if (Math.max(a[2], b[2]) > zSvc) continue; lineSeg([a[0], a[1], a[2] + 60], [b[0], b[1], b[2] + 60], [0.12, 0.62, 0.33]); }
+      if (lay('b_fw')) for (const l of m.FS.ladders) {
+        if (l.top[2] > zCut + 1) continue;
+        const zg = m.FS.L ? m.FS.L.ground : -250, dx = l.top[0] - l.x, dy = l.top[1] - l.y, dl = Math.hypot(dx, dy) || 1, nx = -dy / dl * 220, ny = dx / dl * 220, rc = [0.85, 0.2, 0.18];
+        for (const o of [-1, 1]) cyl(V(l.x + nx * o, l.y + ny * o, zg), V(l.top[0] + nx * o, l.top[1] + ny * o, l.top[2] + 900), 0.025, rc, 8);
+        const n = Math.round((l.top[2] + 900 - zg) / 280);
+        for (let i = 1; i < n; i++) { const u = i / n, x = l.x + dx * u, y = l.y + dy * u, z = zg + (l.top[2] + 900 - zg) * u; cyl(V(x - nx, y - ny, z), V(x + nx, y + ny, z), 0.012, rc, 6); }
+      }
+    }
+    // terrain of the plot, footway and road (site plan levels)
+    const L0 = flSorted.length && WLm[flSorted[0].id], SL = L0 && typeof siteLayout === 'function' ? siteLayout(B, WLm) : null;
+    if (L0 && !m.tga && lay('s_plot')) {
+      const [ox0, oy0, ox1, oy1] = bbox(L0.outer), zt = SL ? SL.ground : -150, gc2 = [0.62, 0.72, 0.5];
+      const plot = SL ? SL.plot : [ox0 - 4000, oy0 - 4000, ox1 + 4000, oy1 + 4000];
+      for (const q of minus2(plot, [[ox0, oy0, ox1, oy1]])) quad(xr ? wall : tri, V(q[0], q[1], zt), V(q[2], q[1], zt), V(q[2], q[3], zt), V(q[0], q[3], zt), gc2);
+      if (SL) for (const [R, c] of [[SL.walk, [0.74, 0.74, 0.72]], [SL.road, [0.46, 0.47, 0.49]]]) quad(xr ? wall : tri, V(R[0], R[1], SL.street), V(R[2], R[1], SL.street), V(R[2], R[3], SL.street), V(R[0], R[3], SL.street), c);
+    }
+    // public sewers in the street (x-ray and services view)
+    if (SL && (m.xray || m.tga) && lay('s_sewer')) for (const sw of SL.sewers) cyl(V(sw.line[0][0], sw.line[0][1], sw.inv + sw.dn / 2), V(sw.line[1][0], sw.line[1][1], sw.inv + sw.dn / 2), sw.dn / 2000, hex((m.SYSCOL || {})[sw.k === 'sw' ? 'ww' : 'rw'] || '#888888'), 18);
     // plan lines on the floor, walls from the DXF only when there is no room model
     const u = P.underlay, uc = hex(C.under);
     if (u && u.visible) {

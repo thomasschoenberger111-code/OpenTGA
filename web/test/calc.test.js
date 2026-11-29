@@ -168,7 +168,8 @@ test('quantities: concrete and reinforcement are plausible', () => {
 });
 
 // ---------------- building services ----------------
-Object.assign(global, C, Bm);
+const Site = require('../src/site.js');
+Object.assign(global, C, Bm, Site);
 const S = require('../src/systems.js');
 const NETN = { hk: 'HK', src: 'WE', hallEG: 'Flur EG', hallOG: 'Flur OG', wc: 'WC', kitchen: 'Küche', living: 'Wohnen', office: 'Arbeiten', sleep: 'Schlafen', kid1: 'Kind 1', kid2: 'Kind 2', bath: 'Bad' };
 function demoHouse() {
@@ -271,4 +272,73 @@ test('building services stay valid without fixtures or ventilation', () => {
   assert.equal(out.segs.filter(q => ['pwc', 'pwh', 'pwhc', 'ww', 'zul', 'abl'].includes(q.sys)).length, 0);
   assert.equal(out.vent, null); assert.equal(out.drain, null);
   assert.equal(out.clashes.length, 0);
+});
+
+// ---------------- 0.9: stairs, rescue routes, site drainage, objects in each other's way ----------------
+test('stair of the sample house keeps the limits of DIN 18065 and cuts the slab above', () => {
+  const g = Bm.stairGeom(H.B, H.B.stairs[0]);
+  assert.equal(g.n, 16);
+  assert.ok(g.rise >= 140 && g.rise <= 200, 'rise ' + g.rise);
+  assert.ok(g.a >= 230 && g.a <= 370, 'going');
+  assert.ok(g.sm >= 590 && g.sm <= 650, 'step rule ' + g.sm);
+  assert.ok(g.w >= 800, 'usable width');
+  assert.ok(g.ok, JSON.stringify(g.chk));
+  assert.ok(g.D >= g.w, 'landing at least as deep as the flight is wide');
+  assert.ok(g.rails.length >= 2, 'railings on the free edges of the opening');
+  const v = Bm.slabVoids(H.B).F1;
+  assert.ok(v && v.length === 1, 'opening in the upper slab');
+  // no duct of the ground floor ceiling and no pipe in the upper floor build-up runs through the opening
+  const [x0, y0, x1, y1] = v[0];
+  const through = H.out.segs.filter(s => !s.cable && s.sys !== 'pe' && ((s.a[2] > 1800 && s.a[2] < 2875) || (s.b[2] > 1800 && s.b[2] < 2875)) && Math.abs(s.a[2] - s.b[2]) < 1)
+    .filter(s => { for (let k = 0; k <= 10; k++) { const x = s.a[0] + (s.b[0] - s.a[0]) * k / 10, y = s.a[1] + (s.b[1] - s.a[1]) * k / 10; if (x > x0 + 1 && x < x1 - 1 && y > y0 + 1 && y < y1 - 1) return true; } return false; });
+  assert.deepEqual(through.map(s => s.sys + ' ' + s.label), []);
+});
+
+test('radiators hang on a wall and are connected out of the wall, not across the floor', () => {
+  assert.equal(H.out.rads.length, Object.values(H.P.nodes).filter(n => n.kind === 'terminal').length);
+  for (const r of H.out.rads) {
+    const room = H.B.rooms.find(q => q.id === r.room); assert.ok(room, r.id);
+    const back = r.horiz ? (r.inw > 0 ? r.b[1] : r.b[4]) : (r.inw > 0 ? r.b[0] : r.b[3]);
+    near(Math.abs(back - r.wall), 40, 0.5, 'radiator 40 mm off the wall ' + r.id);
+  }
+  // every piece of the connection above the finished floor lies within 100 mm of the wall behind the radiator
+  for (const l of H.out.segs.filter(s => s.radConn)) {
+    const r = H.out.rads.find(q => q.id === l.radConn), st = S.storeys(H.B).find(q => q.f.id === r.floor);
+    for (const p of [l.a, l.b]) if (p[2] > st.E + 1) { const d = Math.abs((r.horiz ? p[1] : p[0]) - r.wall); assert.ok(d <= 100, `${r.id} ${d}`); }
+  }
+});
+
+test('rescue windows, building class and escape routes of the sample house', () => {
+  const bc = Bm.buildingClass(H.B, H.WL);
+  assert.equal(bc.gk, 1, JSON.stringify(bc));
+  assert.ok(Bm.isRescueWindow({ w: 1510, h: 1510 }) && !Bm.isRescueWindow({ w: 885, h: 1135 }));
+  const F = Site.fireSafety(H.B, H.G, H.WL, H.out);
+  for (const r of H.B.rooms.filter(q => Bm.LIVING_USES.includes(q.use))) {
+    const rt = F.routes.find(q => q.room === r.id); assert.ok(rt && !rt.missing && rt.len > 0, 'route from ' + r.id);
+    for (let i = 1; i < rt.pts.length; i++) { const a = rt.pts[i - 1], b = rt.pts[i]; if (Math.abs(a[2] - b[2]) < 1) assert.ok(Math.abs(a[0] - b[0]) < 1 || Math.abs(a[1] - b[1]) < 1, 'routes run at right angles'); }
+  }
+  for (const f of F.floors) assert.ok(f.ok, JSON.stringify(f));
+  assert.ok(F.ladders.length >= 3 && F.ladders.every(l => l.ok && l.sillAbove <= 8000));
+  for (const r of H.B.rooms.filter(q => ['sleep', 'kid'].includes(q.use))) assert.ok(F.smoke.some(s => s.room === r.id && s.req), 'smoke alarm in ' + r.id);
+  for (const s of F.smoke) { const r = H.B.rooms.find(q => q.id === s.room); assert.ok(s.x - r.x0 >= 499 && r.x1 - s.x >= 499 && s.y - r.y0 >= 499 && r.y1 - s.y >= 499, 'alarm 0.5 m off the walls'); assert.ok(s.lampDist >= 500, 'and off the lamp'); }
+  assert.ok(F.access.length && F.access[0].w >= 1250);
+});
+
+test('site drainage: chamber at the property line, frost cover, slopes, backflow level, grease separator', () => {
+  const D = H.out.site.drain, L = D.L;
+  assert.ok(D.checks.every(c => c.ok), JSON.stringify(D.checks));
+  assert.ok(Math.abs((D.shaft.y - L.bnd) + 700) < 1, 'chamber right behind the property line');
+  for (const l of D.lines.filter(q => !q.vert)) { const dz = l.a[2] - l.b[2], dx = Math.hypot(l.a[0] - l.b[0], l.a[1] - l.b[1]); if (dx > 10) assert.ok(dz / dx >= 1 / 150 - 1e-9, 'slope at least 1:DN'); }
+  assert.ok(D.conn.slope <= 0.05 + 1e-9 && D.conn.slope >= 1 / 150, 'connection pipe between 1:DN and 1:20');
+  const R2 = H.out.site.rain; assert.ok(R2.shaft && R2.downpipes.length === 2 && R2.Q > 3 && R2.Q < 5);
+  assert.equal(Site.greaseCheck(H.B, 1.6).required, false, 'no grease separator for a house');
+  const g = Site.greaseCheck(Object.assign({}, H.B, { site: Object.assign({}, H.B.site, { use: 'gastro' }) }), 1.6);
+  assert.ok(g.required && g.size === 4, JSON.stringify(g));
+});
+
+test('objects of the sample house are not in each other\'s way; a conflict is found', () => {
+  assert.deepEqual(H.out.overlaps.map(o => JSON.stringify(o.a) + ' ' + JSON.stringify(o.b)), []);
+  const B = JSON.parse(JSON.stringify(H.B)); B.fixtures.push({ id: 'X', type: 'wm', room: 'R4', x: 4500, y: 7000, rot: 0 });
+  const ov = S.overlapCheck(B, S.storeys(B), { equip: [] }, B.fixtures);
+  assert.ok(ov.some(o => (o.a.t === 'fx' && o.b.t === 'stair') || (o.b.t === 'fx' && o.a.t === 'stair')), 'washing machine on the stair');
 });

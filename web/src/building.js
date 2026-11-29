@@ -69,8 +69,13 @@ const SITES = {
   hannover: ['Hannover', -14, 9.4], nuernberg: ['Nürnberg', -16, 9.0], bremen: ['Bremen', -12, 9.5], duesseldorf: ['Düsseldorf', -10, 10.6],
 };
 
+// Site: north = angle of north from the drawing's +y axis (degrees, clockwise); levels in mm relative to the
+// finished ground floor (FFB EG = ±0); street side, public sewers and their depths below the street
+const DEFAULT_SITE = () => ({ key: 'berlin', te: -14, tm: 9.5, altitude: 35, level0: 0, north: 0, ground: -250,
+  street: { side: 'N', name: '', level: -350, walk: 2000, road: 6500 }, front: 6000, back: 9000, lateral: 4000,
+  sewer: { sys: 'trenn', swDN: 300, swDepth: 2600, rwDN: 400, rwDepth: 2000 }, rain: 300, use: 'wohnen', units: 1, detached: true });
 const DEFAULT_BUILDING = () => ({
-  site: { key: 'berlin', te: -14, tm: 9.5, altitude: 35, level0: 0 },
+  site: DEFAULT_SITE(),
   floors: [{ id: 'F0', name: 'EG', elev: 0, height: 2875 }],
   cons: DEFAULT_CONSTRUCTIONS(),
   rooms: [], windows: [],
@@ -78,6 +83,7 @@ const DEFAULT_BUILDING = () => ({
   doors: [],
   found: { frost: 800, mesh: 'Q188A' },
   fixtures: [], // sanitary fixtures {id, type, room, x, y, rot}
+  stairs: [], // {id, floor, x0, y0, x1, y1, type 'U'|'I', open side, first 'L'|'R', w usable width, going, n risers}
   equip: { persons: 4, gen: 'hp' }, // plant positions (meter, store, buffer, mag, unit, shaft, vshaft, exit, outdoor) and options
 });
 
@@ -252,6 +258,95 @@ function wallLayout(B, G) {
     out[f.id] = { F, T, Ds, ext, intCore, intFin, coreMat: core[0], finMat: fin > 0 ? intL[0][0] : core[0], outer: grow(F, T) };
   }
   return out;
+}
+
+// ---------------- stairs (terms and limits of DIN 18065) ----------------
+// Limits for buildings with up to two dwellings, stairs required by building law (DIN 18065, table 1):
+// usable width >= 800 mm, rise 140..200 mm, going 230..370 mm; step rule 2s + a = 590..650 mm
+const STAIR_LIM = { w: 800, s: [140, 200], a: [230, 370], sm: [590, 650], head: 2000 };
+function stairFrame(s) { // local frame: u from the open end to the far end, v across (to the right when walking up)
+  const o = s.open || 'S', ns = o === 'S' || o === 'N';
+  const L = ns ? s.y1 - s.y0 : s.x1 - s.x0, Wd = ns ? s.x1 - s.x0 : s.y1 - s.y0;
+  const P = o === 'S' ? (u, v) => [s.x0 + v, s.y0 + u] : o === 'N' ? (u, v) => [s.x1 - v, s.y1 - u] : o === 'W' ? (u, v) => [s.x0 + u, s.y1 - v] : (u, v) => [s.x1 - u, s.y0 + v];
+  const rect = (u0, v0, u1, v1) => { const a = P(u0, v0), b = P(u1, v1); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; };
+  return { L, Wd, P, rect };
+}
+function stairGeom(B, s) {
+  const fl = [...B.floors].sort((a, b) => a.elev - b.elev), f = fl.find(q => q.id === s.floor) || fl[0], up = fl[fl.indexOf(f) + 1];
+  const H = up ? up.elev - f.elev : f.height, n = Math.max(3, Math.round(s.n || H / 180)), rise = H / n, a = s.going || 260;
+  const F = stairFrame(s), w = Math.min(s.w || 900, F.Wd), type = s.type === 'I' ? 'I' : 'U';
+  const vA = (s.first || 'L') === 'L' ? [0, w] : [F.Wd - w, F.Wd], vB = (s.first || 'L') === 'L' ? [F.Wd - w, F.Wd] : [0, w];
+  const steps = [], walk = [];
+  let landing = null, n1 = n, uEnd = 0, D = 0;
+  if (type === 'U') {
+    n1 = Math.ceil(n / 2); const n2 = n - n1;
+    const uL = (n1 - 1) * a; D = F.L - uL;
+    for (let k = 1; k < n1; k++) steps.push({ r: F.rect((k - 1) * a, vA[0], k * a, vA[1]), z: f.elev + k * rise, fl: 1, k });
+    landing = { r: F.rect(uL, 0, F.L, F.Wd), z: f.elev + n1 * rise };
+    for (let j = 1; j < n2; j++) steps.push({ r: F.rect(uL - j * a, vB[0], uL - (j - 1) * a, vB[1]), z: f.elev + (n1 + j) * rise, fl: 2, k: n1 + j });
+    uEnd = uL - (n2 - 1) * a;
+    const cA = (vA[0] + vA[1]) / 2, cB = (vB[0] + vB[1]) / 2, uM = uL + Math.min(D, w) / 2;
+    walk.push([...F.P(0, cA), f.elev], [...F.P(uL, cA), f.elev + (n1 - 0.5) * rise], [...F.P(uM, cA), f.elev + n1 * rise], [...F.P(uM, cB), f.elev + n1 * rise], [...F.P(uL, cB), f.elev + (n1 + 0.5) * rise], [...F.P(uEnd, cB), f.elev + H]);
+  } else {
+    for (let k = 1; k < n; k++) steps.push({ r: F.rect((k - 1) * a, vA[0], k * a, vA[1]), z: f.elev + k * rise, fl: 1, k });
+    uEnd = (n - 1) * a; const c = (vA[0] + vA[1]) / 2;
+    walk.push([...F.P(0, c), f.elev], [...F.P(uEnd, c), f.elev + H]);
+  }
+  // opening in the upper slab: wherever the headroom above the treads would be below 2.0 m
+  const under = up ? (B.cons.ceiling.layers || []).reduce((q, l) => q + l[1], 0) : 0;
+  const ceil = H - under, kHead = Math.max(0, Math.floor((ceil - STAIR_LIM.head) / rise));
+  const voidR = type === 'U' ? F.rect(Math.min(uEnd, kHead * a), 0, F.L, F.Wd) : F.rect(Math.min(kHead, n - 1) * a, vA[0], uEnd, vA[1]);
+  const sm = 2 * rise + a;
+  const chk = { w: w >= STAIR_LIM.w, s: rise >= STAIR_LIM.s[0] && rise <= STAIR_LIM.s[1], a: a >= STAIR_LIM.a[0] && a <= STAIR_LIM.a[1], sm: sm >= STAIR_LIM.sm[0] && sm <= STAIR_LIM.sm[1],
+    fit: type === 'U' ? D >= Math.min(w, 800) && uEnd >= -1 : uEnd <= F.L + 1, land: type === 'U' ? D >= w : true };
+  // railings: free edges of the opening on the upper floor (not along walls, not the arrival)
+  const rails = [];
+  const onWall = (x, y) => B.rooms.some(r => r.floor === up.id && (((Math.abs(x - r.x0) < 3 || Math.abs(x - r.x1) < 3) && y >= r.y0 - 3 && y <= r.y1 + 3) || ((Math.abs(y - r.y0) < 3 || Math.abs(y - r.y1) < 3) && x >= r.x0 - 3 && x <= r.x1 + 3)));
+  if (up) {
+    const free = (x, y) => !onWall(x, y);
+    const [x0, y0, x1, y1] = voidR, arr = type === 'U' ? F.rect(uEnd - 1, vB[0], uEnd + 1, vB[1]) : F.rect(uEnd - 1, vA[0], uEnd + 1, vA[1]);
+    const edges = [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]];
+    for (const [ax, ay, bx, by] of edges) {
+      const N = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 10)); let run = null;
+      for (let i = 0; i <= N; i++) {
+        const x = ax + (bx - ax) * i / N, y = ay + (by - ay) * i / N;
+        const onArr = x >= arr[0] - 1 && x <= arr[2] + 1 && y >= arr[1] - 1 && y <= arr[3] + 1;
+        const ok = free(x, y) && !onArr;
+        if (ok) { if (!run) run = [x, y, x, y]; else { run[2] = x; run[3] = y; } } else if (run) { if (Math.hypot(run[2] - run[0], run[3] - run[1]) > 60) rails.push(run); run = null; }
+      }
+      if (run && Math.hypot(run[2] - run[0], run[3] - run[1]) > 60) rails.push(run);
+    }
+  }
+  return { s, f, up, H, n, n1, rise, a, w, sm, type, steps, landing, D, walk, voidR, rails, chk, ok: Object.values(chk).every(Boolean), frame: F, vA, vB, uEnd };
+}
+// openings of the slabs above each floor (stairs from the floor below)
+function slabVoids(B) {
+  const out = {};
+  for (const s of B.stairs || []) { const g = stairGeom(B, s); if (g.up) (out[g.up.id] = out[g.up.id] || []).push(g.voidR); }
+  return out;
+}
+
+// ---------------- windows as rescue routes, building class ----------------
+// Clear opening of a window from its structural opening size; frame and sash take about 115 mm per side
+// (typical turn-tilt window, approximate value: check with the window manufacturer).
+const FRAME_DED = 230;
+const windowClear = w => ({ w: Math.max(0, w.w - FRAME_DED), h: Math.max(0, w.h - FRAME_DED) });
+const windowSill = w => (w.h > 1900 ? 0 : 900);
+// MBO § 37 (5): windows serving as rescue routes: clear opening >= 0.90 m x 1.20 m, sill <= 1.20 m above the floor
+const RESCUE = { w: 900, h: 1200, sill: 1200 };
+function isRescueWindow(w) { const c = windowClear(w); return c.w >= RESCUE.w && c.h >= RESCUE.h && windowSill(w) <= RESCUE.sill; }
+// MBO § 2 (3): building class from the height of the highest floor with rooms for living (above the mean ground level),
+// the number of units and their total floor area (gross floor area of the floors is used here)
+const LIVING_USES = ['living', 'kitchen', 'office', 'sleep', 'kid', 'other'];
+function buildingClass(B, WL) {
+  const fl = [...B.floors].sort((a, b) => a.elev - b.elev), ground = (B.site && Number.isFinite(B.site.ground)) ? B.site.ground : -250;
+  const withLiving = fl.filter(f => B.rooms.some(r => r.floor === f.id && LIVING_USES.includes(r.use || 'other')));
+  const top = withLiving[withLiving.length - 1] || fl[0];
+  const h = top ? top.elev - ground : 0;
+  const area = fl.reduce((s, f) => s + (WL && WL[f.id] ? rectsArea(WL[f.id].outer) : 0), 0);
+  const ne = (B.site && B.site.units) || 1, free = !(B.site && B.site.detached === false);
+  const gk = h <= 7000 && ne <= 2 && area <= 400 ? (free ? 1 : 2) : h <= 7000 ? 3 : h <= 13000 ? 4 : 5;
+  return { gk, h, area, ne, free, top };
 }
 
 // ---------------- foundation, slabs and quantities ----------------
@@ -488,14 +583,21 @@ function demoBuilding(names) {
   R('R10', 'F1', names.hall, 4000, 4035, 8000, 9000, 18, 'hall', 0, 0);
   R('R11', 'F1', names.bath, 8135, 4035, 12000, 9000, 24, 'extract', 0, 45);
   balanceSupply(B);
-  const W = (room, side, w, h) => B.windows.push({ id: 'W' + (B.windows.length + 1), room, side, w, h });
+  // use of the rooms (room stamps, smoke alarms, rescue routes) and floor finish
+  const USE = { R1: ['living', 'parkett'], R2: ['kitchen', 'fliesen'], R3: ['office', 'parkett'], R4: ['hall', 'fliesen'], R5: ['wc', 'fliesen'], R6: ['tech', 'fliesen'],
+    R7: ['sleep', 'parkett'], R8: ['kid', 'parkett'], R9: ['kid', 'parkett'], R10: ['hall', 'parkett'], R11: ['bath', 'fliesen'] };
+  for (const r of B.rooms) [r.use, r.finish] = USE[r.id];
+  const W = (room, side, w, h, pos) => B.windows.push(Object.assign({ id: 'W' + (B.windows.length + 1), room, side, w, h }, pos != null ? { pos } : {}));
+  // upper floor bedrooms: 1.51 m high windows give the clear opening of a rescue window (>= 0.90 x 1.20 m)
   W('R1', 'S', 2010, 2135); W('R1', 'S', 2010, 2135); W('R1', 'W', 1260, 1385); W('R2', 'S', 1260, 1385); W('R2', 'E', 885, 1135);
   W('R3', 'W', 1260, 1385); W('R3', 'N', 885, 1135); W('R5', 'E', 635, 885); W('R6', 'N', 635, 635);
-  W('R7', 'S', 1510, 1385); W('R7', 'W', 885, 1135); W('R8', 'S', 1510, 1385); W('R8', 'E', 885, 1135);
-  W('R9', 'W', 1260, 1385); W('R9', 'N', 885, 1135); W('R10', 'N', 885, 1135); W('R11', 'E', 885, 1135);
+  W('R7', 'S', 1510, 1510); W('R7', 'W', 885, 1135); W('R8', 'S', 1510, 1510); W('R8', 'E', 885, 1135);
+  W('R9', 'W', 1260, 1510); W('R9', 'N', 885, 1135); W('R10', 'N', 885, 1135, 2600); W('R11', 'E', 885, 1135);
   const D = (room, side, pos, w, h, kind = 'door') => B.doors.push({ id: 'D' + (B.doors.length + 1), room, side, pos, w, h, kind });
   D('R1', 'N', 5000, 885, 2135); D('R2', 'N', 600, 885, 2135); D('R3', 'E', 1500, 885, 2135); D('R5', 'W', 1200, 760, 2135);
-  D('R6', 'W', 1200, 885, 2135); D('R4', 'N', 2000, 1135, 2135, 'front');
+  D('R6', 'W', 1200, 885, 2135); D('R4', 'N', 2600, 1135, 2135, 'front');
+  // half-turn stair with an intermediate landing in the hall (16 risers 179.7 mm, going 260 mm, width 870 mm)
+  B.stairs = [{ id: 'T1', floor: 'F0', type: 'U', x0: 4000, y0: 6280, x1: 5800, y1: 9000, open: 'S', first: 'L', w: 870, going: 260, n: 16 }];
   D('R7', 'N', 4800, 885, 2135); D('R8', 'N', 1200, 885, 2135); D('R9', 'E', 1500, 885, 2135); D('R11', 'W', 1500, 885, 2135);
   // sanitary fixtures; rot = direction of the back side: 0 south (wall at lower y), 90 east, 180 north, 270 west
   const X = (room, type, x, y, rot = 0) => B.fixtures.push({ id: 'S' + (B.fixtures.length + 1), type, room, x, y, rot });
@@ -504,8 +606,8 @@ function demoBuilding(names) {
   X('R2', 'sp', 9000, 3590, 180); X('R2', 'gs', 9800, 3590, 180);
   X('R6', 'wm', 8750, 6910);
   X('R11', 'wc', 9100, 4515); X('R11', 'wt', 10100, 4470); X('R11', 'du', 11540, 4495); X('R11', 'bw', 8520, 7850, 270);
-  B.equip = { persons: 4, gen: 'hp', meter: { x: 11650, y: 8880 }, store: { x: 11380, y: 7300 }, buffer: { x: 10700, y: 6950 }, mag: { x: 9700, y: 6780 },
-    unit: { x: 8950, y: 8680 }, shaft: { x: 8400, y: 4170 }, vshaft: { x: 7700, y: 8550 }, exit: { x: 10500, y: 9000 }, outdoor: { x: 13250, y: 7600 },
+  B.equip = { persons: 4, gen: 'hp', meter: { x: 11650, y: 8880 }, store: { x: 11380, y: 7250 }, buffer: { x: 10700, y: 6950 }, mag: { x: 9700, y: 6780 },
+    unit: { x: 10000, y: 8680 }, shaft: { x: 8400, y: 4170 }, vshaft: { x: 7700, y: 8550 }, exit: { x: 10500, y: 9000 }, outdoor: { x: 13250, y: 7600 },
     entry: { x: 11150, y: 9000 }, board: { x: 8215, y: 8600 } };
   return B;
 }
@@ -514,21 +616,22 @@ function demoNetwork(n) {
   const nodes = {}, segs = {};
   const N = (id, x, y, z, kind = 'junction', extra = {}) => { nodes[id] = Object.assign({ id, x, y, z, kind, name: '', demand_w: 0, dp_fixed_pa: 0, source_dp_pa: 0, auto: true }, extra); };
   const T = (id, x, y, z, room) => N(id, x, y, z, 'terminal', { name: n.hk + ' ' + room, demand_w: 1000, dp_fixed_pa: 3000 });
-  // pipes lie on the raw slab in the levelling layer of the floor build-up (Fußbodenaufbau), 20 mm above the slab
+  // pipes lie on the raw slab in the levelling layer of the floor build-up (Fußbodenaufbau), 20 mm above the slab;
+  // they keep out of the stair and of the opening in the upper slab; radiators are connected from the wall behind them
   const EG = -155, OG = 2690;
   N('N1', 10000, 7800, EG, 'source', { name: n.src, source_dp_pa: 5000 });
-  [['N2', 7800, 7800], ['N3', 7800, 5200], ['N4', 7800, 4300], ['N5', 4200, 4300], ['N6', 4200, 6500], ['N7', 7800, 2000], ['N8', 9400, 2000], ['N9', 2500, 2000], ['N10', 6000, 7800]]
+  [['N2', 7400, 7800], ['N10', 7400, 6480], ['N3', 7400, 5200], ['N4', 7400, 4300], ['N5', 4200, 4300], ['N6', 4200, 5300], ['N30', 600, 5300], ['N7', 7400, 2000], ['N8', 9400, 2000], ['N9', 2500, 2000]]
     .forEach(([id, x, y]) => N(id, x, y, EG));
-  T('N11', 6000, 8750, EG, n.hallEG); T('N12', 11750, 5200, EG, n.wc); T('N13', 9400, 250, EG, n.kitchen);
-  T('N14', 2500, 250, EG, n.living); T('N15', 250, 6500, EG, n.office);
-  [['N16', 4200, 4300], ['N17', 4200, 2000], ['N18', 4200, 6500], ['N19', 6000, 6500], ['N20', 3000, 2000], ['N21', 9000, 2000]].forEach(([id, x, y]) => N(id, x, y, OG));
-  T('N22', 3000, 250, OG, n.sleep); T('N23', 9000, 250, OG, n.kid1); T('N24', 250, 6500, OG, n.kid2);
-  T('N25', 11750, 6500, OG, n.bath); T('N26', 6000, 8750, OG, n.hallOG);
+  T('N11', 7700, 6480, EG, n.hallEG); T('N12', 11750, 5200, EG, n.wc); T('N13', 9400, 250, EG, n.kitchen);
+  T('N14', 2500, 250, EG, n.living); T('N15', 600, 6500, EG, n.office);
+  [['N16', 4200, 4300], ['N17', 4200, 2000], ['N18', 4200, 5200], ['N31', 600, 5200], ['N19', 6600, 5200], ['N20', 3000, 2000], ['N21', 9000, 2000], ['N27', 7200, 5200], ['N28', 7200, 8800], ['N29', 11750, 8800]]
+    .forEach(([id, x, y]) => N(id, x, y, OG));
+  T('N22', 3000, 250, OG, n.sleep); T('N23', 9000, 250, OG, n.kid1); T('N24', 600, 6500, OG, n.kid2);
+  T('N25', 11750, 6500, OG, n.bath); T('N26', 6600, 8700, OG, n.hallOG);
   // the bath radiator is fed along the north side so that the bath drains in the floor build-up stay free of crossings
-  [['N27', 7200, 6500], ['N28', 7200, 8800], ['N29', 11750, 8800]].forEach(([id, x, y]) => N(id, x, y, OG));
-  [['N1', 'N2'], ['N2', 'N10'], ['N10', 'N11'], ['N2', 'N3'], ['N3', 'N12'], ['N3', 'N4'], ['N4', 'N7'], ['N7', 'N8'], ['N8', 'N13'], ['N7', 'N9'], ['N9', 'N14'],
-    ['N4', 'N5'], ['N5', 'N6'], ['N6', 'N15'], ['N5', 'N16'], ['N16', 'N17'], ['N17', 'N20'], ['N20', 'N22'], ['N17', 'N21'], ['N21', 'N23'],
-    ['N16', 'N18'], ['N18', 'N24'], ['N18', 'N19'], ['N19', 'N27'], ['N27', 'N28'], ['N28', 'N29'], ['N29', 'N25'], ['N19', 'N26']].forEach(([a, b], i) => {
+  [['N1', 'N2'], ['N2', 'N10'], ['N10', 'N11'], ['N10', 'N3'], ['N3', 'N12'], ['N3', 'N4'], ['N4', 'N7'], ['N7', 'N8'], ['N8', 'N13'], ['N7', 'N9'], ['N9', 'N14'],
+    ['N4', 'N5'], ['N5', 'N6'], ['N6', 'N30'], ['N30', 'N15'], ['N5', 'N16'], ['N16', 'N17'], ['N17', 'N20'], ['N20', 'N22'], ['N17', 'N21'], ['N21', 'N23'],
+    ['N16', 'N18'], ['N18', 'N31'], ['N31', 'N24'], ['N18', 'N19'], ['N19', 'N26'], ['N19', 'N27'], ['N27', 'N28'], ['N28', 'N29'], ['N29', 'N25']].forEach(([a, b], i) => {
     const id = 'L' + (i + 1); segs[id] = { id, a, b, material: 'copper', size: null, zeta_extra: 0, system: 'HEATING' };
   });
   return { nodes, segs };
@@ -544,5 +647,6 @@ function balanceSupply(B) {
 if (typeof module !== 'undefined') {
   module.exports = { MATERIALS, CONS_KINDS, DEFAULT_CONSTRUCTIONS, DEFAULT_BUILDING, SITES, consU, consKappa, buildingGeometry,
     windowArea, airflowNetwork, roomHeatLoads, roomAt, simulate, solarProfile, demoBuilding, demoNetwork, balanceSupply,
-    openingsOf, neighbourAt, floorFootprint, wallLayout, buildingQuantities, consThickness, rectsArea, grow, MESHES };
+    openingsOf, neighbourAt, floorFootprint, wallLayout, buildingQuantities, consThickness, rectsArea, grow, MESHES,
+    DEFAULT_SITE, STAIR_LIM, stairFrame, stairGeom, slabVoids, FRAME_DED, windowClear, windowSill, RESCUE, isRescueWindow, LIVING_USES, buildingClass };
 }
