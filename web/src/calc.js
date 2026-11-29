@@ -266,6 +266,20 @@ function insulationGEG(dInnerMM) {
   return 100;
 }
 
+// Floor build-up of every storey: top of the raw slab and finished floor level. Pipes between the two lie in
+// the levelling layer on the slab; GEG Anlage 8 line 7 then asks for 6 mm insulation only.
+function floorBuildUps(B) {
+  if (!B || !Array.isArray(B.floors) || !B.cons) return [];
+  const fl = [...B.floors].sort((a, b) => a.elev - b.elev);
+  return fl.map((f, i) => {
+    const cons = i === 0 ? B.cons.floor_ground : B.cons.ceiling;
+    let above = 0, pipeLayer = 0;
+    for (const [m, d] of (cons && cons.layers) || []) { if (m === 'concrete') break; above += d; pipeLayer = d; }
+    return { id: f.id, elev: f.elev, slabTop: f.elev - above, layer: pipeLayer, buildUp: above };
+  });
+}
+const inFloorLayer = (B, z) => floorBuildUps(B).some(u => z > u.slabTop - 1 && z < u.elev - 1);
+
 // Closest points between 3D segments p1-q1 and p2-q2 (Ericson, Real-Time Collision Detection 5.1.9)
 function segSegClosest(p1, q1, p2, q2) {
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -295,7 +309,9 @@ function pipeOuterRadius(P, R, sid) {
   const label = (R && R.segs[sid] && R.segs[sid].size) || s.size;
   const z = catalogSizes(s.material).find(q => q.label === label) || catalogSizes(s.material)[0];
   if (!z) return 0;
-  const ins = P.criteria.insulation === 'none' ? 0 : insulationGEG(z.d_inner);
+  const A = P.nodes[s.a], Bn = P.nodes[s.b];
+  const floor = P.building && inFloorLayer(P.building, A.z || 0) && inFloorLayer(P.building, Bn.z || 0);
+  const ins = P.criteria.insulation === 'none' ? 0 : floor ? 6 : insulationGEG(z.d_inner);
   return z.d_outer / 2 + ins;
 }
 
@@ -336,5 +352,5 @@ function heatLoadSimple(r) {
 if (typeof module !== 'undefined') {
   module.exports = { CATALOG, catalogSizes, DEFAULT_CRITERIA, waterAt, frictionFactor, pipeDp,
     solveNetwork, countFittings, segLenMM, adjacency, otherEnd, heatLoadSimple,
-    insulationGEG, segSegClosest, clearanceCheck, pipeOuterRadius };
+    insulationGEG, segSegClosest, clearanceCheck, pipeOuterRadius, floorBuildUps, inFloorLayer };
 }

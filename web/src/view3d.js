@@ -135,8 +135,14 @@ function View3D(canvas, host) {
         const len = Math.max(400, Math.min(1800, (n.demand_w || 1000) / 1600 * 1000));
         const fr = F && F.rad.find(q => q.id === n.id);
         const rc = fr && F.Ts != null && fr.Q > 5 ? rgbOf(m.tempColor((F.Ts + fr.Tr) / 2, 20, 60)) : (m.index === n.id && !F ? hex(C.accent) : [0.93, 0.93, 0.9]);
-        box(n.x, n.y, (n.z || 0), ux, uy, len, 100, 600, isSel ? selC : rc);
-      } else if (n.kind === 'source') {
+        const stN = m.sys && m.sys.ST ? m.sys.ST.filter(q => (n.z || 0) >= q.slab - 1).pop() : null, z0 = stN ? Math.max(n.z || 0, stN.E + 150) : (n.z || 0);
+        // panel radiator type 22: two panels with convector fins, on two wall brackets
+        box(n.x + ux * 10, n.y + uy * 10, z0, ux, uy, len, 28, 600, isSel ? selC : rc);
+        box(n.x + ux * 72, n.y + uy * 72, z0, ux, uy, len, 28, 600, isSel ? selC : rc);
+        box(n.x + ux * 38, n.y + uy * 38, z0 + 560, ux, uy, len, 34, 40, [0.82, 0.82, 0.8]);
+        for (const t of [-0.35, 0.35]) box(n.x + ux * 100 - uy * len * t, n.y + uy * 100 + ux * len * t, z0 - 60, ux, uy, 40, 60, 80, [0.45, 0.45, 0.47]);
+        sphere(V(n.x + ux * 10 + uy * len * 0.45, n.y + uy * 10 - ux * len * 0.45, z0 + 640), 0.022, [0.85, 0.85, 0.88]);
+      } else if (n.kind === 'source' && !(m.sys && m.sys.equip.some(e => e.kind === 'gen'))) {
         box(n.x - ux * 300, n.y - uy * 300, Math.max(0, (n.z || 0) - 150), ux, uy, 600, 600, 900, isSel ? selC : [0.85, 0.3, 0.3]);
       }
     }
@@ -182,7 +188,7 @@ function View3D(canvas, host) {
       for (let y = y0 + 50; y <= y1 - 50; y += 150) { push(line, V(x0 + 40, y, z + 8), [0, 0, 1], rebarC); push(line, V(x1 - 40, y, z + 8), [0, 0, 1], rebarC); }
     };
     flSorted.forEach((f, idx) => {
-      const L = WLm[f.id]; if (!L || f.elev > zCut) return;
+      const L = WLm[f.id]; if (!L || f.elev > zCut || m.tga) return;
       const top = f.elev + f.height, holes = [], leaves = [];
       for (const r of B.rooms.filter(q => q.floor === f.id)) for (const o of m.openingsOf(B, m.BG, r)) {
         const bx = m.openingBox(r, o), z0 = f.elev + o.sill, z1 = f.elev + o.head, horiz = o.side === 'S' || o.side === 'N';
@@ -234,54 +240,159 @@ function View3D(canvas, host) {
         for (const [mt, d] of rl) { const ins = MATERIALS[mt] && MATERIALS[mt].l < 0.06; for (const rc of (ins ? L.outer : grow(L.F, L.Ds))) boxA(solid, [rc[0], rc[1], z, rc[2], rc[3], z + d], mc(mt)); z += d; }
       }
     });
-    // heating return line parallel to the supply line, generated building services, sanitary fixtures, plant
-    const LY = m.layers || {}, SC = m.SYSCOL || {}, sysOn = k => LY[k] !== false;
-    if (sysOn('hzg') && !F) {
-      const rlC = hex(SC.rl || '#2f6fd6'), o = m.rlOff || [90, -90];
-      for (const s of Object.values(P.segs)) {
-        const A = P.nodes[s.a], B2 = P.nodes[s.b];
-        if (Math.min(A.z || 0, B2.z || 0) > zCut || !rOf[s.id]) continue;
-        cyl(V(A.x + o[0], A.y + o[1], A.z || 0), V(B2.x + o[0], B2.y + o[1], B2.z || 0), rOf[s.id], rlC, 10);
-      }
-    }
-    const disc = (c, r, z, col, up) => { for (let i = 0; i < 20; i++) { const a0 = i / 20 * Math.PI * 2, a1 = (i + 1) / 20 * Math.PI * 2;
+    // ---------- building services: lines, fittings, supports, plant, fixtures, electrical ----------
+    const LY = m.layers || {}, SC = m.SYSCOL || {}, sysOn = k => LY[k] !== false, SY = m.sys;
+    const disc = (c, r, z, col, up, arr = tri) => { for (let i = 0; i < 20; i++) { const a0 = i / 20 * Math.PI * 2, a1 = (i + 1) / 20 * Math.PI * 2;
       const p0 = V(c[0], c[1], z), p1 = V(c[0] + Math.cos(a0) * r, c[1] + Math.sin(a0) * r, z), p2 = V(c[0] + Math.cos(a1) * r, c[1] + Math.sin(a1) * r, z);
-      if (up) tri3(tri, p0, p1, p2, col); else tri3(tri, p0, p2, p1, col); } };
-    const tank = (x, y, z, r, h, col) => { cyl(V(x, y, z), V(x, y, z + h), r / 1000, col, 20); disc([x, y], r, z + h, col, true); disc([x, y], r, z, col, false); };
-    const SY = m.sys;
+      if (up) tri3(arr, p0, p1, p2, col); else tri3(arr, p0, p2, p1, col); } };
+    const tank = (x, y, z, r, h, col) => { cyl(V(x, y, z), V(x, y, z + h), r / 1000, col, 22); disc([x, y], r, z + h, col, true); disc([x, y], r, z, col, false); };
+    const steel = [0.55, 0.57, 0.6], white = [0.97, 0.97, 0.98], chrome = [0.78, 0.8, 0.83];
+    const lineSeg = (a, b, col) => { push(line, V(...a), [0, 0, 1], col); push(line, V(...b), [0, 0, 1], col); };
     if (SY) {
       const ends = {};
       for (const s of SY.segs) {
-        if (!sysOn(m.layerOf[s.sys]) || Math.min(s.a[2], s.b[2]) > zCut) continue;
-        const col = hex(SC[s.sys] || '#888888'), r = Math.max(s.d / 2000, 0.007), duct = s.sys === 'zul' || s.sys === 'abl' || s.sys === 'aul' || s.sys === 'fol';
-        cyl(V(...s.a), V(...s.b), r, col, duct ? 16 : 10);
+        const grp = m.layerOf[s.sys];
+        if (!sysOn(grp) || Math.min(s.a[2], s.b[2]) > zCut) continue;
+        const col = hex(SC[s.sys] || '#888888');
+        if (s.sys === 'el' || s.sys === 'pe') { lineSeg(s.a, s.b, col); continue; }
+        const r = Math.max(s.r / 1000, 0.006), duct = grp === 'lu';
+        cyl(V(...s.a), V(...s.b), r, col, duct ? 18 : 10);
         for (const q of [s.a, s.b]) { const k = q.map(Math.round).join(',') + s.sys; if (!ends[k] || ends[k][1] < r) ends[k] = [q, r, col]; }
       }
-      for (const k in ends) { const [q, r, col] = ends[k]; sphere(V(...q), r * 1.02, col); }
-      for (const e of SY.equip) {
-        const cat = e.kind === 'zul' || e.kind === 'abl' || e.kind === 'grille' || e.kind === 'unit' ? 'lu' : e.kind === 'pit' ? 'aw' : e.kind === 'meter' || e.kind === 'store' ? 'tw' : 'hzg';
-        if (!sysOn(cat) || e.z > zCut) continue;
-        const isSel = sel && sel.t === 'eq' && sel.k === e.kind, col = isSel ? selC : hex(e.col);
-        if (e.shape === 'cyl') tank(e.x, e.y, e.z, e.w / 2, e.h, col);
-        else boxA(tri, [e.x - e.w / 2, e.y - e.d / 2, e.z, e.x + e.w / 2, e.y + e.d / 2, e.z + e.h], col);
+      for (const k in ends) { const [q, r, col] = ends[k]; sphere(V(...q), r * 1.01, col); }
+      // fittings: press fittings and branch pieces slightly thicker, traps, roof vent, wall sleeves
+      for (const f of SY.fits) {
+        if (!f.at || (f.sys && !sysOn(m.layerOf[f.sys])) || f.at[2] > zCut) continue;
+        const r = (f.d || 20) / 2000;
+        if (['elbow', 'tee', 'reducer', 'ybranch', 'bend45', 'tee87', 'capvalve'].includes(f.kind)) sphere(V(...f.at), r * 1.3, f.sys ? hex(SC[f.sys]).map(v => v * 0.8) : steel);
+        else if (f.kind === 'trap') sphere(V(...f.at), r * 1.6, white);
+        else if (f.kind === 'roofvent') { cyl(V(...f.at), V(f.at[0], f.at[1], f.at[2] + 250), r * 1.1, [0.35, 0.35, 0.38], 12); disc([f.at[0], f.at[1]], (f.d || 110) * 0.8, f.at[2] + 250, [0.3, 0.3, 0.32], true); }
+        else if (f.kind === 'sleeve') sphere(V(...f.at), r * 1.6, [0.55, 0.55, 0.55]);
+        else if (f.kind.startsWith('w_')) { const c = { w_meter: [0.2, 0.45, 0.8], w_filter: [0.85, 0.85, 0.9], w_prv: [0.75, 0.55, 0.2], w_check: [0.5, 0.5, 0.55] }[f.kind]; box(f.at[0] - 60, f.at[1] - 45, f.at[2] - 60, 1, 0, 90, 120, 120, c); }
       }
+      // supports: threaded rods with clamps, wall clamps, clips on the raw slab, sand bed, brackets
+      if (!F) for (const sp of SY.sups) {
+        if (sp.sys && !sysOn(m.layerOf[sp.sys])) continue;
+        if (sp.kind === 'hanger' && sp.at[2] <= zCut) {
+          const top = sp.top, p = sp.at, d = sp.dir || [1, 0, 0], L = Math.hypot(...d) || 1, dd = d.map(v => v / L * 18);
+          cyl(V(p[0], p[1], p[2] + sp.r), V(p[0], p[1], top), 0.005, steel, 6);
+          cyl(V(p[0] - dd[0], p[1] - dd[1], p[2] - dd[2]), V(p[0] + dd[0], p[1] + dd[1], p[2] + dd[2]), (sp.r + 6) / 1000, steel, 18);
+          box(p[0] - 40, p[1] - 40, top - 8, 1, 0, 80, 80, 8, steel);
+        } else if (sp.kind === 'clamp' && sp.at[2] <= zCut) {
+          const p = sp.at;
+          cyl(V(p[0], p[1], p[2] - 15), V(p[0], p[1], p[2] + 15), (sp.r + 7) / 1000, sp.fix ? [0.25, 0.25, 0.28] : steel, 18);
+          if (sp.wall) cyl(V(p[0], p[1], p[2]), V(...sp.wall), 0.005, steel, 6);
+        } else if (sp.kind === 'clip' && sp.at[2] <= zCut && m.xray) {
+          const p = sp.at, d = sp.dir || [1, 0], L = Math.hypot(d[0], d[1]) || 1, ax = Math.abs(d[0] / L) > 0.5;
+          box(p[0] - (ax ? 12 : sp.r + 6), p[1] - (ax ? sp.r + 6 : 12), p[2], 1, 0, ax ? 24 : 2 * sp.r + 12, ax ? 2 * sp.r + 12 : 24, 2 * sp.r + 6, steel);
+        } else if (sp.kind === 'bed' && m.xray) {
+          const a = sp.a, b = sp.b, w = sp.r + 100;
+          if (Math.abs(a[0] - b[0]) < 1 || Math.abs(a[1] - b[1]) < 1) boxA(wall, [Math.min(a[0], b[0]) - (Math.abs(a[0] - b[0]) < 1 ? w : 0), Math.min(a[1], b[1]) - (Math.abs(a[1] - b[1]) < 1 ? w : 0), Math.min(a[2], b[2]) - sp.r - 100, Math.max(a[0], b[0]) + (Math.abs(a[0] - b[0]) < 1 ? w : 0), Math.max(a[1], b[1]) + (Math.abs(a[1] - b[1]) < 1 ? w : 0), Math.max(a[2], b[2]) + sp.r + 100], [0.86, 0.78, 0.55]);
+        }
+      }
+      // pre-walls (plasterboard on a steel frame) and service shafts
+      for (const pw of SY.prewalls) {
+        const b = pw.box; if (b[2] > zCut || !(sysOn('tw') || sysOn('aw'))) continue;
+        boxA(wall, b, [0.86, 0.86, 0.84]);
+        const along = Math.abs(b[3] - b[0]) >= Math.abs(b[4] - b[1]), n = Math.max(2, Math.round((along ? b[3] - b[0] : b[4] - b[1]) / 625) + 1);
+        for (let i = 0; i < n; i++) { const t = i / (n - 1); const x = along ? b[0] + 30 + (b[3] - b[0] - 60) * t : (b[0] + b[3]) / 2, y = along ? (b[1] + b[4]) / 2 : b[1] + 30 + (b[4] - b[1] - 60) * t; box(x - 20, y - 20, b[2], 1, 0, 40, 40, b[5] - b[2], steel); }
+      }
+      for (const sh of SY.shafts) { const b = sh.box; if (b[2] > zCut) continue; boxA(wall, b, [0.9, 0.9, 0.88]); }
+      // plant
+      for (const e of SY.equip) {
+        const cat = ['zul', 'abl', 'grille', 'unit'].includes(e.kind) ? 'lu' : e.kind === 'pit' ? 'aw' : ['meter', 'store', 'entry'].includes(e.kind) ? 'tw' : e.kind === 'board' ? 'el' : 'hzg';
+        if (!sysOn(cat) || e.z > zCut || e.kind === 'meter') continue;
+        const isSel = sel && sel.t === 'eq' && sel.k === e.kind, col = isSel ? selC : hex(e.col), dd = e.d || e.w;
+        if (e.kind === 'zul' || e.kind === 'abl') { if (e.wall) boxA(tri, [e.x - e.w / 2, e.y - dd / 2, e.z, e.x + e.w / 2, e.y + dd / 2, e.z + e.h], white); else { disc([e.x, e.y], 130, e.z, white, false); cyl(V(e.x, e.y, e.z), V(e.x, e.y, e.z + 30), 0.13, col, 18); } continue; }
+        if (e.kind === 'store' || e.kind === 'buffer') { tank(e.x, e.y, e.z, e.w / 2, e.h, col); tank(e.x, e.y, e.z + e.h, e.w / 2 - 40, 60, col.map(v => v * 0.9)); for (const a of [0, 2.1, 4.2]) cyl(V(e.x + Math.cos(a) * e.w * 0.35, e.y + Math.sin(a) * e.w * 0.35, e.z - 60), V(e.x + Math.cos(a) * e.w * 0.35, e.y + Math.sin(a) * e.w * 0.35, e.z), 0.015, steel, 6); continue; }
+        if (e.kind === 'mag') { tank(e.x, e.y, e.z + 60, e.w / 2, e.h - 120, col); sphere(V(e.x, e.y, e.z + e.h - 60), e.w / 2000 * 0.95, col); sphere(V(e.x, e.y, e.z + 60), e.w / 2000 * 0.95, col); continue; }
+        if (e.kind === 'pit') { if (m.xray || m.tga) tank(e.x, e.y, e.z, e.w / 2, e.h, [0.6, 0.6, 0.6]); disc([e.x, e.y], e.w / 2, e.z + e.h + 2, [0.35, 0.35, 0.37], true); continue; }
+        boxA(tri, [e.x - e.w / 2, e.y - dd / 2, e.z, e.x + e.w / 2, e.y + dd / 2, e.z + e.h], col);
+        if (e.kind === 'gen') { boxA(tri, [e.x - e.w / 2 + 40, e.y - dd / 2 - 4, e.z + e.h - 400, e.x + e.w / 2 - 40, e.y - dd / 2, e.z + e.h - 120], [0.2, 0.22, 0.25]); }
+        if (e.kind === 'outdoor') { disc([e.x, e.y - dd / 2 - 2], 0, 0, col, true); cyl(V(e.x, e.y - dd / 2 - 1, e.z + e.h / 2), V(e.x, e.y - dd / 2 - 3, e.z + e.h / 2), 0.34, [0.25, 0.27, 0.3], 24); for (const t of [-0.4, 0.4]) box(e.x + e.w * t - 30, e.y - dd / 2, e.z - 300, 1, 0, 60, dd, 300, steel); }
+        if (e.kind === 'unit') for (const dx of [-412, -137, 137, 412]) cyl(V(e.x + dx, e.y, e.z + e.h), V(e.x + dx, e.y, e.z + e.h + 60), 0.065, steel, 16);
+        if (e.kind === 'board') boxA(tri, [e.x - e.w / 2 + 20, e.y - dd / 2 - 3, e.z + 30, e.x + e.w / 2 - 20, e.y + dd / 2 + 3, e.z + e.h - 30], [0.92, 0.92, 0.93]);
+      }
+      // electrical outlets on the walls, lights at the ceiling
+      if (sysOn('el') && SY.el) for (const p of SY.el.points) {
+        if (p.z > zCut + 50) continue;
+        const ec = [0.98, 0.98, 0.96];
+        if (p.kind === 'light') { disc([p.x, p.y], 70, p.z - 2, [1, 0.93, 0.6], false); continue; }
+        const nx = p.nx || 0, ny = p.ny || 0, w = p.kind === 'cooker' ? 110 : 80, t = 12;
+        const x0 = p.x - (Math.abs(nx) > 0 ? 0 : w / 2), y0 = p.y - (Math.abs(ny) > 0 ? 0 : w / 2);
+        const bb = [Math.min(x0, x0 + nx * t) - (Math.abs(nx) > 0 ? 0 : 0), Math.min(y0, y0 + ny * t), p.z - w / 2, Math.max(x0 + (Math.abs(nx) > 0 ? 0 : w), x0 + nx * t), Math.max(y0 + (Math.abs(ny) > 0 ? 0 : w), y0 + ny * t), p.z + w / 2];
+        boxA(tri, bb, p.kind === 'wall_light' ? [1, 0.93, 0.6] : ec);
+      }
+      if (sysOn('el') && SY.el && SY.el.earth && m.xray) for (let k = 1; k < SY.el.earth.length; k++) lineSeg(SY.el.earth[k - 1], SY.el.earth[k], [0.35, 0.4, 0.2]);
+      // clashes (should be none)
+      for (const c of SY.clashes || []) sphere(V(...c.at), 0.07, [0.9, 0.1, 0.1]);
     }
+    // sanitary fixtures, modelled after the real objects
+    const ring = (fx, cu, cv, rings, col, arr = tri) => { // elliptical lathe in the fixture frame: rings [[ru, rv, z]]
+      const N = 24, rr = (fx.rot || 0) * Math.PI / 180, c = Math.cos(rr), sn = Math.sin(rr), W2 = (u, v, z) => V(fx.x + c * u - sn * v, fx.y + sn * u + c * v, z);
+      for (let k = 1; k < rings.length; k++) for (let i = 0; i < N; i++) {
+        const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2, [ru0, rv0, z0] = rings[k - 1], [ru1, rv1, z1] = rings[k];
+        quad(arr, W2(cu + Math.cos(a0) * ru0, cv + Math.sin(a0) * rv0, z0), W2(cu + Math.cos(a1) * ru0, cv + Math.sin(a1) * rv0, z0), W2(cu + Math.cos(a1) * ru1, cv + Math.sin(a1) * rv1, z1), W2(cu + Math.cos(a0) * ru1, cv + Math.sin(a0) * rv1, z1), col);
+      }
+    };
+    const lbox = (fx, u0, v0, z0, u1, v1, z1, col, arr = tri) => {
+      const rr = (fx.rot || 0) * Math.PI / 180, c = Math.cos(rr), sn = Math.sin(rr), W2 = (u, v, z) => V(fx.x + c * u - sn * v, fx.y + sn * u + c * v, z);
+      const Bq = [W2(u0, v0, z0), W2(u1, v0, z0), W2(u1, v1, z0), W2(u0, v1, z0)], Tq = [W2(u0, v0, z1), W2(u1, v0, z1), W2(u1, v1, z1), W2(u0, v1, z1)];
+      quad(arr, Bq[3], Bq[2], Bq[1], Bq[0], col); quad(arr, Tq[0], Tq[1], Tq[2], Tq[3], col);
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(arr, Bq[i], Bq[j], Tq[j], Tq[i], col); }
+    };
+    const lcyl = (fx, u0, v0, z0, u1, v1, z1, r, col) => { const rr = (fx.rot || 0) * Math.PI / 180, c = Math.cos(rr), sn = Math.sin(rr); cyl(V(fx.x + c * u0 - sn * v0, fx.y + sn * u0 + c * v0, z0), V(fx.x + c * u1 - sn * v1, fx.y + sn * u1 + c * v1, z1), r / 1000, col, 10); };
     for (const fx of (B.fixtures || [])) {
       const T = m.FIXTURES && m.FIXTURES[fx.type], room = B.rooms.find(q => q.id === fx.room); if (!T || !room) continue;
       const f = roomFloor(room); if (f.elev > zCut) continue;
-      const isSel = sel && sel.t === 'fx' && sel.id === fx.id, wc = isSel ? selC : [0.97, 0.97, 0.98], z = f.elev;
-      const turned = fx.rot === 90 || fx.rot === 270, hw = (turned ? T.d : T.w) / 2, hd = (turned ? T.w : T.d) / 2;
-      const r = fx.rot * Math.PI / 180, bx = Math.sin(r), by = -Math.cos(r);
-      const at = (back, w2, d2, z0, z1, col) => { const cx = fx.x + bx * back, cy = fx.y + by * back, a = turned ? d2 : w2, b = turned ? w2 : d2; boxA(tri, [cx - a, cy - b, z0, cx + a, cy + b, z1], col); };
-      if (fx.type === 'wc') { at(T.d / 2 - 90, T.w / 2, 90, z + 150, z + 950, wc); at(-60, T.w / 2 - 20, T.d / 2 - 110, z, z + 400, wc); }
-      else if (fx.type === 'du') { boxA(tri, [fx.x - hw, fx.y - hd, z, fx.x + hw, fx.y + hd, z + 60], wc); at(T.d / 2 - 30, 60, 30, z + 1000, z + 2100, [0.75, 0.77, 0.8]); }
-      else if (fx.type === 'bw') boxA(tri, [fx.x - hw, fx.y - hd, z, fx.x + hw, fx.y + hd, z + 600], wc);
-      else if (fx.type === 'gs' || fx.type === 'wm') boxA(tri, [fx.x - hw, fx.y - hd, z, fx.x + hw, fx.y + hd, z + T.ht], isSel ? selC : [0.88, 0.89, 0.9]);
-      else { at(0, T.w / 2, T.d / 2, z + T.ht - 180, z + T.ht, wc); at(T.d / 2 - 60, 90, 50, z + 400, z + T.ht - 180, [0.8, 0.8, 0.82]); }
+      const isSel = sel && sel.t === 'fx' && sel.id === fx.id, wc = isSel ? selC : white, z = f.elev, w = T.w / 2, d = T.d / 2;
+      if (fx.type === 'wc') {
+        lbox(fx, -95, -d - 10, z + 255, 95, -d + 110, z + 400, wc);
+        ring(fx, 0, 20, [[w - 8, d - 25, z + 400], [w - 12, d - 32, z + 330], [w - 45, d - 85, z + 255], [w - 120, d - 190, z + 250]], wc);
+        ring(fx, 0, 35, [[w - 8, d - 25, z + 402], [w - 40, d - 70, z + 402], [w - 70, d - 120, z + 330], [w - 140, d - 210, z + 300]], [0.88, 0.9, 0.92]);
+        ring(fx, 0, 20, [[w - 5, d - 22, z + 404], [w - 5, d - 22, z + 420], [w - 42, d - 72, z + 420], [w - 42, d - 72, z + 404]], wc);
+        lbox(fx, -120, -d - 18, z + 1000, 120, -d - 10, z + 1150, [0.92, 0.93, 0.95]);
+      } else if (fx.type === 'wt' || fx.type === 'hwb') {
+        const zt = z + T.ht;
+        ring(fx, 0, 0, [[w, d, zt], [w - 8, d - 8, zt - 50], [w - 50, d - 50, zt - 140]], wc);
+        ring(fx, 0, 10, [[w - 25, d - 25, zt + 1], [w - 40, d - 45, zt - 40], [w - 90, d - 90, zt - 110], [10, 10, zt - 120]], [0.9, 0.92, 0.94]);
+        lbox(fx, -w, -d, zt - 15, w, -d + 70, zt + 2, wc);
+        lcyl(fx, 0, -d + 40, zt, 0, -d + 40, zt + 170, 16, chrome); lcyl(fx, 0, -d + 40, zt + 165, 0, -d + 170, zt + 165, 11, chrome);
+        lcyl(fx, 0, 0, zt - 140, 0, 0, zt - 300, 18, chrome); lcyl(fx, 0, 0, zt - 300, 0, -d - 15, zt - 300, 18, chrome);
+        for (const u of [-60, 60]) lcyl(fx, u, -d - 15, z + 550, u, -d + 40, z + 550, 9, chrome);
+      } else if (fx.type === 'du') {
+        lbox(fx, -w, -d, z, w, d, z + 30, wc); lbox(fx, -w, -d, z + 30, -w + 40, d, z + 60, wc); lbox(fx, w - 40, -d, z + 30, w, d, z + 60, wc); lbox(fx, -w, -d, z + 30, w, -d + 40, z + 60, wc); lbox(fx, -w, d - 40, z + 30, w, d, z + 60, wc);
+        ring(fx, 0, 0, [[45, 45, z + 31], [0, 0, z + 31]], [0.6, 0.62, 0.65]);
+        lbox(fx, -w, d - 8, z + 60, w, d, z + 2000, [0.75, 0.88, 0.95], wall); lbox(fx, -w, -d, z + 60, -w + 8, d, z + 2000, [0.75, 0.88, 0.95], wall);
+        lcyl(fx, w - 200, -d + 30, z + 1100, w - 200, -d + 30, z + 2050, 12, chrome); lcyl(fx, w - 200, -d + 30, z + 2050, w - 200, -d + 220, z + 2050, 10, chrome);
+        ring(fx, w - 200, -d + 220, [[110, 110, z + 2040], [0, 0, z + 2040]], chrome);
+        lbox(fx, w - 280, -d - 5, z + 1060, w - 120, -d + 30, z + 1140, chrome);
+      } else if (fx.type === 'bw') {
+        const zt = z + T.ht, rim = 70, zb = z + 170;
+        lbox(fx, -w, -d, z, w, -d + rim, zt, wc); lbox(fx, -w, d - rim, z, w, d, zt, wc); lbox(fx, -w, -d, z, -w + rim, d, zt, wc); lbox(fx, w - rim, -d, z, w, d, zt, wc);
+        lbox(fx, -w + rim, -d + rim, z, w - rim, d - rim, zb, [0.9, 0.92, 0.94]);
+        ring(fx, -w + 230, 0, [[30, 30, zb + 1], [0, 0, zb + 1]], [0.6, 0.62, 0.65]);
+        lcyl(fx, 0, -d + 35, zt, 0, -d + 35, zt + 120, 14, chrome); lcyl(fx, 0, -d + 35, zt + 110, 0, -d + 150, zt + 110, 10, chrome);
+      } else if (fx.type === 'sp' || fx.type === 'gs') {
+        const wood = isSel ? selC : [0.78, 0.66, 0.5], top = [0.42, 0.42, 0.44];
+        lbox(fx, -w, -d, z, w, d - 50, z + 100, [0.25, 0.25, 0.27]);
+        lbox(fx, -w + 2, -d, z + 100, w - 2, d - 20, z + 860, fx.type === 'gs' ? [0.9, 0.9, 0.9] : wood);
+        lbox(fx, -w, -d, z + 860, w, d + 20, z + 900, top);
+        if (fx.type === 'sp') {
+          lbox(fx, -w + 80, -d + 90, z + 720, w - 80, d - 60, z + 901, [0.72, 0.74, 0.77]);
+          lcyl(fx, 0, -d + 50, z + 900, 0, -d + 50, z + 1200, 15, chrome); lcyl(fx, 0, -d + 50, z + 1190, 0, -d + 260, z + 1150, 11, chrome);
+        } else lbox(fx, -w + 60, d - 22, z + 760, w - 60, d - 10, z + 790, chrome);
+      } else if (fx.type === 'wm') {
+        lbox(fx, -w, -d, z, w, d, z + 850, wc);
+        ring(fx, 0, d + 1, [[0, 0, z + 0]], wc);
+        const rr2 = (fx.rot || 0) * Math.PI / 180, c2 = Math.cos(rr2), s2 = Math.sin(rr2), front = [fx.x - s2 * (d + 2), fx.y + c2 * (d + 2)];
+        cyl(V(front[0], front[1], z + 430), V(front[0] - s2 * 25, front[1] + c2 * 25, z + 430), 0.17, [0.35, 0.4, 0.48], 24);
+        lbox(fx, -w + 30, d, z + 760, w - 30, d + 4, z + 830, [0.85, 0.85, 0.88]);
+      }
     }
     // terrain around the building (level -0.15 m)
     const L0 = flSorted.length && WLm[flSorted[0].id];
-    if (L0) {
+    if (L0 && !m.tga) {
       const [ox0, oy0, ox1, oy1] = bbox(L0.outer), e = 4000, zt = -150, gc2 = [0.62, 0.72, 0.5];
       const frame = [[ox0 - e, oy0 - e, ox1 + e, oy0], [ox0 - e, oy1, ox1 + e, oy1 + e], [ox0 - e, oy0, ox0, oy1], [ox1, oy0, ox1 + e, oy1]];
       for (const [a2, b2, c2, d2] of frame) quad(xr ? wall : tri, V(a2, b2, zt), V(c2, b2, zt), V(c2, d2, zt), V(a2, d2, zt), gc2);
@@ -333,6 +444,7 @@ function View3D(canvas, host) {
     if (bufs.tri) { bind(bufs.tri); gl.uniform1f(U.uA, 1); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.tri.n); }
     if (bufs.line) { bind(bufs.line); gl.uniform1f(U.uA, 0.9); gl.uniform1f(U.uFlat, 1); gl.drawArrays(gl.LINES, 0, bufs.line.n); }
     if (bufs.wall) { bind(bufs.wall); gl.depthMask(false); gl.uniform1f(U.uA, host.model().xray ? 0.16 : 0.35); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.wall.n); gl.depthMask(true); }
+    if (host.overlay) host.overlay(project, W, H, DPR);
   }
   const render = () => { if (!raf) raf = requestAnimationFrame(draw); };
 
@@ -412,5 +524,8 @@ function View3D(canvas, host) {
     const r = canvas.getBoundingClientRect(), aspect = r.width > 0 && r.height > 0 ? r.width / r.height : 1.5;
     cam.tx = 0; cam.ty = 0; cam.tz = -center[2] * 0.4; cam.dist = radius * 2.3 / Math.min(1, aspect * 1.1); render();
   }
-  return { invalidate() { dirty = true; render(); }, render, fit, pick, project };
+  const stats = () => ({ tri: bufs.tri ? bufs.tri.n : 0, wall: bufs.wall ? bufs.wall.n : 0, line: bufs.line ? bufs.line.n : 0, lost: gl.isContextLost(), center, radius });
+  // look at a point of the model (mm) from a distance (m)
+  const focus = (x, y, z, dist, yaw, pitch) => { if (dirty) build(); cam.tx = x / 1000 - center[0]; cam.ty = y / 1000 - center[1]; cam.tz = z / 1000 - center[2]; cam.dist = dist; if (yaw != null) cam.yaw = yaw; if (pitch != null) cam.pitch = pitch; render(); };
+  return { stats, focus, invalidate() { dirty = true; render(); }, render, fit, pick, project };
 }

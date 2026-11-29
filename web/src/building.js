@@ -20,6 +20,7 @@ const MATERIALS = {
   concrete: { name: ['Stahlbeton', 'Железобетон', 'Reinforced concrete'], l: 2.3, rho: 2400, c: 1000 },
   screed: { name: ['Zementestrich', 'Цементная стяжка', 'Cement screed'], l: 1.4, rho: 2000, c: 1000 },
   eps: { name: ['EPS WLS 035', 'Пенополистирол 035', 'EPS 035'], l: 0.035, rho: 20, c: 1450 },
+  eps_t: { name: ['Trittschalldämmung EPS-T', 'Звукоизоляция EPS-T', 'Impact sound insulation EPS-T'], l: 0.04, rho: 15, c: 1450 },
   xps: { name: ['XPS WLS 035', 'Экструдированный ППС 035', 'XPS 035'], l: 0.035, rho: 30, c: 1450 },
   mineral_wool: { name: ['Mineralwolle WLS 035', 'Минеральная вата 035', 'Mineral wool 035'], l: 0.035, rho: 30, c: 1030 },
   wood_fibre: { name: ['Holzfaser WLS 040', 'Древесное волокно 040', 'Wood fibre 040'], l: 0.04, rho: 140, c: 2100 },
@@ -36,8 +37,9 @@ const DEFAULT_CONSTRUCTIONS = () => ({
   ext_wall: { layers: [['plaster_gypsum', 15], ['sand_lime', 175], ['eps', 160], ['plaster_lime', 10]] },
   int_wall: { layers: [['plaster_gypsum', 10], ['sand_lime', 115], ['plaster_gypsum', 10]] },
   roof: { layers: [['plaster_gypsum', 10], ['concrete', 200], ['mineral_wool', 240]] },
-  floor_ground: { layers: [['screed', 50], ['eps', 40], ['concrete', 200], ['xps', 120]] },
-  ceiling: { layers: [['screed', 50], ['eps', 30], ['concrete', 200], ['plaster_gypsum', 10]] },
+  // floors from the top: screed, impact sound layer, levelling layer for the pipes on the raw slab (installation layer), slab
+  floor_ground: { layers: [['screed', 65], ['eps_t', 20], ['eps', 90], ['concrete', 200], ['xps', 120]] },
+  ceiling: { layers: [['screed', 65], ['eps_t', 20], ['eps', 120], ['concrete', 200], ['plaster_gypsum', 10]] },
   window: { u: 0.95, g: 0.5 },
   door: { u: 1.3 },
 });
@@ -69,7 +71,7 @@ const SITES = {
 
 const DEFAULT_BUILDING = () => ({
   site: { key: 'berlin', te: -14, tm: 9.5, altitude: 35, level0: 0 },
-  floors: [{ id: 'F0', name: 'EG', elev: 0, height: 2750 }],
+  floors: [{ id: 'F0', name: 'EG', elev: 0, height: 2875 }],
   cons: DEFAULT_CONSTRUCTIONS(),
   rooms: [], windows: [],
   vent: { system: 'mech', hr: 0.8, n_inf: 0.1 },
@@ -361,7 +363,8 @@ function roomHeatLoads(B, G, air) {
 
 // Which room contains a point (x, y, z)?
 function roomAt(B, x, y, z) {
-  const fl = B.floors.find(f => z >= f.elev - 1 && z < f.elev + f.height - 1) || null;
+  // pipes in the floor build-up (up to 500 mm below the finished floor) belong to the storey above
+  const fl = [...B.floors].sort((a, b) => a.elev - b.elev).find(f => z >= f.elev - 500 && z < f.elev + f.height - 500) || null;
   if (!fl) return null;
   return B.rooms.find(r => r.floor === fl.id && x >= r.x0 - 1 && x <= r.x1 + 1 && y >= r.y0 - 1 && y <= r.y1 + 1) || null;
 }
@@ -471,7 +474,7 @@ function simulate(P, B, opt) {
 // Sample two-storey house (12 x 9 m inner dimensions), rooms as rectangles of their inner faces
 function demoBuilding(names) {
   const B = DEFAULT_BUILDING();
-  B.floors = [{ id: 'F0', name: names.eg, elev: 0, height: 2750 }, { id: 'F1', name: names.og, elev: 2750, height: 2750 }];
+  B.floors = [{ id: 'F0', name: names.eg, elev: 0, height: 2875 }, { id: 'F1', name: names.og, elev: 2875, height: 2875 }];
   const R = (id, floor, name, x0, y0, x1, y1, ti, role, sup, ext) => B.rooms.push({ id, floor, name, x0, y0, x1, y1, ti, role, sup, ext });
   R('R1', 'F0', names.living, 0, 0, 6800, 3900, 20, 'supply', 0, 0);
   R('R2', 'F0', names.kitchen, 6935, 0, 12000, 3900, 20, 'extract', 0, 45);
@@ -496,13 +499,39 @@ function demoBuilding(names) {
   D('R7', 'N', 4800, 885, 2135); D('R8', 'N', 1200, 885, 2135); D('R9', 'E', 1500, 885, 2135); D('R11', 'W', 1500, 885, 2135);
   // sanitary fixtures; rot = direction of the back side: 0 south (wall at lower y), 90 east, 180 north, 270 west
   const X = (room, type, x, y, rot = 0) => B.fixtures.push({ id: 'S' + (B.fixtures.length + 1), type, room, x, y, rot });
-  X('R5', 'wc', 9000, 4370); X('R5', 'hwb', 10300, 4210);
-  X('R2', 'sp', 9000, 3600, 180); X('R2', 'gs', 9800, 3600, 180);
-  X('R6', 'wm', 8750, 6900);
-  X('R11', 'wc', 8900, 4370); X('R11', 'wt', 10000, 4260); X('R11', 'du', 11550, 4485); X('R11', 'bw', 10300, 8625, 180);
-  B.equip = { persons: 4, gen: 'hp', meter: { x: 11500, y: 8650 }, store: { x: 11300, y: 7350 }, buffer: { x: 10750, y: 6950 }, mag: { x: 9650, y: 6900 },
-    unit: { x: 8800, y: 8350 }, shaft: { x: 8400, y: 4350 }, vshaft: { x: 7700, y: 8650 }, exit: { x: 10500, y: 9000 }, outdoor: { x: 13300, y: 7600 } };
+  // wall-hung WC and basins sit in front of a pre-wall installation (Vorwand), the others against the wall
+  X('R5', 'wc', 9100, 4515); X('R5', 'hwb', 10300, 4395);
+  X('R2', 'sp', 9000, 3590, 180); X('R2', 'gs', 9800, 3590, 180);
+  X('R6', 'wm', 8750, 6910);
+  X('R11', 'wc', 9100, 4515); X('R11', 'wt', 10100, 4470); X('R11', 'du', 11540, 4495); X('R11', 'bw', 8520, 7850, 270);
+  B.equip = { persons: 4, gen: 'hp', meter: { x: 11650, y: 8880 }, store: { x: 11380, y: 7300 }, buffer: { x: 10700, y: 6950 }, mag: { x: 9700, y: 6780 },
+    unit: { x: 8950, y: 8680 }, shaft: { x: 8400, y: 4170 }, vshaft: { x: 7700, y: 8550 }, exit: { x: 10500, y: 9000 }, outdoor: { x: 13250, y: 7600 },
+    entry: { x: 11150, y: 9000 }, board: { x: 8215, y: 8600 } };
   return B;
+}
+// Heating network of the sample house: pipes in the floor build-up, radiators, a riser to the upper floor
+function demoNetwork(n) {
+  const nodes = {}, segs = {};
+  const N = (id, x, y, z, kind = 'junction', extra = {}) => { nodes[id] = Object.assign({ id, x, y, z, kind, name: '', demand_w: 0, dp_fixed_pa: 0, source_dp_pa: 0, auto: true }, extra); };
+  const T = (id, x, y, z, room) => N(id, x, y, z, 'terminal', { name: n.hk + ' ' + room, demand_w: 1000, dp_fixed_pa: 3000 });
+  // pipes lie on the raw slab in the levelling layer of the floor build-up (Fußbodenaufbau), 20 mm above the slab
+  const EG = -155, OG = 2690;
+  N('N1', 10000, 7800, EG, 'source', { name: n.src, source_dp_pa: 5000 });
+  [['N2', 7800, 7800], ['N3', 7800, 5200], ['N4', 7800, 4300], ['N5', 4200, 4300], ['N6', 4200, 6500], ['N7', 7800, 2000], ['N8', 9400, 2000], ['N9', 2500, 2000], ['N10', 6000, 7800]]
+    .forEach(([id, x, y]) => N(id, x, y, EG));
+  T('N11', 6000, 8750, EG, n.hallEG); T('N12', 11750, 5200, EG, n.wc); T('N13', 9400, 250, EG, n.kitchen);
+  T('N14', 2500, 250, EG, n.living); T('N15', 250, 6500, EG, n.office);
+  [['N16', 4200, 4300], ['N17', 4200, 2000], ['N18', 4200, 6500], ['N19', 6000, 6500], ['N20', 3000, 2000], ['N21', 9000, 2000]].forEach(([id, x, y]) => N(id, x, y, OG));
+  T('N22', 3000, 250, OG, n.sleep); T('N23', 9000, 250, OG, n.kid1); T('N24', 250, 6500, OG, n.kid2);
+  T('N25', 11750, 6500, OG, n.bath); T('N26', 6000, 8750, OG, n.hallOG);
+  // the bath radiator is fed along the north side so that the bath drains in the floor build-up stay free of crossings
+  [['N27', 7200, 6500], ['N28', 7200, 8800], ['N29', 11750, 8800]].forEach(([id, x, y]) => N(id, x, y, OG));
+  [['N1', 'N2'], ['N2', 'N10'], ['N10', 'N11'], ['N2', 'N3'], ['N3', 'N12'], ['N3', 'N4'], ['N4', 'N7'], ['N7', 'N8'], ['N8', 'N13'], ['N7', 'N9'], ['N9', 'N14'],
+    ['N4', 'N5'], ['N5', 'N6'], ['N6', 'N15'], ['N5', 'N16'], ['N16', 'N17'], ['N17', 'N20'], ['N20', 'N22'], ['N17', 'N21'], ['N21', 'N23'],
+    ['N16', 'N18'], ['N18', 'N24'], ['N18', 'N19'], ['N19', 'N27'], ['N27', 'N28'], ['N28', 'N29'], ['N29', 'N25'], ['N19', 'N26']].forEach(([a, b], i) => {
+    const id = 'L' + (i + 1); segs[id] = { id, a, b, material: 'copper', size: null, zeta_extra: 0, system: 'HEATING' };
+  });
+  return { nodes, segs };
 }
 // Distribute the total extract air over the supply rooms by floor area (balanced system)
 function balanceSupply(B) {
@@ -514,6 +543,6 @@ function balanceSupply(B) {
 
 if (typeof module !== 'undefined') {
   module.exports = { MATERIALS, CONS_KINDS, DEFAULT_CONSTRUCTIONS, DEFAULT_BUILDING, SITES, consU, consKappa, buildingGeometry,
-    windowArea, airflowNetwork, roomHeatLoads, roomAt, simulate, solarProfile, demoBuilding, balanceSupply,
+    windowArea, airflowNetwork, roomHeatLoads, roomAt, simulate, solarProfile, demoBuilding, demoNetwork, balanceSupply,
     openingsOf, neighbourAt, floorFootprint, wallLayout, buildingQuantities, consThickness, rectsArea, grow, MESHES };
 }

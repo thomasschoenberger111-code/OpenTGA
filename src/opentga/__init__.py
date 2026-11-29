@@ -13,4 +13,4 @@ port of `calc` that is checked against this package by tests/test_web_parity.py.
 * io       - project file (JSON), DXF export, later IFC / BCF / GAEB.
 """
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"

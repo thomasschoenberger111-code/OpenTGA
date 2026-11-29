@@ -64,6 +64,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #gl{position:absolute;top:0;bottom:0;right:0;width:100%;height:100%;display:none;touch-action:none;cursor:grab}
 #stage.v3d #gl{display:block}#stage.v3d #cv,#stage.v3d #drawbar,#stage.v3d #empty{display:none}
 #stage.vsplit #cv{right:auto;width:50%}#stage.vsplit #gl{display:block;width:50%;border-left:1px solid var(--line)}
+#glo{position:absolute;top:0;bottom:0;right:0;width:100%;height:100%;display:none;pointer-events:none}
+#stage.v3d #glo{display:block}#stage.vsplit #glo{display:block;width:50%}
 #stage.vsplit #drawbar,#stage.vsplit #empty{left:25%}
 #drawbar{max-width:calc(100% - 160px)}
 #viewSw{position:absolute;top:10px;right:10px;display:flex;padding:3px;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);z-index:2}
@@ -245,9 +247,10 @@ table.t td.w{color:var(--warn)}
  <main id="stage">
   <canvas id="cv"></canvas>
   <canvas id="gl"></canvas>
+  <canvas id="glo"></canvas>
   <div id="viewSw" role="group" aria-label="2D / 3D"><button data-view="2d">2D</button><button data-view="3d">3D</button><button data-view="split">2D | 3D</button><button id="simBtn" data-i18n="sim_btn"></button></div>
   <div id="leftSw"><div id="floorSw" role="group" aria-label="Floors"></div><div id="sysSw" role="group" aria-label="Trades"></div></div>
-  <div id="v3tools"><button class="chip" id="roofBtn" data-i18n="v3_roof"></button><button class="chip" id="xrayBtn" data-i18n="v3_xray"></button></div>
+  <div id="v3tools"><button class="chip" id="roofBtn" data-i18n="v3_roof"></button><button class="chip" id="xrayBtn" data-i18n="v3_xray"></button><button class="chip" id="tgaBtn" data-i18n="v3_tga"></button></div>
   <div id="simbar" hidden>
    <button class="chip" id="simPlay">▶</button>
    <input type="range" id="simSlider" min="0" max="86400" step="60" value="0" aria-label="Time">
