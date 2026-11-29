@@ -6,7 +6,7 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -40,6 +40,7 @@ let drawZ = num(LS.get('otga_z'), 150);   // drawing height above the active flo
 let floorId = LS.get('otga_floor') || 'F0';
 let BG = null, AIR = null, HLR = null;    // building geometry, air flows, room heat loads
 let WL = null, QTY = null;                // wall solids per floor, quantities
+let SYS = null;                           // generated building services (water, drainage, ventilation, plant)
 let roomStart = null;
 let SIM = null, simOn = false, simT = 0, simPlay = false, simSpeed = 3600, simDirty = true;
 const simOpt = { scenario: 'winter', days: 1 };
@@ -47,7 +48,7 @@ try { Object.assign(simOpt, JSON.parse(LS.get('otga_sim') || '{}')); } catch (e)
 let CLR = [], V3 = null;
 let viewMode = LS.get('otga_view') || (window.matchMedia('(min-width: 1100px)').matches ? 'split' : '2d');
 let activeTab = 'props';
-let opts = { ortho: false, labels: true, color: 'system', walls: true };
+let opts = { ortho: false, labels: true, color: 'system', walls: true, layers: { hzg: true, tw: true, aw: true, lu: true } };
 try { Object.assign(opts, JSON.parse(LS.get('otga_opts') || '{}')); } catch (e) { /* ignore */ }
 const view = { cx: 6000, cy: 4500, scale: 0.06 };
 let W = 0, H = 0, DPR = 1;
@@ -90,8 +91,14 @@ function sanitizeBuilding(b) {
   if (c.window) D.cons.window = { u: Math.max(0.3, num(c.window.u, 0.95)), g: clamp(num(c.window.g, 0.5), 0, 1) };
   if (c.door) D.cons.door = { u: Math.max(0.3, num(c.door.u, 1.3)) };
   D.vent = { system: vent.system === 'none' ? 'none' : 'mech', hr: clamp(num(vent.hr, 0.8), 0, 0.95), n_inf: clamp(num(vent.n_inf, 0.1), 0, 3) };
+  D.fixtures = (Array.isArray(b.fixtures) ? b.fixtures : []).filter(f => f && FIXTURES[f.type] && rids.has(f.room)).slice(0, 1000)
+    .map(f => ({ id: String(f.id || uuid()).slice(0, 40), type: f.type, room: f.room, x: num(f.x), y: num(f.y), rot: [0, 90, 180, 270].includes(+f.rot) ? +f.rot : 0 }));
+  const e = b.equip && typeof b.equip === 'object' ? b.equip : {};
+  D.equip = { persons: clamp(Math.round(num(e.persons, 4)), 1, 50), gen: e.gen === 'gas' ? 'gas' : 'hp' };
+  for (const k of EQUIP_KEYS) if (e[k] && Number.isFinite(+e[k].x) && Number.isFinite(+e[k].y)) D.equip[k] = { x: +e[k].x, y: +e[k].y };
   return D;
 }
+const EQUIP_KEYS = ['meter', 'store', 'buffer', 'mag', 'unit', 'shaft', 'vshaft', 'exit', 'outdoor'];
 const SIDES_ALL = ['S', 'E', 'N', 'W'];
 const floors = () => [...P.building.floors].sort((a, b) => a.elev - b.elev);
 const activeFloor = () => P.building.floors.find(f => f.id === floorId) || floors()[0];
@@ -320,6 +327,8 @@ function recalc() {
   const bIss = buildingCalc();
   RES = solveNetwork(P);
   RES.issues.push(...bIss);
+  SYS = P.building.rooms.length && BG ? buildSystems(P, P.building, BG, WL, RES) : null;
+  if (SYS) RES.issues.push(...SYS.issues);
   simDirty = true; if (simOn) scheduleSim();
   FIT = countFittings(P, sid => (RES.segs[sid] && RES.segs[sid].size) || P.segs[sid].size);
   CLR = clearanceCheck(P, RES);
@@ -604,6 +613,183 @@ function drawAir() {
     if (r.ext > 0) htext(`↑ ${t('air_ext')} ${fmt(r.ext, 0)}`, sx + 30, sy, '#c46a1b', `700 10.5px ${FONT}`);
   }
 }
+// ---------------- building services: plan drawing ----------------
+const LAYER_OF = { pwc: 'tw', pwh: 'tw', pwhc: 'tw', ww: 'aw', zul: 'lu', abl: 'lu', aul: 'lu', fol: 'lu', vl: 'hzg', rl: 'hzg' };
+const EQ_LAYER = k => (['zul', 'abl', 'grille', 'unit', 'vshaft'].includes(k) ? 'lu' : ['pit', 'exit'].includes(k) ? 'aw' : ['meter', 'store', 'shaft'].includes(k) ? 'tw' : 'hzg');
+const EQ_KEY = { meter: 'meter', store: 'store', buffer: 'buffer', mag: 'mag', unit: 'unit', outdoor: 'outdoor', shaft: 'shaft', vshaft: 'vshaft', exit: 'exit' };
+const layerOn = k => !opts.layers || opts.layers[k] !== false;
+const floorOfZ = z => { let f = floors()[0]; for (const q of floors()) if (z >= q.elev - 1) f = q; return f; };
+const fxName = type => (FIXTURES[type] ? FIXTURES[type].name[LI[lang]] : type);
+const SYS_ABBR = { pwc: 'PWC', pwh: 'PWH', pwhc: 'PWH-C', ww: 'SW', zul: 'ZUL', abl: 'ABL', aul: 'AUL', fol: 'FOL' };
+function fxFrame(f) { // (u across, v from back -d/2 to front +d/2) -> screen
+  const r = (f.rot || 0) * Math.PI / 180, bx = Math.sin(r), by = -Math.cos(r), sx = Math.cos(r), sy = Math.sin(r);
+  return (u, v) => w2s(f.x + sx * u - bx * v, f.y + sy * u - by * v);
+}
+function drawFixtures() {
+  const B = P.building, fl = activeFloor();
+  for (const f of B.fixtures || []) {
+    const T = FIXTURES[f.type], r = B.rooms.find(q => q.id === f.room);
+    if (!T || !r || r.floor !== fl.id) continue;
+    const S = fxFrame(f), w = T.w / 2, d = T.d / 2;
+    const [cx, cy] = S(0, 0); if (cx < -80 || cx > W + 80 || cy < -80 || cy > H + 80) continue;
+    const isSel = sel && sel.t === 'fx' && sel.id === f.id, isHov = hover && hover.t === 'fx' && hover.id === f.id;
+    const st = isSel || isHov ? COL.sel : COL.ink;
+    const poly = (pts, fill) => { ctx.beginPath(); pts.forEach(([u, v], i) => { const [x, y] = S(u, v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } ctx.stroke(); };
+    const rect = (u0, v0, u1, v1, fill) => poly([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], fill);
+    const ell = (cu, cv, ru, rv, fill) => { const pts = []; for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; pts.push([cu + Math.cos(a) * ru, cv + Math.sin(a) * rv]); } poly(pts, fill); };
+    ctx.strokeStyle = st; ctx.lineWidth = isSel ? 2 : 1.2; const bg = COL['cv-bg'];
+    if (f.type === 'wc') { rect(-w, -d, w, -d + 170, bg); ell(0, 85, w - 20, (T.d - 170) / 2, bg); }
+    else if (f.type === 'du') { rect(-w, -d, w, d, bg); poly([[-w, -d], [w, d]]); poly([[w, -d], [-w, d]]); ell(0, 0, 45, 45, bg); }
+    else if (f.type === 'bw') { rect(-w, -d, w, d, bg); ell(0, 0, w - 70, d - 70); ell(-w + 220, 0, 35, 35); }
+    else if (f.type === 'gs' || f.type === 'wm') {
+      rect(-w, -d, w, d, bg); if (f.type === 'wm') ell(0, 30, w - 110, w - 110);
+      const [tx, ty] = S(0, f.type === 'wm' ? 30 : 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (view.scale > 0.03) htext(f.type === 'gs' ? 'GS' : 'WM', tx, ty, st, `700 ${clamp(view.scale * 200, 9, 13)}px ${FONT}`);
+    } else if (f.type === 'sp') { rect(-w, -d, w, d, bg); rect(-w + 70, -d + 80, w - 70, d - 60); ell(0, -d + 45, 22, 22, st); }
+    else { rect(-w, -d, w, d, bg); ell(0, 30, w - 70, d - 100); ell(0, -d + 45, 22, 22, st); }
+  }
+}
+function drawSystems(F) {
+  if (!SYS) return;
+  const fl = activeFloor(), f0 = floors()[0], sc = view.scale;
+  const inFloor = s => floorOfZ(Math.min(s.a[2], s.b[2]) + 300) === fl;
+  const segs = SYS.segs.filter(s => layerOn(LAYER_OF[s.sys]));
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const risers = [];
+  for (const sys of ['ww', 'zul', 'abl', 'aul', 'fol', 'pwc', 'pwh', 'pwhc']) for (const s of segs) {
+    if (s.sys !== sys) continue;
+    if (Math.hypot(s.a[0] - s.b[0], s.a[1] - s.b[1]) < 1) {
+      const zl = Math.min(s.a[2], s.b[2]), zh = Math.max(s.a[2], s.b[2]);
+      if ((s.riser || s.stack || s.conn || zh - zl > 600) && zh >= fl.elev - 1 && zl <= fl.elev + fl.height - 1) risers.push(s);
+      continue;
+    }
+    if (!inFloor(s)) continue;
+    const [ax, ay] = w2s(s.a[0], s.a[1]), [bx, by] = w2s(s.b[0], s.b[1]);
+    if (Math.max(ax, bx) < -40 || Math.min(ax, bx) > W + 40 || Math.max(ay, by) < -40 || Math.min(ay, by) > H + 40) continue;
+    const col = SYSCOL[sys];
+    if (LAYER_OF[sys] === 'lu') {
+      const w = Math.max(4, s.d * sc), L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L * w / 2, ny = (bx - ax) / L * w / 2;
+      ctx.lineCap = 'butt'; ctx.globalAlpha = 0.18; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(ax + nx, ay + ny); ctx.lineTo(bx + nx, by + ny); ctx.moveTo(ax - nx, ay - ny); ctx.lineTo(bx - nx, by - ny); ctx.stroke(); ctx.lineCap = 'round';
+    } else {
+      ctx.strokeStyle = col; ctx.lineWidth = sys === 'ww' ? clamp(s.d * sc, 2.4, 6) : sys === 'pwhc' ? 1.5 : 2;
+      ctx.setLineDash(sys === 'pwh' ? [9, 4] : sys === 'pwhc' ? [2, 4] : sys === 'ww' && Math.max(s.a[2], s.b[2]) < 0 ? [12, 5] : []);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+      if (sys === 'ww' && s.conn) { // flow arrow towards the sewer
+        const mx = (ax + bx) / 2, my = (ay + by) / 2, an = Math.atan2(by - ay, bx - ax);
+        ctx.save(); ctx.translate(mx, my); ctx.rotate(an); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+    }
+    if (opts.labels && !F && s.label && (LAYER_OF[sys] === 'lu' || sys === 'ww' || s.conn || (s.q && s.d >= 26))) {
+      const len = Math.hypot(bx - ax, by - ay); if (len < 80) continue;
+      let ang = Math.atan2(by - ay, bx - ax); if (ang > Math.PI / 2 || ang <= -Math.PI / 2) ang += Math.PI;
+      const txt = `${SYS_ABBR[sys]} ${s.label}` + (s.q ? LAYER_OF[sys] === 'lu' ? ` · ${fmt(s.q, 0)} m³/h` : ` · ${fmt(s.q, 2)} l/s` : '');
+      ctx.save(); ctx.translate((ax + bx) / 2, (ay + by) / 2); ctx.rotate(ang); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      htext(txt, 0, -Math.max(3, s.d * sc / 2 + 2), col, `600 10.5px ${FONT}`); ctx.restore();
+    }
+  }
+  // vertical lines through this floor (stack, risers, house connection)
+  risers.forEach(s => {
+    const [x, y] = w2s(s.a[0], s.a[1]), col = SYSCOL[s.sys], r = clamp(s.d * sc / 2, 5, 12);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = COL['cv-bg']; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = col; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fillStyle = col; ctx.fill();
+  });
+  // plant and terminals
+  for (const e of SYS.equip) {
+    if (e.floor !== fl.id || !layerOn(EQ_LAYER(e.kind))) continue;
+    const [x, y] = w2s(e.x, e.y); if (x < -60 || x > W + 60 || y < -60 || y > H + 60) continue;
+    const k = EQ_KEY[e.kind], isSel = k && sel && sel.t === 'eq' && sel.k === k, isHov = k && hover && hover.t === 'eq' && hover.k === k;
+    ctx.strokeStyle = isSel || isHov ? COL.sel : e.col; ctx.lineWidth = isSel ? 2.6 : 1.6;
+    if (e.kind === 'zul' || e.kind === 'abl') {
+      const r = Math.max(5, 100 * sc); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = COL['cv-bg']; ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - r * 0.55, y); ctx.lineTo(x + r * 0.55, y); if (e.kind === 'zul') { ctx.moveTo(x, y - r * 0.55); ctx.lineTo(x, y + r * 0.55); } ctx.stroke();
+      if (opts.labels && !F) { ctx.textAlign = 'center'; ctx.textBaseline = 'top'; htext(`${SYS_ABBR[e.kind]} ${e.label}`, x, y + r + 2, e.col, `600 10.5px ${FONT}`); }
+      continue;
+    }
+    ctx.fillStyle = e.col + '40';
+    if (e.shape === 'cyl') { ctx.beginPath(); ctx.arc(x, y, Math.max(6, e.w / 2 * sc), 0, 7); ctx.fill(); ctx.stroke(); if (e.kind === 'pit') { ctx.beginPath(); ctx.arc(x, y, Math.max(3, e.w / 3 * sc), 0, 7); ctx.stroke(); } }
+    else { const [p0, q0] = w2s(e.x - e.w / 2, e.y + e.d / 2); ctx.fillRect(p0, q0, Math.max(6, e.w * sc), Math.max(4, e.d * sc)); ctx.strokeRect(p0, q0, Math.max(6, e.w * sc), Math.max(4, e.d * sc)); }
+    if (sc > 0.025) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; htext(e.label, x, y, isSel ? COL.sel : COL.ink, `700 10.5px ${FONT}`); }
+  }
+  // shafts and the drain outlet
+  for (const m of SYS.marks) {
+    if (!(m.all || m.floor === fl.id) || !layerOn(EQ_LAYER(m.k))) continue;
+    const isSel = sel && sel.t === 'eq' && sel.k === m.k, isHov = hover && hover.t === 'eq' && hover.k === m.k;
+    const [x, y] = w2s(m.x, m.y), col = isSel || isHov ? COL.sel : COL.sub;
+    if (m.k === 'exit') { ctx.fillStyle = isSel || isHov ? COL.sel : SYSCOL.ww; ctx.beginPath(); ctx.moveTo(x - 7, y - 2); ctx.lineTo(x + 7, y - 2); ctx.lineTo(x, y - 14); ctx.closePath(); ctx.fill(); continue; }
+    const h = Math.max(10, 250 * sc);
+    ctx.setLineDash([5, 3]); ctx.strokeStyle = col; ctx.lineWidth = isSel ? 2.4 : 1.4; ctx.strokeRect(x - h, y - h, 2 * h, 2 * h); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x - h, y - h); ctx.lineTo(x + h, y + h); ctx.moveTo(x + h, y - h); ctx.lineTo(x - h, y + h); ctx.lineWidth = 0.8; ctx.stroke();
+  }
+  // where things come in and go out
+  if (fl === f0) {
+    for (const l of SYS.labels) {
+      if (!layerOn(l.key === 'lbl_conn_in' ? 'tw' : 'aw')) continue;
+      const [x, y] = w2s(l.x, l.y); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      htext(t(l.key), x, y - 4, l.col, `700 12px ${FONT}`);
+    }
+  }
+  for (const d of P.building.doors.filter(q => q.kind === 'front')) {
+    const r = P.building.rooms.find(q => q.id === d.room); if (!r || r.floor !== fl.id || !BG) continue;
+    const o = openingsOf(P.building, BG, r).find(q => q.el === d); if (!o) continue;
+    const bx = openingBox(r, o), out = { S: [0, -1], N: [0, 1], W: [-1, 0], E: [1, 0] }[o.side];
+    const px = (bx[0] + bx[2]) / 2 + out[0] * 900, py = (bx[1] + bx[3]) / 2 + out[1] * 900, [x, y] = w2s(px, py);
+    ctx.fillStyle = COL.accent; ctx.beginPath();
+    const [ix, iy] = w2s(px - out[0] * 500, py - out[1] * 500), dx = ix - x, dy = iy - y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    ctx.moveTo(ix, iy); ctx.lineTo(x - uy * 7, y + ux * 7); ctx.lineTo(x + uy * 7, y - ux * 7); ctx.closePath(); ctx.fill();
+    const ns = o.side === 'N' || o.side === 'S';
+    ctx.textAlign = ns ? 'left' : 'center'; ctx.textBaseline = 'middle'; htext(t('lbl_entry'), ns ? x + 12 : x, ns ? y : y + 18, COL.accent, `700 12px ${FONT}`);
+  }
+}
+function hitFixture(sx, sy) {
+  const fl = activeFloor(), [wx, wy] = s2w(sx, sy), tol = 6 / view.scale;
+  for (const f of P.building.fixtures || []) {
+    const T = FIXTURES[f.type], r = P.building.rooms.find(q => q.id === f.room); if (!T || !r || r.floor !== fl.id) continue;
+    const turned = f.rot === 90 || f.rot === 270, hw = (turned ? T.d : T.w) / 2 + tol, hd = (turned ? T.w : T.d) / 2 + tol;
+    if (Math.abs(wx - f.x) <= hw && Math.abs(wy - f.y) <= hd) return f;
+  }
+  return null;
+}
+function hitEquip(sx, sy) {
+  if (!SYS) return null;
+  const fl = activeFloor(), [wx, wy] = s2w(sx, sy), tol = 8 / view.scale;
+  for (const m of SYS.marks) if ((m.all || m.floor === fl.id) && layerOn(EQ_LAYER(m.k)) && Math.abs(wx - m.x) <= 260 + tol && Math.abs(wy - m.y) <= 260 + tol) return m.k;
+  for (const e of SYS.equip) {
+    const k = EQ_KEY[e.kind]; if (!k || e.floor !== fl.id || !layerOn(EQ_LAYER(e.kind))) continue;
+    if (Math.abs(wx - e.x) <= e.w / 2 + tol && Math.abs(wy - e.y) <= (e.d || e.w) / 2 + tol) return k;
+  }
+  return null;
+}
+// place a fixture with its back against the nearest wall of the room
+function placeFixture(sx, sy) {
+  const [wx, wy] = s2w(sx, sy), fl = activeFloor(), B = P.building;
+  const r = B.rooms.find(q => q.floor === fl.id && wx >= q.x0 && wx <= q.x1 && wy >= q.y0 && wy <= q.y1);
+  if (!r) { toast(t('fx_noroom')); return; }
+  const type = fxTool, T = FIXTURES[type], gap = 10, g = 50;
+  const dists = [['S', wy - r.y0], ['N', r.y1 - wy], ['W', wx - r.x0], ['E', r.x1 - wx]].sort((a, b) => a[1] - b[1]);
+  const side = dists[0][0], rot = { S: 0, E: 90, N: 180, W: 270 }[side], turned = rot === 90 || rot === 270;
+  const hw = (turned ? T.d : T.w) / 2, hd = (turned ? T.w : T.d) / 2;
+  let x = clamp(Math.round(wx / g) * g, r.x0 + hw, r.x1 - hw), y = clamp(Math.round(wy / g) * g, r.y0 + hd, r.y1 - hd);
+  if (side === 'S') y = r.y0 + hd + gap; else if (side === 'N') y = r.y1 - hd - gap; else if (side === 'W') x = r.x0 + hw + gap; else x = r.x1 - hw - gap;
+  pushUndo();
+  let n = B.fixtures.length + 1; while (B.fixtures.some(f => f.id === 'S' + n)) n++;
+  const f = { id: 'S' + n, type, room: r.id, x: Math.round(x), y: Math.round(y), rot };
+  B.fixtures.push(f);
+  sel = { t: 'fx', id: f.id };
+  commit();
+}
+let fxTool = LS.get('otga_fx') || 'wc';
+function renderSysSw() {
+  const el = $('#sysSw'); if (!el) return;
+  if (!P.building.rooms.length) { el.innerHTML = ''; return; }
+  const items = [['hzg', SYSCOL.vl], ['tw', SYSCOL.pwc], ['aw', SYSCOL.ww], ['lu', SYSCOL.zul]];
+  el.innerHTML = items.map(([k, c]) => `<button data-ly="${k}" class="${layerOn(k) ? 'on' : ''}" title="${esc(t('ly_' + k))}"><i style="color:${c};background:${layerOn(k) ? c : 'transparent'}"></i><span>${esc(t('ly_' + k))}</span></button>`).join('');
+}
+$('#sysSw').addEventListener('click', e => {
+  const b = e.target.closest('button[data-ly]'); if (!b) return;
+  opts.layers = Object.assign({ hzg: true, tw: true, aw: true, lu: true }, opts.layers || {});
+  opts.layers[b.dataset.ly] = !opts.layers[b.dataset.ly];
+  LS.set('otga_opts', JSON.stringify(opts)); renderSysSw(); render(); if (V3) V3.invalidate();
+});
 function labelPos(n, x, y, dist) {
   const sids = ADJ[n.id] || [];
   let ux = 0, uy = -1;
@@ -630,6 +816,8 @@ function draw() {
   drawUnderlay();
   const F = simFrame(), act = F ? activeSegsOf(F) : null;
   drawRooms(F);
+  drawFixtures();
+  drawSystems(F);
   const S = {};
   for (const n of Object.values(P.nodes)) S[n.id] = w2s(n.x, n.y);
   const ok = RES && RES.ok;
@@ -654,7 +842,12 @@ function draw() {
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
       ctx.strokeStyle = COL.sel; ctx.globalAlpha = isSel ? 0.45 : 0.25; ctx.lineWidth = isSel ? 10 : 8; ctx.stroke(); ctx.globalAlpha = 1;
     }
-    let color = COL.pipe, dash = null;
+    const vlrl = !F && opts.color !== 'vel' && layerOn('hzg') && P.building.rooms.length;
+    let color = vlrl ? SYSCOL.vl : COL.pipe, dash = null;
+    if (vlrl) { // return line drawn parallel to the flow line
+      const o = Math.max(3.5, 90 * view.scale);
+      ctx.beginPath(); ctx.moveTo(ax + o, ay + o); ctx.lineTo(bx + o, by + o); ctx.strokeStyle = SYSCOL.rl; ctx.lineWidth = r ? clamp(1.2 + r.d_inner / 14, 1.6, 4) : 1.8; ctx.stroke();
+    }
     if (!ok && RES && RES.loopSeg === s.id) color = COL.err;
     else if (ok && !r) { color = COL.sub; dash = [6, 5]; }
     else if (F && F.Ts != null) color = act.has(s.id) ? tempColor(F.Ts, 20, 60) : 'rgba(120,150,180,0.9)';
@@ -693,9 +886,11 @@ function draw() {
     const [x, y] = S[s.a];
     if (x < -30 || x > W + 30 || y < -30 || y > H + 30) continue;
     const isSel = sel && sel.t === 's' && sel.id === s.id, isHov = hover && hover.t === 's' && hover.id === s.id;
+    const vr = opts.color !== 'vel' && layerOn('hzg') && P.building.rooms.length, pc = vr ? SYSCOL.vl : COL.pipe;
+    if (vr) { const o = Math.max(3.5, 90 * view.scale); ctx.beginPath(); ctx.arc(x + o * 1.6, y + o * 1.6, 7, 0, 7); ctx.fillStyle = COL['cv-bg']; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = SYSCOL.rl; ctx.stroke(); }
     ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.fillStyle = COL['cv-bg']; ctx.fill();
-    ctx.lineWidth = isSel || isHov ? 3 : 2; ctx.strokeStyle = isSel || isHov ? COL.sel : COL.pipe; ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fillStyle = COL.pipe; ctx.fill();
+    ctx.lineWidth = isSel || isHov ? 3 : 2; ctx.strokeStyle = isSel || isHov ? COL.sel : pc; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fillStyle = pc; ctx.fill();
     if (opts.labels) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; const r = ok && RES.segs[s.id]; htext(`↕ ${fmt(Math.abs(B.z - A.z) / 1000, 2)} m${r ? ' · ' + r.size : ''}`, x + 12, y + 12, COL.ink, `600 11px ${FONT}`); }
   }
   // clearance problems
@@ -890,7 +1085,8 @@ function setTool(tl) {
   updateDrawbar(); render();
 }
 function updateDrawbar() {
-  $('#drawbar').hidden = tool !== 'pipe';
+  $('#drawbar').hidden = tool !== 'pipe' && tool !== 'fixture';
+  $('#drawbar').classList.toggle('fx', tool === 'fixture');
   $('#finishBtn').disabled = !drawStart;
   $('#orthoChip').classList.toggle('on', !!opts.ortho);
   $('#orthoSt').classList.toggle('on', !!opts.ortho);
@@ -1043,7 +1239,9 @@ function deleteSel() {
   if (sel.t === 'i') P.issues = P.issues.filter(q => q.id !== sel.id);
   else if (sel.t === 'o') { P.building.windows = P.building.windows.filter(w => w.id !== sel.id); P.building.doors = P.building.doors.filter(d => d.id !== sel.id); }
   else if (sel.t === 'wall') { undoStack.pop(); updateUndo(); toast(t('wall_auto'), 4000); return; }
-  else if (sel.t === 'r') { P.building.rooms = P.building.rooms.filter(r => r.id !== sel.id); P.building.windows = P.building.windows.filter(w => w.room !== sel.id); P.building.doors = P.building.doors.filter(d => d.room !== sel.id); balanceSupply(P.building); }
+  else if (sel.t === 'eq') { undoStack.pop(); updateUndo(); toast(t('eq_drag'), 4000); return; }
+  else if (sel.t === 'fx') P.building.fixtures = P.building.fixtures.filter(f => f.id !== sel.id);
+  else if (sel.t === 'r') { P.building.rooms = P.building.rooms.filter(r => r.id !== sel.id); P.building.windows = P.building.windows.filter(w => w.room !== sel.id); P.building.doors = P.building.doors.filter(d => d.room !== sel.id); P.building.fixtures = P.building.fixtures.filter(f => f.room !== sel.id); balanceSupply(P.building); }
   else if (sel.t === 'n') {
     for (const sid of Object.keys(P.segs)) { const s = P.segs[sid]; if (s.a === sel.id || s.b === sel.id) delete P.segs[sid]; }
     delete P.nodes[sel.id]; delete P.rooms[sel.id];
@@ -1058,6 +1256,10 @@ function onTap(sx, sy) {
     if (n) { select({ t: 'n', id: n.id }); return; }
     const s = hitSeg(sx, sy);
     if (s) { select({ t: 's', id: s.id }); return; }
+    const eq = hitEquip(sx, sy);
+    if (eq) { select({ t: 'eq', k: eq }); return; }
+    const fx = hitFixture(sx, sy);
+    if (fx) { select({ t: 'fx', id: fx.id }); return; }
     const op = hitOpening(sx, sy);
     if (op) { select({ t: 'o', id: op.o.el.id }); return; }
     const wl = hitWall(sx, sy);
@@ -1073,6 +1275,7 @@ function onTap(sx, sy) {
   if (tool === 'room') { placeRoomPoint(snapAt(sx, sy, false)); return; }
   if (tool === 'window') { placeWindow(sx, sy); return; }
   if (tool === 'door') { placeDoor(sx, sy); return; }
+  if (tool === 'fixture') { placeFixture(sx, sy); return; }
   placeDevice(tool === 'term' ? 'terminal' : 'source', sx, sy);
 }
 
@@ -1086,7 +1289,7 @@ function onHover(sx, sy) {
   let h = null;
   if (tool === 'select') {
     const q = hitIssue(sx, sy), n = !q && hitNode(sx, sy);
-    if (q) h = { t: 'i', id: q.id }; else if (n) h = { t: 'n', id: n.id }; else { const s = hitSeg(sx, sy); if (s) h = { t: 's', id: s.id }; else { const op = hitOpening(sx, sy), wl = !op && hitWall(sx, sy), rm = !op && !wl && hitRoom(sx, sy); if (op) h = { t: 'o', id: op.o.el.id }; else if (wl) h = wl; else if (rm) h = { t: 'r', id: rm.id }; } }
+    if (q) h = { t: 'i', id: q.id }; else if (n) h = { t: 'n', id: n.id }; else { const s = hitSeg(sx, sy), eq = !s && hitEquip(sx, sy), fx = !s && !eq && hitFixture(sx, sy); if (s) h = { t: 's', id: s.id }; else if (eq) h = { t: 'eq', k: eq }; else if (fx) h = { t: 'fx', id: fx.id }; else { const op = hitOpening(sx, sy), wl = !op && hitWall(sx, sy), rm = !op && !wl && hitRoom(sx, sy); if (op) h = { t: 'o', id: op.o.el.id }; else if (wl) h = wl; else if (rm) h = { t: 'r', id: rm.id }; } }
   }
   hover = h;
   cursorSnap = tool !== 'select' ? snapAt(sx, sy, tool === 'pipe') : null;
@@ -1106,7 +1309,8 @@ cv.addEventListener('pointerdown', e => {
   if (e.button === 1 || (e.button === 2 && tool !== 'pipe')) { gest = { type: 'pan', sx, sy, cx: view.cx, cy: view.cy, moved: true }; cv.classList.add('c-pan'); return; }
   if (e.button === 2) { gest = { type: 'rclick' }; return; }
   const node = tool === 'select' ? hitNode(sx, sy) : null;
-  gest = { type: node ? 'maybeDrag' : 'maybeTap', sx, sy, cx: view.cx, cy: view.cy, node: node && node.id, touch: e.pointerType !== 'mouse' };
+  const eq = tool === 'select' && !node && !hitSeg(sx, sy) ? hitEquip(sx, sy) : null, fx = tool === 'select' && !node && !eq && !hitSeg(sx, sy) ? hitFixture(sx, sy) : null;
+  gest = { type: node || eq || fx ? 'maybeDrag' : 'maybeTap', sx, sy, cx: view.cx, cy: view.cy, node: node && node.id, eq, fx: fx && fx.id, touch: e.pointerType !== 'mouse' };
 });
 cv.addEventListener('pointermove', e => {
   const [sx, sy] = pos(e);
@@ -1122,7 +1326,15 @@ cv.addEventListener('pointermove', e => {
   }
   if (gest.type === 'maybeTap' || gest.type === 'maybeDrag') {
     if (Math.hypot(sx - gest.sx, sy - gest.sy) > (gest.touch ? 10 : 5)) {
-      if (gest.type === 'maybeDrag') {
+      if (gest.type === 'maybeDrag' && (gest.eq || gest.fx)) {
+        pushUndo();
+        const [wx, wy] = s2w(gest.sx, gest.sy), B = P.building;
+        let o;
+        if (gest.eq) { const k = gest.eq; if (!B.equip[k]) B.equip[k] = { x: SYS.E[k].x, y: SYS.E[k].y }; o = B.equip[k]; select({ t: 'eq', k }, false); }
+        else { o = B.fixtures.find(f => f.id === gest.fx); select({ t: 'fx', id: o.id }, false); }
+        gest = { type: 'dragObj', obj: o, fx: gest.fx, ox: o.x - wx, oy: o.y - wy };
+        cv.classList.add('c-move');
+      } else if (gest.type === 'maybeDrag') {
         pushUndo();
         const n = P.nodes[gest.node], [wx, wy] = s2w(gest.sx, gest.sy);
         gest = { type: 'drag', node: gest.node, ox: n.x - wx, oy: n.y - wy };
@@ -1137,6 +1349,11 @@ cv.addEventListener('pointermove', e => {
     const [wx, wy] = s2w(sx, sy), g = P.criteria.snap_mm > 0 ? P.criteria.snap_mm : 1, n = P.nodes[gest.node];
     n.x = Math.round((wx + gest.ox) / g) * g; n.y = Math.round((wy + gest.oy) / g) * g;
     recalc(); render();
+  } else if (gest.type === 'dragObj') {
+    const [wx, wy] = s2w(sx, sy), o = gest.obj;
+    o.x = Math.round((wx + gest.ox) / 50) * 50; o.y = Math.round((wy + gest.oy) / 50) * 50;
+    if (gest.fx) { const r = P.building.rooms.find(q => q.floor === activeFloor().id && o.x >= q.x0 && o.x <= q.x1 && o.y >= q.y0 && o.y <= q.y1); if (r) o.room = r.id; }
+    recalc(); render();
   }
 });
 function endPointer(e) {
@@ -1150,7 +1367,7 @@ function endPointer(e) {
   if (e.type === 'pointercancel') return;
   const [sx, sy] = pos(e);
   if (g.type === 'maybeTap' || g.type === 'maybeDrag') onTap(sx, sy);
-  else if (g.type === 'drag') commit();
+  else if (g.type === 'drag' || g.type === 'dragObj') commit();
   else if (g.type === 'rclick' && tool === 'pipe') finishDraw();
 }
 cv.addEventListener('pointerup', endPointer);
@@ -1195,6 +1412,7 @@ window.addEventListener('keydown', e => {
     case 'r': setTool('room'); break;
     case 'w': setTool('window'); break;
     case 'd': setTool('door'); break;
+    case 's': setTool('fixture'); break;
     case 'f': fit(); break;
     case 'o': toggleOrtho(); break;
     case 'enter': finishDraw(); break;
@@ -1638,6 +1856,115 @@ function paneResults() {
   h += `</tbody></table></div><p class="note">${esc(t('res_note'))}</p>`;
   return h;
 }
+// ---------------- building services: panels ----------------
+const EQ_INFO = { meter: 'eq_meter', store: 'eq_store', buffer: 'eq_buffer', mag: 'eq_mag', unit: 'eq_unit', shaft: 'eq_shaft', vshaft: 'eq_vshaft', exit: 'eq_exit', outdoor: 'eq_outdoor' };
+function paneFixture(f) {
+  const T = FIXTURES[f.type], r = P.building.rooms.find(q => q.id === f.room);
+  let h = `<h2>${esc(fxName(f.type))}</h2><p class="note">${esc(r ? r.name : '')} · ${esc(f.id)}</p>`;
+  h += fSel(t('fx_type'), 'fx.type', f.type, Object.keys(FIXTURES).map(k => [k, fxName(k)]));
+  h += fSel(t('fx_rot'), 'fx.rot', f.rot, [[0, t('side_S')], [90, t('side_E')], [180, t('side_N')], [270, t('side_W')]]);
+  h += fIn('X', 'fx.x', f.x, 'mm') + fIn('Y', 'fx.y', f.y, 'mm');
+  h += ro(t('fx_vr'), `${fmt(T.c, 2)} / ${fmt(T.h, 2)} l/s`) + ro(t('fx_du'), `${fmt(T.du, 1)} l/s`) + ro(t('fx_dn'), `DN ${T.dn}`) + ro(t('fx_p'), `${fmt(T.p, 1)} bar`);
+  h += ro(t('fx_conn'), t('fx_conn_v', T.h > 0 ? t('fx_hot') : '', T.dn));
+  h += `<p class="note">${esc(t('eq_drag'))}</p><div class="btnrow"><button class="btn danger" data-act="delete">${esc(t('delete'))}</button><button class="btn" data-act="deselect">${esc(t('to_project'))}</button></div>`;
+  return h;
+}
+function paneEquip(k) {
+  const B = P.building, E = SYS && SYS.E, pos = (B.equip[k] || (E && E[k]) || { x: 0, y: 0 });
+  let h = `<h2>${esc(t(EQ_INFO[k] || 'eq_gen'))}</h2>`;
+  h += fIn('X', 'eq.' + k + '.x', pos.x, 'mm') + fIn('Y', 'eq.' + k + '.y', pos.y, 'mm');
+  h += ro(t('eq_auto'), B.equip[k] ? '–' : '✓');
+  const W2 = SYS && SYS.water, D = SYS && SYS.drain, Vn = SYS && SYS.vent, Hp = SYS && SYS.heat;
+  if (k === 'meter' && W2) h += ro(t('w_vs'), `${fmt(W2.vsHouse, 2)} l/s`) + `<p class="note">${esc(t('w_conn'))}</p>`;
+  if (k === 'store' && W2) h += ro(t('w_store'), `${fmt(W2.store)} l`) + (W2.circ ? ro(t('w_circ'), `${fmt(W2.circ.qLoss)} W · ${fmt(W2.circ.flow, 0)} l/h`) : '');
+  if ((k === 'mag' || k === 'buffer' || k === 'outdoor') && Hp) h += ro(t('hp_mag'), `${fmt(Hp.Vn, 1)} / ${fmt(Hp.mag)} l`) + ro(t('hp_p0'), `${fmt(Hp.p0, 1)} / ${fmt(Hp.sv, 1)} bar`) + (Hp.buffer ? ro(t('hp_buffer'), `${fmt(Hp.buffer)} l`) : '');
+  if ((k === 'unit' || k === 'vshaft') && Vn) h += ro(t('v_q'), `${fmt(Vn.q)} m³/h`) + ro(t('v_dp'), `${fmt(Vn.dpExt)} Pa`) + ro(t('v_duct'), `DN ${Vn.dn}`);
+  if ((k === 'exit' || k === 'shaft') && D) h += ro(t('d_q'), `${fmt(D.q, 2)} l/s`) + ro(t('d_depth'), `${fmt(D.depth / 1000, 2)} m`);
+  h += `<p class="note">${esc(t('eq_drag'))}</p><div class="btnrow">${B.equip[k] ? `<button class="btn" data-act="eqauto">${esc(t('eq_reset'))}</button>` : ''}<button class="btn" data-act="deselect">${esc(t('to_project'))}</button></div>`;
+  return h;
+}
+// key values of the generated systems: [{key, rows: [[label, value, cls]]}]
+function sysSummary() {
+  const out = []; if (!SYS) return out;
+  const W2 = SYS.water, D = SYS.drain, Vn = SYS.vent, Hp = SYS.heat;
+  const pl = { key: 'h_plant', rows: [] };
+  if (Hp) {
+    pl.rows.push([t('gen_type'), t(Hp.gen === 'hp' ? 'gen_hp' : 'gen_gas')], [t('hp_load'), `${fmt(Hp.qKW, 2)} kW`], [t('hp_pump'), `${fmt(Hp.pumpQ, 2)} m³/h · ${fmt(Hp.pumpH, 2)} m`],
+      [t('hp_va'), `${fmt(Hp.Va, 0)} l`], [t('hp_mag'), `${fmt(Hp.Vn, 1)} / ${fmt(Hp.mag)} l`], [t('hp_p0'), `${fmt(Hp.p0, 1)} / ${fmt(Hp.sv, 1)} bar`]);
+    if (Hp.buffer) pl.rows.push([t('hp_buffer'), `${fmt(Hp.buffer)} l`]);
+  }
+  out.push(pl);
+  const wa = { key: 'h_water', rows: [] };
+  if (W2 && W2.n) {
+    wa.rows.push([t('h_fixtures'), fmt(W2.n)], [t('w_sumvr'), `${fmt(W2.sumC, 2)} / ${fmt(W2.sumH, 2)} l/s`], [t('w_vs'), `${fmt(W2.vsHouse, 2)} l/s`], [t('w_vs_pwc'), `${fmt(W2.pwc.vs, 2)} / ${fmt(W2.pwh.vs, 2)} l/s`],
+      [t('w_len'), `${fmt(W2.pwc.L, 1)} / ${fmt(W2.pwh.L, 1)} / ${fmt(W2.circ ? W2.circ.L : 0, 1)} m`],
+      [t('w_res'), `${fmt(W2.reserve, 2)} bar` + (W2.worst ? ` · ${fxName(W2.worst.type)}` : ''), W2.reserve < 0 ? 'w' : ''], [t('w_store'), `${fmt(W2.store)} l`]);
+    if (W2.circ) wa.rows.push([t('w_circ'), `${fmt(W2.circ.qLoss)} W · ${fmt(W2.circ.flow, 0)} l/h`]);
+  }
+  out.push(wa);
+  const dr = { key: 'h_drain', rows: [] };
+  if (D) {
+    dr.rows.push([t('d_sumdu'), `${fmt(D.sumDU, 1)} l/s`], [t('d_q'), `${fmt(D.q, 2)} l/s`]);
+    if (D.qStack) dr.rows.push([t('d_stack'), `${fmt(D.qStack, 2)} / ${fmt(4, 1)} l/s`]);
+    dr.rows.push([t('d_exit'), `${fmt(D.q, 2)} l/s`], [t('d_depth'), `${fmt(D.depth / 1000, 2)} m`]);
+  }
+  out.push(dr);
+  const ve = { key: 'h_vent', rows: [] };
+  if (Vn) ve.rows.push([t('v_q'), `${fmt(Vn.q)} m³/h`], [t('v_terms'), `${fmt(Vn.nZ)} / ${fmt(Vn.nA)}`], [t('v_dp'), `${fmt(Vn.dpExt)} Pa`], [t('v_duct'), `DN ${Vn.dn}`], [t('b_hr'), `${fmt(Vn.hr * 100)} %`]);
+  out.push(ve);
+  return out;
+}
+function paneSystems() {
+  const B = P.building;
+  if (!B.rooms.length || !SYS) return `<p class="note">${esc(t('no_results'))}</p>`;
+  let h = '';
+  for (const sec of sysSummary()) {
+    h += `<h3>${esc(t(sec.key))}</h3>`;
+    if (sec.key === 'h_plant') h += fSel(t('gen_type'), 'eq.gen', B.equip.gen, [['hp', t('gen_hp')], ['gas', t('gen_gas')]]);
+    if (sec.key === 'h_water') h += fIn(t('persons'), 'eq.persons', B.equip.persons, '');
+    for (const [l, v, c] of sec.rows) if (l !== t('gen_type')) h += ro(l, v, c || '');
+    if (!sec.rows.length) h += `<p class="note">${esc(t(sec.key === 'h_plant' ? 'hp_none' : sec.key === 'h_vent' ? 'v_none' : 'n_fixtures', 0))}</p>`;
+    if (sec.key === 'h_water' && sec.rows.length) h += `<p class="note">${esc(t('w_conn'))}</p>`;
+  }
+  const fx = B.fixtures || [];
+  h += `<h3>${esc(t('h_fixtures'))}</h3>`;
+  if (fx.length) {
+    h += `<div class="scroll"><table class="t"><thead><tr><th style="text-align:left">${esc(t('fx_type'))}</th><th style="text-align:left">${esc(t('room'))}</th><th>V_R l/s</th><th>DU</th></tr></thead><tbody>`;
+    for (const f of fx) { const T = FIXTURES[f.type], r = B.rooms.find(q => q.id === f.room); h += `<tr data-pick="f:${esc(f.id)}"><td style="text-align:left">${esc(fxName(f.type))}</td><td style="text-align:left">${esc(r ? r.name : '')}</td><td>${fmt(T.c + T.h, 2)}</td><td>${fmt(T.du, 1)}</td></tr>`; }
+    h += `</tbody></table></div>`;
+  }
+  h += `<p class="note">${esc(t('sys_note'))}</p>`;
+  return h;
+}
+// lines by system and dimension, and the components of all trades
+function sysBom() {
+  if (!SYS) return { lines: [], comps: [] };
+  const L = {};
+  for (const s of SYS.segs) { const k = s.sys + '|' + s.label; (L[k] = L[k] || { sys: s.sys, label: s.label || '–', len: 0 }).len += Math.hypot(s.a[0] - s.b[0], s.a[1] - s.b[1], s.a[2] - s.b[2]) / 1000; }
+  if (P.building.rooms.length) for (const s of Object.values(P.segs)) { const size = (RES.ok && RES.segs[s.id] && RES.segs[s.id].size) || s.size || '?', k = 'rl|' + size; (L[k] = L[k] || { sys: 'rl', label: size, len: 0 }).len += segLenMM(P, s) / 1000; }
+  const order = ['rl', 'pwc', 'pwh', 'pwhc', 'ww', 'zul', 'abl', 'aul', 'fol'];
+  const lines = Object.values(L).sort((a, b) => order.indexOf(a.sys) - order.indexOf(b.sys) || a.label.localeCompare(b.label, 'de', { numeric: true }));
+  const c = [], add = (sys, txt, n) => { if (n > 0) c.push({ sys, txt, n }); };
+  const Hp = SYS.heat, rads = Object.values(P.nodes).filter(n => n.kind === 'terminal').length, fx = P.building.fixtures || [];
+  if (Hp) {
+    add('hzg', t(Hp.gen === 'hp' ? 'cp_gen_hp' : 'cp_gen_gas'), 1); if (Hp.buffer) add('hzg', t('cp_buffer', Hp.buffer), 1);
+    add('hzg', t('cp_pump', fmt(Hp.pumpQ, 2), fmt(Hp.pumpH, 1)), 1); add('hzg', t('cp_mag', Hp.mag, fmt(Hp.p0, 1)), 1); add('hzg', t('cp_sv'), 1);
+    add('hzg', t('cp_sep'), 1); add('hzg', t('cp_ball'), 2); add('hzg', t('cp_kfe'), 2); add('hzg', t('cp_trv'), rads); add('hzg', t('cp_lock'), rads);
+  }
+  if (fx.length) {
+    add('tw', t('cp_hst'), 1);
+    if (fx.some(f => FIXTURES[f.type].h > 0)) { add('tw', t('cp_store', SYS.water.store), 1); add('tw', t('cp_circ'), 1); }
+    add('tw', t('cp_angle'), fx.reduce((a, f) => a + (FIXTURES[f.type].c > 0) + (FIXTURES[f.type].h > 0), 0));
+    for (const k of Object.keys(FIXTURES)) add('tw', fxName(k), fx.filter(f => f.type === k).length);
+    add('aw', t('cp_trap'), fx.filter(f => f.type !== 'wc').length); add('aw', t('cp_pit'), 1); add('aw', t('cp_clean'), 2);
+    if (SYS.drain && SYS.drain.qStack) add('aw', t('cp_roofvent'), 1);
+  }
+  if (SYS.vent) {
+    add('lu', t('cp_unit', fmt(SYS.vent.q), fmt(SYS.vent.hr * 100)), 1); add('lu', t('eq_zul'), SYS.vent.nZ); add('lu', t('eq_abl'), SYS.vent.nA);
+    add('lu', t('cp_sil'), 2); add('lu', t('cp_grille'), 2);
+  }
+  return { lines, comps: c };
+}
 function bomData() {
   const pipes = {};
   for (const s of Object.values(P.segs)) {
@@ -1669,11 +1996,22 @@ function paneBom() {
     for (const [m, v] of Object.entries(QTY.mat).sort((a, b) => b[1] - a[1])) h += `<tr><td style="text-align:left">${esc(matLabel(m))}</td><td>${fmt(v, 2)}</td></tr>`;
     h += `</tbody></table><p class="note">${esc(t('bom_build_note'))}</p>`;
   }
+  const sb = sysBom();
+  if (sb.lines.length) {
+    h += `<h3>${esc(t('bom_sys'))}</h3><div class="scroll"><table class="t"><thead><tr><th style="text-align:left">${esc(t('c_sys'))}</th><th>${esc(t('c_dim'))}</th><th>${esc(t('c_len'))}</th></tr></thead><tbody>`;
+    for (const l of sb.lines) h += `<tr><td style="text-align:left"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${SYSCOL[l.sys]};margin-right:6px"></i>${esc(t('sy_' + l.sys))}</td><td>${esc(l.label)}</td><td>${fmt(l.len, 1)} m</td></tr>`;
+    h += `</tbody></table></div>`;
+  }
+  if (sb.comps.length) {
+    h += `<h3>${esc(t('bom_comp'))}</h3><div class="scroll"><table class="t"><thead><tr><th style="text-align:left">${esc(t('c_sys'))}</th><th style="text-align:left">${esc(t('bom_dev'))}</th><th>${esc(t('c_count'))}</th></tr></thead><tbody>`;
+    for (const c of sb.comps) h += `<tr><td style="text-align:left">${esc(t('ly_' + c.sys))}</td><td style="text-align:left">${esc(c.txt)}</td><td>${fmt(c.n)}</td></tr>`;
+    h += `</tbody></table></div>`;
+  }
   h += `<p class="note">${esc(t('bom_note'))}</p><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button></div>`;
   return h;
 }
 const findOpening = id => P.building.windows.find(w => w.id === id) || P.building.doors.find(d => d.id === id);
-const selExists = s => (s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
+const selExists = s => (s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
 function updatePanel() {
   if (sel && !selExists(sel)) sel = null;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
@@ -1682,12 +2020,13 @@ function updatePanel() {
   else if (activeTab === 'bom') h = paneBom();
   else if (activeTab === 'iss') h = paneIssues();
   else if (activeTab === 'sim') h = paneSim();
-  else h = !sel ? paneProject() : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
+  else if (activeTab === 'sys') h = paneSystems();
+  else h = !sel ? paneProject() : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
   const pane = $('#pane'), st = pane.scrollTop;
   pane.innerHTML = h;
   if (activeTab !== 'props') pane.scrollTop = st;
   if (activeTab === 'sim') drawSimChart();
-  renderFloorSw();
+  renderFloorSw(); renderSysSw();
   const tb = $('.tab.on'); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('#pname').textContent = '· ' + P.name;
   $('#snapSel').value = String(P.criteria.snap_mm);
@@ -1700,6 +2039,7 @@ $('#pane').addEventListener('click', e => {
   if (k === 's' && P.segs[id]) { const s = P.segs[id]; centerOn((P.nodes[s.a].x + P.nodes[s.b].x) / 2, (P.nodes[s.a].y + P.nodes[s.b].y) / 2); select({ t: 's', id }); }
   else if (k === 'n' && P.nodes[id]) { centerOn(P.nodes[id].x, P.nodes[id].y); select({ t: 'n', id }); }
   else if (k === 'i') { const q = P.issues.find(z => z.id === id); if (q) { centerOn(q.x, q.y); select({ t: 'i', id }); } }
+  else if (k === 'f') { const f = P.building.fixtures.find(z => z.id === id), r = f && P.building.rooms.find(z => z.id === f.room); if (f && r) { if (r.floor !== floorId) setFloor(r.floor); centerOn(f.x, f.y); activeTab = 'props'; select({ t: 'fx', id }); } }
   else if (k === 'r') { const r = P.building.rooms.find(z => z.id === id); if (r) { if (r.floor !== floorId) setFloor(r.floor); centerOn((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2); select({ t: 'r', id }); } }
 });
 const NUMF = new Set(['reserve_pct', 'clear_mm', 'wall_h_mm', 'supply_temp_c', 'return_temp_c', 'v_max', 'r_max', 'min_d_inner_mm', 'snap_mm', 'elbow_90', 'elbow_45', 'tee_through', 'tee_branch', 'x', 'y', 'z', 'demand_w', 'dp_fixed_pa', 'source_dp_pa', 'zeta_extra']);
@@ -1715,6 +2055,25 @@ function setField(key, el) {
   if (o === 'o') { opts[f] = el.checked; LS.set('otga_opts', JSON.stringify(opts)); if (V3) V3.invalidate(); render(); return; }
   if (o === 'sim') { simOpt[f] = f === 'days' ? num(el.value, 1) : el.value; LS.set('otga_sim', JSON.stringify(simOpt)); simT = 0; simDirty = true; if (simOn) runSim(); else updatePanel(); return; }
   if (o === 'c' && f === 'auto_rad') { pushUndo(); P.criteria.auto_rad = el.checked; commit(); return; }
+  if (o === 'fx') {
+    const fx = sel && sel.t === 'fx' && P.building.fixtures.find(q => q.id === sel.id); if (!fx) return;
+    const nv = parseNum(el.value);
+    if ((f === 'x' || f === 'y') && !Number.isFinite(nv)) { toast(t('bad_number')); updatePanel(); return; }
+    pushUndo();
+    if (f === 'type' && FIXTURES[el.value]) fx.type = el.value; else if (f === 'rot') fx.rot = [0, 90, 180, 270].includes(+el.value) ? +el.value : 0; else if (f === 'x' || f === 'y') fx[f] = Math.round(nv);
+    const r = P.building.rooms.find(q => q.floor === (P.building.rooms.find(z => z.id === fx.room) || {}).floor && fx.x >= q.x0 && fx.x <= q.x1 && fx.y >= q.y0 && fx.y <= q.y1); if (r) fx.room = r.id;
+    commit(); return;
+  }
+  if (o === 'eq') {
+    const B = P.building, parts = key.split('.');
+    if (f === 'gen') { pushUndo(); B.equip.gen = el.value === 'gas' ? 'gas' : 'hp'; commit(); return; }
+    const nv = parseNum(el.value);
+    if (!Number.isFinite(nv)) { toast(t('bad_number')); updatePanel(); return; }
+    pushUndo();
+    if (f === 'persons') B.equip.persons = clamp(Math.round(nv), 1, 50);
+    else if (EQ_INFO[f] && (parts[2] === 'x' || parts[2] === 'y')) { const E = SYS && SYS.E; if (!B.equip[f]) B.equip[f] = { x: E ? E[f].x : 0, y: E ? E[f].y : 0 }; B.equip[f][parts[2]] = Math.round(nv); }
+    commit(); return;
+  }
   if (o === 'op') {
     const el2 = findOpening(sel && sel.id), r = el2 && P.building.rooms.find(q => q.id === el2.room); if (!el2 || !r) return;
     const nv = parseNum(el.value);
@@ -1830,7 +2189,7 @@ function heatLoadModal(nid) {
 
 // ---------------- help ----------------
 function showHelp() {
-  const keys = [['V', t('t_select')], ['L', t('t_pipe')], ['H', t('t_term')], ['K', t('t_source')], ['I', t('t_issue')], ['Shift / O', t('key_ortho')], ['0–9 + Enter', t('key_len')],
+  const keys = [['V', t('t_select')], ['L', t('t_pipe')], ['H', t('t_term')], ['K', t('t_source')], ['S', t('t_fixture')], ['I', t('t_issue')], ['Shift / O', t('key_ortho')], ['0–9 + Enter', t('key_len')],
     ['Enter / Esc / ' + t('key_dbl'), t('finish')], ['Del', t('delete')], ['F', t('fit')], ['Ctrl+Z / Ctrl+Y', t('undo') + ' / ' + t('redo')], ['Ctrl+S', t('m_save')]];
   let h = `<div class="help"><p>${esc(t('help_intro'))}</p><h3>${esc(t('help_start'))}</h3><ol>`;
   for (let i = 1; i <= 6; i++) h += `<li>${esc(t('help_s' + i))}</li>`;
@@ -1994,6 +2353,10 @@ function csvExport() {
   for (const r of b.rows) L.push([q(matName(r.mat)), q(r.size), r.n, N(r.len, 2)].join(';'));
   L.push('', q(t('bom_fit')));
   for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) L.push([q(t('f_' + k)), b.fit[k]].join(';'));
+  const sb = sysBom();
+  if (sb.lines.length) { L.push('', q(t('bom_sys')), [t('c_sys'), t('c_dim'), t('c_len') + ' [m]'].map(q).join(';')); for (const l of sb.lines) L.push([q(t('sy_' + l.sys)), q(l.label), N(l.len, 2)].join(';')); }
+  if (sb.comps.length) { L.push('', q(t('bom_comp')), [t('c_sys'), t('bom_dev'), t('c_count')].map(q).join(';')); for (const c of sb.comps) L.push([q(t('ly_' + c.sys)), q(c.txt), c.n].join(';')); }
+  for (const sec of sysSummary()) if (sec.rows.length) { L.push('', q(t(sec.key))); for (const [l, v] of sec.rows) L.push([q(l), q(v)].join(';')); }
   return '﻿' + L.join('\r\n') + '\r\n';
 }
 function dxfExport() {
@@ -2001,7 +2364,7 @@ function dxfExport() {
   const p = (c, v) => { L.push(String(c), String(v)); };
   const f = x => String(Math.round(x * 1000) / 1000);
   const ascii = s => String(s).replace(/[^\x20-\x7e]/g, ch => '\\U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
-  const layers = [['HZG_VL', 1], ['HZG_TEXT', 7], ['HZG_HK', 5], ['HZG_WE', 30]];
+  const layers = [['HZG_VL', 1], ['HZG_RL', 5], ['HZG_TEXT', 7], ['HZG_HK', 5], ['HZG_WE', 30], ['SAN_PWC', 3], ['SAN_PWH', 1], ['SAN_PWHC', 6], ['SAN_SW', 34], ['SAN_OBJ', 8], ['RLT_ZUL', 4], ['RLT_ABL', 40], ['RLT_AUL', 3], ['RLT_FOL', 42], ['TGA_TEXT', 7]];
   p(0, 'SECTION'); p(2, 'HEADER'); p(9, '$ACADVER'); p(1, 'AC1009'); p(9, '$DWGCODEPAGE'); p(3, 'ANSI_1252'); p(0, 'ENDSEC');
   p(0, 'SECTION'); p(2, 'TABLES');
   p(0, 'TABLE'); p(2, 'LTYPE'); p(70, 1); p(0, 'LTYPE'); p(2, 'CONTINUOUS'); p(70, 0); p(3, 'Solid line'); p(72, 65); p(73, 0); p(40, '0.0'); p(0, 'ENDTAB');
@@ -2015,6 +2378,7 @@ function dxfExport() {
   for (const s of Object.values(P.segs)) {
     const A = P.nodes[s.a], B = P.nodes[s.b];
     line('HZG_VL', A.x, A.y, B.x, B.y, A.z, B.z);
+    if (P.building.rooms.length) line('HZG_RL', A.x + 90, A.y - 90, B.x + 90, B.y - 90, A.z, B.z);
     const r = ok && RES.segs[s.id], len = Math.hypot(B.x - A.x, B.y - A.y);
     if (!r || len < 400) continue;
     let ang = Math.atan2(B.y - A.y, B.x - A.x) * 180 / Math.PI;
@@ -2038,6 +2402,25 @@ function dxfExport() {
       for (let i = 0; i < 4; i++) line('HZG_WE', c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]);
       text('HZG_WE', n.x + ux * 520, n.y + uy * 520, 120, n.name || n.id);
     }
+  }
+  // generated building services and sanitary fixtures
+  const DXL = { pwc: 'SAN_PWC', pwh: 'SAN_PWH', pwhc: 'SAN_PWHC', ww: 'SAN_SW', zul: 'RLT_ZUL', abl: 'RLT_ABL', aul: 'RLT_AUL', fol: 'RLT_FOL' };
+  if (SYS) for (const s of SYS.segs) {
+    line(DXL[s.sys], s.a[0], s.a[1], s.b[0], s.b[1], s.a[2], s.b[2]);
+    const len = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+    if (len >= 800 && s.label && (s.q || s.conn)) { let ang = Math.atan2(s.b[1] - s.a[1], s.b[0] - s.a[0]) * 180 / Math.PI; if (ang > 90 || ang <= -90) ang += 180; text('TGA_TEXT', (s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2 + 80, 80, `${SYS_ABBR[s.sys]} ${s.label}`, ang); }
+  }
+  for (const fx of P.building.fixtures || []) {
+    const T = FIXTURES[fx.type]; if (!T) continue;
+    const turned = fx.rot === 90 || fx.rot === 270, hw = (turned ? T.d : T.w) / 2, hd = (turned ? T.w : T.d) / 2;
+    const c = [[fx.x - hw, fx.y - hd], [fx.x + hw, fx.y - hd], [fx.x + hw, fx.y + hd], [fx.x - hw, fx.y + hd]];
+    for (let i = 0; i < 4; i++) line('SAN_OBJ', c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]);
+    text('SAN_OBJ', fx.x, fx.y, 70, fxName(fx.type));
+  }
+  if (SYS) for (const e of SYS.equip) if (EQ_KEY[e.kind] || e.kind === 'pit') {
+    const c = [[e.x - e.w / 2, e.y - (e.d || e.w) / 2], [e.x + e.w / 2, e.y - (e.d || e.w) / 2], [e.x + e.w / 2, e.y + (e.d || e.w) / 2], [e.x - e.w / 2, e.y + (e.d || e.w) / 2]];
+    for (let i = 0; i < 4; i++) line('TGA_TEXT', c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]);
+    text('TGA_TEXT', e.x, e.y, 90, e.label);
   }
   p(0, 'ENDSEC'); p(0, 'EOF');
   return L.join('\r\n') + '\r\n';
@@ -2105,6 +2488,10 @@ function reportBody() {
   for (const r of b.rows) h += `<tr><td>${esc(matName(r.mat))}</td><td>${esc(r.size)}</td><td>${fmt(r.n)}</td><td>${fmt(r.len, 2)} m</td></tr>`;
   for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) if (b.fit[k]) h += `<tr><td>${esc(t('f_' + k))}</td><td></td><td>${fmt(b.fit[k])}</td><td></td></tr>`;
   h += '</tbody></table>';
+  for (const sec of sysSummary()) if (sec.rows.length) { h += `<h2>${esc(t(sec.key))}</h2><table><tbody>`; for (const [l, v] of sec.rows) h += `<tr><td>${esc(l)}</td><td>${esc(v)}</td></tr>`; h += '</tbody></table>'; }
+  const sb = sysBom();
+  if (sb.lines.length) { h += `<h2>${esc(t('bom_sys'))}</h2><table><thead><tr><th>${esc(t('c_sys'))}</th><th>${esc(t('c_dim'))}</th><th>${esc(t('c_len'))}</th></tr></thead><tbody>`; for (const l of sb.lines) h += `<tr><td>${esc(t('sy_' + l.sys))}</td><td>${esc(l.label)}</td><td>${fmt(l.len, 1)} m</td></tr>`; h += '</tbody></table>'; }
+  if (sb.comps.length) { h += `<h2>${esc(t('bom_comp'))}</h2><table><thead><tr><th>${esc(t('c_sys'))}</th><th>${esc(t('bom_dev'))}</th><th>${esc(t('c_count'))}</th></tr></thead><tbody>`; for (const c of sb.comps) h += `<tr><td>${esc(t('ly_' + c.sys))}</td><td style="text-align:left;white-space:normal">${esc(c.txt)}</td><td>${fmt(c.n)}</td></tr>`; h += '</tbody></table>'; }
   if (P.issues.length) {
     h += `<h2>${esc(t('tab_iss'))}</h2><table><thead><tr><th>#</th><th>${esc(t('is_title'))}</th><th>${esc(t('is_status'))}</th><th>${esc(t('is_author'))}</th></tr></thead><tbody>`;
     P.issues.forEach((q, i) => { h += `<tr><td>${i + 1}</td><td style="text-align:left;white-space:normal">${esc(q.title)}${q.desc ? `<br><span class="note">${esc(q.desc)}</span>` : ''}</td><td>${esc(t(q.status === 'open' ? 'is_open' : 'is_closed'))}</td><td>${esc(q.author)}</td></tr>`; });
@@ -2302,6 +2689,7 @@ function act(a, el) {
     case 'matall': pushUndo(); for (const s of Object.values(P.segs)) { s.material = P.criteria.default_material; s.size = null; } commit(); toast(t('mat_done')); break;
     case 'delete': deleteSel(); break;
     case 'deselect': select(null); break;
+    case 'eqauto': if (sel && sel.t === 'eq') { pushUndo(); delete P.building.equip[sel.k]; commit(); } break;
     case 'heatload': if (sel && sel.t === 'n') heatLoadModal(sel.id); break;
     case 'uremove': P.underlay = null; uPath = null; uDirty = true; commit(); break;
     default: break;
@@ -2324,7 +2712,12 @@ $('#emptyDxf').onclick = () => act('dxfin');
 $('#labelSt').onclick = () => { opts.labels = !opts.labels; LS.set('otga_opts', JSON.stringify(opts)); $('#labelSt').classList.toggle('on', opts.labels); render(); };
 $('#colorSel').onchange = e => { opts.color = e.target.value; LS.set('otga_opts', JSON.stringify(opts)); updateLegend(); render(); if (V3) V3.invalidate(); };
 $('#snapSel').onchange = e => { pushUndo(); P.criteria.snap_mm = num(e.target.value, 0); commit(); };
-$('#lang').onchange = e => { lang = e.target.value; LS.set('otga_lang', lang); applyI18n(); updateLegend(); recalc(); updatePanel(); render(); };
+$('#lang').onchange = e => { lang = e.target.value; LS.set('otga_lang', lang); applyI18n(); fillFxType(); updateLegend(); recalc(); updatePanel(); render(); };
+function fillFxType() {
+  if (!FIXTURES[fxTool]) fxTool = 'wc';
+  $('#fxType').innerHTML = Object.keys(FIXTURES).map(k => `<option value="${k}"${k === fxTool ? ' selected' : ''}>${esc(fxName(k))}</option>`).join('');
+}
+$('#fxType').onchange = e => { fxTool = FIXTURES[e.target.value] ? e.target.value : 'wc'; LS.set('otga_fx', fxTool); };
 function updateLegend() {
   const lg = $('#legend');
   if (simOn) {
@@ -2461,6 +2854,7 @@ function setView(m) {
       model: () => ({ P, RES, COL, sel, index: RES && RES.ok ? RES.index : null, walls: opts.walls, BG, floorId,
         F: simFrame(), act: activeSegsOf(simFrame()), tempColor, windowSpots, wallSegs, simRooms: SIM ? SIM.rooms : [],
         WL, openingsOf, openingBox, matColor, xray: !!opts.xray, showRoof: !!opts.roof,
+        sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, rlOff: [90, -90],
         warnSegs: new Set(CLR.flatMap(c => [c.a, c.b])), colorOf: r => (opts.color === 'vel' && r ? velColor(r.v / P.criteria.v_max).match(/\d+/g).map(v => v / 255) : null) }),
       visible: () => viewMode !== '2d',
       pick: s => select(s),
@@ -2480,7 +2874,7 @@ $('#riserBtn').onclick = riserHere;
 
 // ---------------- start ----------------
 function init() {
-  applyI18n();
+  applyI18n(); fillFxType();
   $('#lang').value = lang;
   $('#labelSt').classList.toggle('on', !!opts.labels);
   $('#colorSel').value = opts.color === 'vel' ? 'vel' : 'system';
@@ -2488,7 +2882,13 @@ function init() {
   const saved = LS.get('otga_project');
   if (saved) {
     try {
-      P = fromFile(JSON.parse(saved));
+      const raw = JSON.parse(saved);
+      P = fromFile(raw);
+      // projects saved before 0.7 have no sanitary fixtures: the sample house gets them so the services appear
+      if (raw.building && !('fixtures' in raw.building)) {
+        const D = demoBuilding({}), same = D.rooms.length === P.building.rooms.length && D.rooms.every(r => P.building.rooms.some(q => q.id === r.id && q.x0 === r.x0 && q.y0 === r.y0 && q.x1 === r.x1 && q.y1 === r.y1));
+        if (same) { P.building.fixtures = D.fixtures; P.building.equip = D.equip; }
+      }
       const u = LS.get('otga_underlay');
       if (u) P.underlay = sanitizeUnderlay(JSON.parse(u));
     } catch (e) { P = null; }
@@ -2506,7 +2906,7 @@ function init() {
   setView(viewMode);
   requestAnimationFrame(() => { resize(); fit(); });
   if (first) { scheduleSave(); setTimeout(() => toast(t('welcome'), 5200), 400); }
-  window.__otga = { get P() { return P; }, get RES() { return RES; }, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
+  window.__otga = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }
 init();
 }

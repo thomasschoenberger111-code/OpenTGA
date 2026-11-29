@@ -70,8 +70,16 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #viewSw button{height:30px;min-width:44px;padding:0 10px;border:0;border-radius:7px;background:none;color:var(--sub);font-weight:600;font-size:13px}
 #viewSw button.on{background:var(--accent);color:var(--accent-ink)}
 #simBtn{border-left:1px solid var(--line)!important;border-radius:0 7px 7px 0}
-#floorSw{position:absolute;top:10px;left:10px;display:flex;flex-direction:column;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);z-index:2}
-#floorSw:empty{display:none}
+#leftSw{position:absolute;top:10px;left:10px;display:flex;flex-direction:column;gap:8px;z-index:2;pointer-events:none}
+#leftSw>*{pointer-events:auto}
+#floorSw,#sysSw{display:flex;flex-direction:column;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+#floorSw:empty,#sysSw:empty{display:none}
+#sysSw button{height:28px;padding:0 9px 0 7px;border:0;border-radius:7px;background:none;color:var(--sub);font-weight:600;font-size:12px;display:flex;align-items:center;gap:6px;text-align:left;white-space:nowrap}
+#sysSw button i{width:12px;height:12px;border-radius:3px;flex:none;opacity:.25;border:2px solid currentColor}
+#sysSw button.on{color:var(--ink)}#sysSw button.on i{opacity:1}
+#stage.v3d #leftSw{top:10px}
+@media (max-width:760px){#sysSw button span{display:none}#sysSw button{padding:0 7px;height:26px}}
+#drawbar .fxOnly{display:none}#drawbar.fx .fxOnly{display:flex}#drawbar.fx .pipeOnly{display:none}
 #v3tools{position:absolute;right:10px;top:56px;display:none;gap:6px;z-index:2}
 #stage.v3d #v3tools,#stage.vsplit #v3tools{display:flex}
 #v3tools .chip{box-shadow:var(--shadow);font-weight:600}
@@ -226,6 +234,7 @@ table.t td.w{color:var(--warn)}
   <button class="tool" data-tool="room" data-i18n-title="t_room"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="0.5"/><path d="M3.5 12h7v7"/></svg><span class="k">R</span></button>
   <button class="tool" data-tool="window" data-i18n-title="t_window"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4M17 12h4"/><rect x="7" y="9.5" width="10" height="5"/><path d="M7 12h10"/></svg><span class="k">W</span></button>
   <button class="tool" data-tool="door" data-i18n-title="t_door"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4V6"/><path d="M8 6a12 12 0 0 1 12 12" stroke-dasharray="2 2.4"/><path d="M8 20h12"/></svg><span class="k">D</span></button>
+  <button class="tool" data-tool="fixture" data-i18n-title="t_fixture"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="5" rx="1"/><path d="M7 8h10v2a5 5 0 0 1-5 5 5 5 0 0 1-5-5zM10 15l-1 6h6l-1-6"/></svg><span class="k">S</span></button>
   <button class="tool" data-tool="issue" data-i18n-title="t_issue"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-10.2A6 6 0 0 1 18 10.8C18 15.4 12 21 12 21z"/><path d="M12 8v3.2M12 13.6v.01"/></svg><span class="k">I</span></button>
   <hr>
   <button class="tool" id="delBtn" data-i18n-title="delete"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/></svg><span class="k">Del</span></button>
@@ -237,7 +246,7 @@ table.t td.w{color:var(--warn)}
   <canvas id="cv"></canvas>
   <canvas id="gl"></canvas>
   <div id="viewSw" role="group" aria-label="2D / 3D"><button data-view="2d">2D</button><button data-view="3d">3D</button><button data-view="split">2D | 3D</button><button id="simBtn" data-i18n="sim_btn"></button></div>
-  <div id="floorSw" role="group" aria-label="Floors"></div>
+  <div id="leftSw"><div id="floorSw" role="group" aria-label="Floors"></div><div id="sysSw" role="group" aria-label="Trades"></div></div>
   <div id="v3tools"><button class="chip" id="roofBtn" data-i18n="v3_roof"></button><button class="chip" id="xrayBtn" data-i18n="v3_xray"></button></div>
   <div id="simbar" hidden>
    <button class="chip" id="simPlay">▶</button>
@@ -247,11 +256,12 @@ table.t td.w{color:var(--warn)}
    <button class="chip" id="simClose" aria-label="Close">✕</button>
   </div>
   <div id="drawbar" hidden>
-   <label><span data-i18n="height"></span><input id="zIn" inputmode="decimal" autocomplete="off" title="Z mm"></label>
-   <button class="chip" id="riserBtn" data-i18n-title="riser">↕</button>
-   <label><span data-i18n="length"></span><input id="lenIn" inputmode="decimal" autocomplete="off" placeholder="mm"></label>
-   <button class="chip" id="orthoChip">90°</button>
-   <button class="chip pri" id="finishBtn" data-i18n="finish"></button>
+   <label class="pipeOnly"><span data-i18n="height"></span><input id="zIn" inputmode="decimal" autocomplete="off" title="Z mm"></label>
+   <button class="chip pipeOnly" id="riserBtn" data-i18n-title="riser">↕</button>
+   <label class="pipeOnly"><span data-i18n="length"></span><input id="lenIn" inputmode="decimal" autocomplete="off" placeholder="mm"></label>
+   <button class="chip pipeOnly" id="orthoChip">90°</button>
+   <button class="chip pri pipeOnly" id="finishBtn" data-i18n="finish"></button>
+   <label class="fxOnly"><span data-i18n="fx_type"></span><select id="fxType"></select></label>
   </div>
   <div id="empty" hidden>
    <h2 data-i18n="empty_h"></h2>
@@ -269,6 +279,7 @@ table.t td.w{color:var(--warn)}
    <button class="tab" data-tab="res" data-i18n="tab_res"></button>
    <button class="tab" data-tab="bom" data-i18n="tab_bom"></button>
    <button class="tab" data-tab="iss" data-i18n="tab_iss"></button>
+   <button class="tab" data-tab="sys" data-i18n="tab_sys"></button>
    <button class="tab" data-tab="sim" data-i18n="tab_sim"></button>
   </div>
   <div id="pane"></div>

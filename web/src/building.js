@@ -75,6 +75,8 @@ const DEFAULT_BUILDING = () => ({
   vent: { system: 'mech', hr: 0.8, n_inf: 0.1 },
   doors: [],
   found: { frost: 800, mesh: 'Q188A' },
+  fixtures: [], // sanitary fixtures {id, type, room, x, y, rot}
+  equip: { persons: 4, gen: 'hp' }, // plant positions (meter, store, buffer, mag, unit, shaft, vshaft, exit, outdoor) and options
 });
 
 const WALL_GAP = 400; // rooms closer than this (mm) are neighbours through a wall
@@ -492,6 +494,14 @@ function demoBuilding(names) {
   D('R1', 'N', 5000, 885, 2135); D('R2', 'N', 600, 885, 2135); D('R3', 'E', 1500, 885, 2135); D('R5', 'W', 1200, 760, 2135);
   D('R6', 'W', 1200, 885, 2135); D('R4', 'N', 2000, 1135, 2135, 'front');
   D('R7', 'N', 4800, 885, 2135); D('R8', 'N', 1200, 885, 2135); D('R9', 'E', 1500, 885, 2135); D('R11', 'W', 1500, 885, 2135);
+  // sanitary fixtures; rot = direction of the back side: 0 south (wall at lower y), 90 east, 180 north, 270 west
+  const X = (room, type, x, y, rot = 0) => B.fixtures.push({ id: 'S' + (B.fixtures.length + 1), type, room, x, y, rot });
+  X('R5', 'wc', 9000, 4370); X('R5', 'hwb', 10300, 4210);
+  X('R2', 'sp', 9000, 3600, 180); X('R2', 'gs', 9800, 3600, 180);
+  X('R6', 'wm', 8750, 6900);
+  X('R11', 'wc', 8900, 4370); X('R11', 'wt', 10000, 4260); X('R11', 'du', 11550, 4485); X('R11', 'bw', 10300, 8625, 180);
+  B.equip = { persons: 4, gen: 'hp', meter: { x: 11500, y: 8650 }, store: { x: 11300, y: 7350 }, buffer: { x: 10750, y: 6950 }, mag: { x: 9650, y: 6900 },
+    unit: { x: 8800, y: 8350 }, shaft: { x: 8400, y: 4350 }, vshaft: { x: 7700, y: 8650 }, exit: { x: 10500, y: 9000 }, outdoor: { x: 13300, y: 7600 } };
   return B;
 }
 // Distribute the total extract air over the supply rooms by floor area (balanced system)

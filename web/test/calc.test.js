@@ -166,3 +166,82 @@ test('quantities: concrete and reinforcement are plausible', () => {
   assert.ok(Q.concrete > 60 && Q.concrete < 100, String(Q.concrete));
   assert.ok(Q.rebar / Q.concrete > 20 && Q.rebar / Q.concrete < 60, 'kg/m3');
 });
+
+// ---------------- building services ----------------
+Object.assign(global, C, Bm);
+const S = require('../src/systems.js');
+function demoSystems(withHeating) {
+  const B = Bm.demoBuilding(NAMES), G = Bm.buildingGeometry(B), WL = Bm.wallLayout(B, G);
+  const P = { nodes: { N1: { id: 'N1', kind: 'source', x: 10000, y: 7800, z: 150, source_dp_pa: 5000, dp_fixed_pa: 0, demand_w: 0 } }, segs: {}, supply_temp_c: 55, return_temp_c: 45, criteria: C.DEFAULT_CRITERIA() };
+  let R = null;
+  if (withHeating) {
+    P.nodes.N2 = { id: 'N2', kind: 'terminal', x: 11750, y: 5200, z: 150, demand_w: 1500, dp_fixed_pa: 3000, source_dp_pa: 0 };
+    P.nodes.N3 = { id: 'N3', kind: 'junction', x: 11750, y: 7800, z: 150, demand_w: 0, dp_fixed_pa: 0, source_dp_pa: 0 };
+    P.segs.L1 = { id: 'L1', a: 'N1', b: 'N3', material: 'copper', size: null, zeta_extra: 0 };
+    P.segs.L2 = { id: 'L2', a: 'N3', b: 'N2', material: 'copper', size: null, zeta_extra: 0 };
+    R = C.solveNetwork(P);
+  }
+  return { B, P, R, out: S.buildSystems(P, B, G, WL, R) };
+}
+
+test('drinking water peak flow (DIN 1988-300, residential)', () => {
+  near(S.peakFlow(1.0, 0.15), 0.54, 1e-9, 'a*1^b - c');
+  assert.equal(S.peakFlow(0.07, 0.07), 0.07, 'single fixture: its own flow');
+  assert.ok(S.peakFlow(3, 0.15) < 3 && S.peakFlow(3, 0.15) > 0.8);
+  near(S.wasteFlow(8.8, 2.0), 2.0, 1e-12, 'largest DU governs');
+  near(S.wasteFlow(36, 2.0), 3.0, 1e-12, 'K sqrt(sum DU)');
+});
+
+test('orthogonal router connects every target with axis-parallel legs', () => {
+  const T = [[5000, 2000], [1000, 4000], [3000, -2500], [4000, 4000]].map(([x, y], i) => ({ x, y, ref: { i } }));
+  const pts = S.routeOrtho({ x: 0, y: 0 }, T);
+  for (const p of pts) if (p.parent >= 0) { const q = pts[p.parent]; assert.ok(Math.abs(p.x - q.x) < 0.5 || Math.abs(p.y - q.y) < 0.5, 'orthogonal'); }
+  for (let i = 0; i < T.length; i++) {
+    let j = pts.findIndex(p => p.ref && p.ref.i === i), n = 0;
+    assert.ok(j > 0, 'target in the tree');
+    while (pts[j].parent >= 0 && n++ < 100) j = pts[j].parent;
+    assert.equal(j, 0, 'reaches the root');
+  }
+  const acc = S.accumulate(pts, ref => ({ n: 1 }));
+  const rootEdges = pts.map((p, i) => i).filter(i => pts[i].parent === 0);
+  assert.equal(rootEdges.reduce((s, i) => s + (acc[i] ? acc[i].n : 0), 0), 4, 'loads summed to the root');
+});
+
+test('demo house: water, drainage with exit, ventilation and plant are generated', () => {
+  const { B, out } = demoSystems(true);
+  const fx = B.fixtures;
+  assert.ok(fx.length >= 8);
+  // every fixture has a waste connection and its cold/hot water connections
+  for (const f of fx) {
+    const F = S.FIXTURES[f.type];
+    const near2 = (sys) => out.segs.some(s => s.sys === sys && Math.hypot(s.a[0] - f.x, s.a[1] - f.y) < F.d && Math.abs(s.a[0] - s.b[0]) < 1 && Math.abs(s.a[1] - s.b[1]) < 1);
+    assert.ok(near2('ww'), 'waste ' + f.id);
+    assert.ok(near2('pwc'), 'cold ' + f.id);
+    if (F.h > 0) assert.ok(near2('pwh'), 'hot ' + f.id);
+  }
+  // drainage falls towards the outlet and leaves the building to the sewer
+  for (const s of out.segs.filter(q => q.sys === 'ww' && Math.hypot(q.a[0] - q.b[0], q.a[1] - q.b[1]) > 1)) assert.ok(s.a[2] >= s.b[2] - 0.01, 'slope');
+  const conn = out.segs.filter(q => q.sys === 'ww' && q.conn);
+  assert.ok(conn.length >= 2 && Math.max(...conn.map(q => q.b[1])) > 11000, 'outlet runs outside');
+  assert.ok(out.segs.some(q => q.stack && Math.max(q.a[2], q.b[2]) > 5500), 'stack vented above the roof');
+  assert.ok(out.drain.q >= 2.0 && out.drain.depth < -600);
+  // water: connection enters from outside, pressure is sufficient
+  assert.ok(out.segs.some(q => q.sys === 'pwc' && q.conn && Math.max(q.a[1], q.b[1]) > 10000));
+  assert.ok(out.water.reserve > 0.5 && out.water.reserve < 4, String(out.water.reserve));
+  assert.ok(out.water.circ && out.water.circ.L > 0);
+  // ventilation: balanced flows equal the extract air of the demo (kitchen 45, WC 25, bath 45)
+  near(out.vent.zul.q, 115, 1e-9); near(out.vent.abl.q, 115, 1e-9);
+  assert.equal(out.vent.nA, 3);
+  assert.ok(out.equip.some(e => e.kind === 'unit') && out.segs.some(q => q.sys === 'aul') && out.segs.some(q => q.sys === 'fol'));
+  // heating plant: expansion vessel covers the required nominal volume
+  assert.ok(out.heat.mag >= out.heat.Vn && out.heat.Vn > 3);
+  assert.equal(out.issues.length, 0);
+});
+
+test('building services stay valid without fixtures or ventilation', () => {
+  const { B, P } = demoSystems(false);
+  B.fixtures = []; B.vent.system = 'none';
+  const G = Bm.buildingGeometry(B), out = S.buildSystems(P, B, G, Bm.wallLayout(B, G), null);
+  assert.equal(out.segs.length, 0);
+  assert.equal(out.vent, null); assert.equal(out.drain, null);
+});

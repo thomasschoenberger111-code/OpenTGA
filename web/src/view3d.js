@@ -56,6 +56,7 @@ function View3D(canvas, host) {
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     const ext = (x, y, z) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; };
     for (const n of Object.values(P.nodes)) { ext(n.x, n.y, n.z || 0); ext(n.x, n.y, (n.z || 0) + 700); }
+    if (m.sys) for (const s of m.sys.segs) { ext(...s.a); ext(...s.b); }
     for (const r of B.rooms) { const f = roomFloor(r); ext(r.x0 - 400, r.y0 - 400, f.elev); ext(r.x1 + 400, r.y1 + 400, f.elev + f.height); }
     if (B.rooms.length) ext(x0, y0, -(B.found ? B.found.frost : 800));
     if (P.underlay && P.underlay.visible && P.underlay.bbox) { const b = P.underlay.bbox; ext(b[0], b[1], 0); ext(b[2], b[3], P.criteria.wall_h_mm || 2600); }
@@ -233,6 +234,51 @@ function View3D(canvas, host) {
         for (const [mt, d] of rl) { const ins = MATERIALS[mt] && MATERIALS[mt].l < 0.06; for (const rc of (ins ? L.outer : grow(L.F, L.Ds))) boxA(solid, [rc[0], rc[1], z, rc[2], rc[3], z + d], mc(mt)); z += d; }
       }
     });
+    // heating return line parallel to the supply line, generated building services, sanitary fixtures, plant
+    const LY = m.layers || {}, SC = m.SYSCOL || {}, sysOn = k => LY[k] !== false;
+    if (sysOn('hzg') && !F) {
+      const rlC = hex(SC.rl || '#2f6fd6'), o = m.rlOff || [90, -90];
+      for (const s of Object.values(P.segs)) {
+        const A = P.nodes[s.a], B2 = P.nodes[s.b];
+        if (Math.min(A.z || 0, B2.z || 0) > zCut || !rOf[s.id]) continue;
+        cyl(V(A.x + o[0], A.y + o[1], A.z || 0), V(B2.x + o[0], B2.y + o[1], B2.z || 0), rOf[s.id], rlC, 10);
+      }
+    }
+    const disc = (c, r, z, col, up) => { for (let i = 0; i < 20; i++) { const a0 = i / 20 * Math.PI * 2, a1 = (i + 1) / 20 * Math.PI * 2;
+      const p0 = V(c[0], c[1], z), p1 = V(c[0] + Math.cos(a0) * r, c[1] + Math.sin(a0) * r, z), p2 = V(c[0] + Math.cos(a1) * r, c[1] + Math.sin(a1) * r, z);
+      if (up) tri3(tri, p0, p1, p2, col); else tri3(tri, p0, p2, p1, col); } };
+    const tank = (x, y, z, r, h, col) => { cyl(V(x, y, z), V(x, y, z + h), r / 1000, col, 20); disc([x, y], r, z + h, col, true); disc([x, y], r, z, col, false); };
+    const SY = m.sys;
+    if (SY) {
+      const ends = {};
+      for (const s of SY.segs) {
+        if (!sysOn(m.layerOf[s.sys]) || Math.min(s.a[2], s.b[2]) > zCut) continue;
+        const col = hex(SC[s.sys] || '#888888'), r = Math.max(s.d / 2000, 0.007), duct = s.sys === 'zul' || s.sys === 'abl' || s.sys === 'aul' || s.sys === 'fol';
+        cyl(V(...s.a), V(...s.b), r, col, duct ? 16 : 10);
+        for (const q of [s.a, s.b]) { const k = q.map(Math.round).join(',') + s.sys; if (!ends[k] || ends[k][1] < r) ends[k] = [q, r, col]; }
+      }
+      for (const k in ends) { const [q, r, col] = ends[k]; sphere(V(...q), r * 1.02, col); }
+      for (const e of SY.equip) {
+        const cat = e.kind === 'zul' || e.kind === 'abl' || e.kind === 'grille' || e.kind === 'unit' ? 'lu' : e.kind === 'pit' ? 'aw' : e.kind === 'meter' || e.kind === 'store' ? 'tw' : 'hzg';
+        if (!sysOn(cat) || e.z > zCut) continue;
+        const isSel = sel && sel.t === 'eq' && sel.k === e.kind, col = isSel ? selC : hex(e.col);
+        if (e.shape === 'cyl') tank(e.x, e.y, e.z, e.w / 2, e.h, col);
+        else boxA(tri, [e.x - e.w / 2, e.y - e.d / 2, e.z, e.x + e.w / 2, e.y + e.d / 2, e.z + e.h], col);
+      }
+    }
+    for (const fx of (B.fixtures || [])) {
+      const T = m.FIXTURES && m.FIXTURES[fx.type], room = B.rooms.find(q => q.id === fx.room); if (!T || !room) continue;
+      const f = roomFloor(room); if (f.elev > zCut) continue;
+      const isSel = sel && sel.t === 'fx' && sel.id === fx.id, wc = isSel ? selC : [0.97, 0.97, 0.98], z = f.elev;
+      const turned = fx.rot === 90 || fx.rot === 270, hw = (turned ? T.d : T.w) / 2, hd = (turned ? T.w : T.d) / 2;
+      const r = fx.rot * Math.PI / 180, bx = Math.sin(r), by = -Math.cos(r);
+      const at = (back, w2, d2, z0, z1, col) => { const cx = fx.x + bx * back, cy = fx.y + by * back, a = turned ? d2 : w2, b = turned ? w2 : d2; boxA(tri, [cx - a, cy - b, z0, cx + a, cy + b, z1], col); };
+      if (fx.type === 'wc') { at(T.d / 2 - 90, T.w / 2, 90, z + 150, z + 950, wc); at(-60, T.w / 2 - 20, T.d / 2 - 110, z, z + 400, wc); }
+      else if (fx.type === 'du') { boxA(tri, [fx.x - hw, fx.y - hd, z, fx.x + hw, fx.y + hd, z + 60], wc); at(T.d / 2 - 30, 60, 30, z + 1000, z + 2100, [0.75, 0.77, 0.8]); }
+      else if (fx.type === 'bw') boxA(tri, [fx.x - hw, fx.y - hd, z, fx.x + hw, fx.y + hd, z + 600], wc);
+      else if (fx.type === 'gs' || fx.type === 'wm') boxA(tri, [fx.x - hw, fx.y - hd, z, fx.x + hw, fx.y + hd, z + T.ht], isSel ? selC : [0.88, 0.89, 0.9]);
+      else { at(0, T.w / 2, T.d / 2, z + T.ht - 180, z + T.ht, wc); at(T.d / 2 - 60, 90, 50, z + 400, z + T.ht - 180, [0.8, 0.8, 0.82]); }
+    }
     // terrain around the building (level -0.15 m)
     const L0 = flSorted.length && WLm[flSorted[0].id];
     if (L0) {
