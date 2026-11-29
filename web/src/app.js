@@ -2996,10 +2996,10 @@ function init() {
     try {
       const raw = JSON.parse(saved);
       P = fromFile(raw);
-      // projects saved before 0.7 have no sanitary fixtures: the sample house gets them so the services appear
-      if (raw.building && !('fixtures' in raw.building)) {
+      // the sample house saved by an older version is replaced by the current sample (installation zones, fixtures, plant)
+      if (raw.building && !(raw.building.equip && raw.building.equip.board)) {
         const D = demoBuilding({}), same = D.rooms.length === P.building.rooms.length && D.rooms.every(r => P.building.rooms.some(q => q.id === r.id && q.x0 === r.x0 && q.y0 === r.y0 && q.x1 === r.x1 && q.y1 === r.y1));
-        if (same) { P.building.fixtures = D.fixtures; P.building.equip = D.equip; }
+        if (same) P = demoProject();
       }
       const u = LS.get('otga_underlay');
       if (u) P.underlay = sanitizeUnderlay(JSON.parse(u));
