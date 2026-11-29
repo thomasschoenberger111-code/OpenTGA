@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenTGA</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a precise working tool for a building-services draftsman; quiet chrome, the drawing is the hero.
+   IDEA: the drafting sheet of a heating plan: grid paper, red supply lines, DIN radiator symbols.
+   PICTURE: the live plan canvas itself, filling the screen, with sizes and flows written on the pipes.
+   COLOUR and TYPE: paper white or graphite night; heating red for pipes, one clear blue for interaction; IBM Plex Sans, tabular numbers.
+   LAYOUT: CAD shell: tools left, canvas centre, properties and results right, status bottom; on phones tools at the bottom and a sheet for data. */
+:root{--bg:#ecebe6;--panel:#ffffff;--panel2:#f6f6f3;--ink:#16181d;--sub:#5b6270;--line:#d9d8d1;--accent:#1f63d6;--accent-ink:#fff;
+ --cv-bg:#fbfbf8;--cv-grid:#eeede8;--cv-grid2:#dddcd4;--pipe:#d42a3c;--under:#7d828c;--warn:#b86e00;--err:#c1121f;--ok:#1a7f37;--sel:#1f63d6;--shadow:0 6px 24px rgba(20,22,28,.14)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101215;--panel:#191c21;--panel2:#20242a;--ink:#e8eaef;--sub:#9aa2af;--line:#2b3038;--accent:#4c94ff;--accent-ink:#0b1220;
+ --cv-bg:#131519;--cv-grid:#1a1d22;--cv-grid2:#252931;--pipe:#ff5d63;--under:#69707c;--warn:#f0a43a;--err:#ff5a66;--ok:#43b65a;--sel:#4c94ff;--shadow:0 8px 30px rgba(0,0,0,.5)}}
+:root[data-theme=dark]{--bg:#101215;--panel:#191c21;--panel2:#20242a;--ink:#e8eaef;--sub:#9aa2af;--line:#2b3038;--accent:#4c94ff;--accent-ink:#0b1220;
+ --cv-bg:#131519;--cv-grid:#1a1d22;--cv-grid2:#252931;--pipe:#ff5d63;--under:#69707c;--warn:#f0a43a;--err:#ff5a66;--ok:#43b65a;--sel:#4c94ff;--shadow:0 8px 30px rgba(0,0,0,.5)}
+:root{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+#app{display:grid;height:100vh;height:100dvh;grid-template-columns:56px minmax(0,1fr) clamp(330px,27vw,410px);grid-template-rows:50px minmax(0,1fr) 30px;
+ grid-template-areas:"top top top" "tools stage side" "status status status"}
+
+/* top bar */
+#top{grid-area:top;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;margin-right:8px;white-space:nowrap}
+.brand b{font-weight:700;font-size:16px;letter-spacing:.2px}
+.brand .pn{color:var(--sub);max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.logo{width:26px;height:26px;flex:none}
+.tb{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 10px;border:1px solid transparent;background:none;border-radius:8px;white-space:nowrap}
+.tb:hover{background:var(--panel2)}
+.tb:disabled{opacity:.35;cursor:default;background:none}
+.tb.pri{background:var(--accent);color:var(--accent-ink)}
+.sp{flex:1}
+#lang{height:34px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 6px}
+
+/* tools */
+#tools{grid-area:tools;display:flex;flex-direction:column;gap:4px;padding:8px 6px;background:var(--panel);border-right:1px solid var(--line)}
+.tool{position:relative;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:10px;background:none;color:var(--ink)}
+.tool:hover{background:var(--panel2)}
+.tool.on{background:var(--accent);color:var(--accent-ink)}
+.tool .k{position:absolute;right:3px;bottom:1px;font-size:10px;opacity:.55}
+.tool .lb{display:none}
+#tools hr{width:30px;border:0;border-top:1px solid var(--line);margin:4px auto}
+#sheetBtn{display:none}
+
+/* stage */
+#stage{grid-area:stage;position:relative;overflow:hidden;background:var(--cv-bg);touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#cv.c-draw{cursor:crosshair}#cv.c-pan{cursor:grabbing}#cv.c-move{cursor:move}
+#drawbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);white-space:nowrap}
+#drawbar[hidden]{display:none}
+#drawbar label{display:flex;align-items:center;gap:6px;color:var(--sub)}
+#lenIn{width:92px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:0 8px;font-size:16px;text-align:right}
+.chip{height:34px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));padding:22px 22px 18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+#empty[hidden]{display:none}
+#empty h2{margin:0 0 8px;font-size:20px;line-height:1.2}
+#empty ol{margin:0 0 14px;padding-left:20px;color:var(--sub)}
+#empty .row{display:flex;gap:8px;flex-wrap:wrap}
+#legend{position:absolute;left:10px;bottom:10px;display:flex;gap:10px;align-items:center;padding:6px 10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:12px;color:var(--sub)}
+#legend[hidden]{display:none}
+#legend i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
+#toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);max-width:calc(100% - 24px);padding:9px 14px;border-radius:10px;background:var(--ink);color:var(--panel);font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+
+/* side panel */
+#side{grid-area:side;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);overflow:hidden}
+#summary{padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi span{display:block;font-size:12px;color:var(--sub)}
+.kpi b{display:block;font-size:19px;font-weight:600;line-height:1.2;white-space:nowrap}
+.kpi small{color:var(--sub);font-size:12px;white-space:nowrap}
+.issues{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.issues li{display:flex;gap:7px;align-items:flex-start;font-size:13px;line-height:1.35;cursor:pointer}
+.issues li::before{content:"";flex:none;width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--warn)}
+.issues li.err::before{background:var(--err)}
+.issues li.ok{cursor:default;color:var(--ok)}.issues li.ok::before{background:var(--ok)}
+.tabs{display:flex;gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--line)}
+.tab{flex:1;height:38px;border:0;background:none;border-bottom:2px solid transparent;color:var(--sub);font-weight:500}
+.tab.on{color:var(--ink);border-bottom-color:var(--accent)}
+#pane{flex:1;overflow:auto;padding:4px 14px 20px;overscroll-behavior:contain}
+#pane h3{font-size:12px;font-weight:600;color:var(--sub);margin:16px 0 6px;text-transform:none}
+#pane h2{font-size:17px;margin:12px 0 2px;line-height:1.25}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 164px;align-items:center;gap:8px;padding:3px 0}
+.f>span{color:var(--sub)}
+.f input[type=text],.f select{width:100%;height:34px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);padding:0 8px}
+.f input.num{text-align:right}
+.f .u{display:flex;align-items:center;gap:6px}.f .u em{font-style:normal;color:var(--sub);font-size:12px;width:46px;flex:none}
+.ro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.ro>span{color:var(--sub)}.ro>b{font-weight:600;text-align:right;white-space:nowrap}
+.ro.hl>b{color:var(--accent)}
+.note{font-size:12px;color:var(--sub);margin:8px 0}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.btn:hover{border-color:var(--sub)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--err)}
+.wlist{margin:6px 0;padding-left:18px;color:var(--warn);font-size:13px}
+table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+table.t th{font-weight:600;color:var(--sub);text-align:right;padding:6px 4px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:var(--panel)}
+table.t td{text-align:right;padding:5px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t tr[data-pick]{cursor:pointer}
+table.t tr[data-pick]:hover td{background:var(--panel2)}
+table.t tr.idx td{color:var(--accent);font-weight:600}
+table.t td.w{color:var(--warn)}
+.scroll{overflow-x:auto}
+
+/* status */
+#status{grid-area:status;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden}
+#status .st{height:24px;padding:0 8px;border:1px solid transparent;border-radius:6px;background:none;color:var(--sub);font-size:12px}
+#status .st.on{color:var(--accent);border-color:var(--accent)}
+#status select{height:24px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:12px;padding:0 4px}
+#coords{min-width:150px}
+
+/* menu + modal */
+.menu{position:fixed;z-index:20;min-width:240px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.menu[hidden]{display:none}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;height:38px;padding:0 10px;border:0;border-radius:8px;background:none;text-align:left}
+.menu button:hover{background:var(--panel2)}
+.menu button small{margin-left:auto;color:var(--sub)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
+#modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:rgba(10,12,16,.45)}
+#modal[hidden]{display:none}
+#modal .card{width:min(640px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;background:var(--panel);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+#modal header{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+#modal header h2{margin:0;font-size:18px;flex:1}
+#modal .body{padding:12px 16px 16px;overflow:auto}
+#modal .body textarea{width:100%;height:240px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace}
+#modal .foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line)}
+.kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;font-size:12px;text-align:center;background:var(--panel2)}
+.help h3{margin:14px 0 6px;font-size:14px}.help ol,.help ul{margin:0;padding-left:20px}.help li{margin:3px 0}
+.help table td{padding:3px 10px 3px 0}
+.hl-tbl input{width:100%;height:32px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);padding:0 6px;text-align:right}
+.hl-tbl td:first-child input{text-align:left}
+.hl-tbl td{padding:3px 3px}
+#printArea{display:none}
+
+@media (max-width:760px){
+ #app{grid-template-columns:minmax(0,1fr);grid-template-rows:50px minmax(0,1fr) 60px;grid-template-areas:"top" "stage" "tools"}
+ #status{display:none}
+ #tools{flex-direction:row;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line)}
+ #tools hr,.tool .k{display:none}
+ #sheetBtn{display:grid}
+ .tb .tx,.brand .pn{display:none}
+ #side{position:fixed;left:0;right:0;bottom:60px;z-index:10;height:min(62dvh,560px);border:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:var(--shadow);transform:translateY(calc(100% + 70px));transition:transform .22s ease}
+ #app.sheet #side{transform:none}
+ #drawbar{top:8px;gap:6px;padding:5px 6px}
+ #lenIn{width:76px}
+ .f{grid-template-columns:minmax(0,1fr) 140px}
+ .f input[type=text],.f select{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){#side,#toast{transition:none}}
+@media print{
+ body{overflow:visible;background:#fff;color:#000}
+ #app,#modal,.menu{display:none!important}
+ #printArea{display:block!important}
+}
+</style>
+</head>
+<body>
+<div id="app">
+ <header id="top">
+  <div class="brand">
+   <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="#1d2027"/><path d="M6 23h8V9h12" fill="none" stroke="#ff5d63" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="18" y="18" width="9" height="7" rx="1" fill="none" stroke="#e8eaef" stroke-width="1.8"/><circle cx="14" cy="9" r="2.4" fill="#e8eaef"/></svg>
+   <b>OpenTGA</b><span class="pn" id="pname"></span>
+  </div>
+  <button class="tb" id="fileBtn"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h6l2 2h8v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></svg><span class="tx" data-i18n="file"></span></button>
+  <button class="tb" id="undoBtn" data-i18n-title="undo"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button class="tb" id="redoBtn" data-i18n-title="redo"><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <div class="sp"></div>
+  <button class="tb pri" id="installBtn" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><span class="tx" data-i18n="install"></span></button>
+  <select id="lang" aria-label="Sprache / Язык / Language"><option value="de">DE</option><option value="ru">RU</option><option value="en">EN</option></select>
+  <button class="tb" id="helpBtn" data-i18n-title="help"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5v.01"/></svg></button>
+ </header>
+
+ <nav id="tools">
+  <button class="tool" data-tool="select" data-i18n-title="t_select"><svg class="i" viewBox="0 0 24 24"><path d="M6 3l12 7-5.5 1.6L10 17z"/></svg><span class="k">V</span></button>
+  <button class="tool" data-tool="pipe" data-i18n-title="t_pipe"><svg class="i" viewBox="0 0 24 24"><path d="M4 19h6V7h10"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="7" r="1.6"/></svg><span class="k">L</span></button>
+  <button class="tool" data-tool="term" data-i18n-title="t_term"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="9" rx="1"/><path d="M7.5 8v9M12 8v9M16.5 8v9"/></svg><span class="k">H</span></button>
+  <button class="tool" data-tool="source" data-i18n-title="t_source"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 7c2.5 2.8 3.5 4.5 3.5 6.3A3.5 3.5 0 0 1 12 17a3.5 3.5 0 0 1-3.5-3.7c0-1.4.8-2.6 1.8-3.4.1 1.3.7 2 1.4 2.3C11.3 10.6 11.5 8.7 12 7z"/></svg><span class="k">K</span></button>
+  <hr>
+  <button class="tool" id="delBtn" data-i18n-title="delete"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/></svg><span class="k">Del</span></button>
+  <button class="tool" id="fitBtn" data-i18n-title="fit"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="k">F</span></button>
+  <button class="tool" id="sheetBtn" data-i18n-title="panel"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 13h18M8 16.5h8"/></svg></button>
+ </nav>
+
+ <main id="stage">
+  <canvas id="cv"></canvas>
+  <div id="drawbar" hidden>
+   <label><span data-i18n="length"></span><input id="lenIn" inputmode="decimal" autocomplete="off" placeholder="mm"></label>
+   <button class="chip" id="orthoChip">90°</button>
+   <button class="chip pri" id="finishBtn" data-i18n="finish"></button>
+  </div>
+  <div id="empty" hidden>
+   <h2 data-i18n="empty_h"></h2>
+   <ol><li data-i18n="empty_1"></li><li data-i18n="empty_2"></li><li data-i18n="empty_3"></li><li data-i18n="empty_4"></li></ol>
+   <div class="row"><button class="btn pri" id="emptyDemo" data-i18n="load_demo"></button><button class="btn" id="emptyDxf" data-i18n="import_dxf"></button></div>
+  </div>
+  <div id="legend" hidden></div>
+  <div id="toast" role="status"></div>
+ </main>
+
+ <aside id="side">
+  <div id="summary"></div>
+  <div class="tabs" role="tablist">
+   <button class="tab on" data-tab="props" data-i18n="tab_props"></button>
+   <button class="tab" data-tab="res" data-i18n="tab_res"></button>
+   <button class="tab" data-tab="bom" data-i18n="tab_bom"></button>
+  </div>
+  <div id="pane"></div>
+ </aside>
+
+ <footer id="status">
+  <span id="coords"></span>
+  <span data-i18n="snap"></span>
+  <select id="snapSel"><option value="0">–</option><option value="10">10 mm</option><option value="50">50 mm</option><option value="100">100 mm</option><option value="250">250 mm</option><option value="500">500 mm</option></select>
+  <button class="st" id="orthoSt">Ortho 90°</button>
+  <button class="st on" id="labelSt" data-i18n="labels"></button>
+  <span data-i18n="colour"></span>
+  <select id="colorSel"><option value="system" data-i18n="col_system"></option><option value="vel" data-i18n="col_vel"></option></select>
+  <span class="sp"></span>
+  <span id="calcSt"></span>
+ </footer>
+</div>
+
+<div class="menu" id="fileMenu" hidden>
+ <button data-act="new"><span data-i18n="m_new"></span></button>
+ <button data-act="demo"><span data-i18n="load_demo"></span></button>
+ <button data-act="open"><span data-i18n="m_open"></span><small>Ctrl+O</small></button>
+ <button data-act="save"><span data-i18n="m_save"></span><small>Ctrl+S</small></button>
+ <hr>
+ <button data-act="dxfin"><span data-i18n="import_dxf"></span></button>
+ <hr>
+ <button data-act="dxf"><span data-i18n="m_dxf"></span></button>
+ <button data-act="csv"><span data-i18n="m_csv"></span></button>
+ <button data-act="report"><span data-i18n="m_report"></span></button>
+ <button data-act="print" id="printItem"><span data-i18n="m_print"></span></button>
+</div>
+
+<div id="modal" hidden role="dialog" aria-modal="true"><div class="card"><header><h2 id="mTitle"></h2><button class="tb" id="mClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="body" id="mBody"></div><div class="foot" id="mFoot"></div></div></div>
+<input type="file" id="fileIn" accept=".json,.dxf,application/json" hidden>
+<div id="printArea"></div>

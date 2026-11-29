@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Built app is up to date
+        run: python web/build.py --check
+      - name: Web app tests
+        run: node --test web/test/calc.test.js
+      - name: Python core tests (incl. JS/Python parity)
+        run: |
+          pip install pytest
+          pip install -e .
+          python -m pytest -q

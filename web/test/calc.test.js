@@ -1,0 +1,74 @@
+// Unit tests for the web app's calculation core:  node --test web/test/calc.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const C = require('../src/calc.js');
+
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''} ${a} != ${b} ± ${tol}`);
+
+test('water properties match reference values', () => {
+  near(C.waterAt(20).rho, 998.21, 0.1, 'rho 20');
+  near(C.waterAt(60).rho, 983.2, 0.2, 'rho 60');
+  near(C.waterAt(20).mu, 1.002e-3, 1e-5, 'mu 20');
+});
+
+test('friction factor: laminar and Moody reference', () => {
+  near(C.frictionFactor(1000, 0.02, 1e-5), 0.064, 1e-12, 'laminar');
+  near(C.frictionFactor(1e5, 0.1, 0.0001), 0.0222, 0.0003, 'Re 1e5, eps/d 1e-3');
+});
+
+test('catalog sizes are sorted by inner diameter', () => {
+  for (const m of Object.keys(C.CATALOG)) {
+    const s = C.catalogSizes(m);
+    for (let i = 1; i < s.length; i++) assert.ok(s[i].d_inner > s[i - 1].d_inner, m);
+  }
+});
+
+function net(nodes, segs) {
+  const P = { supply_temp_c: 70, return_temp_c: 55, criteria: C.DEFAULT_CRITERIA(), nodes: {}, segs: {} };
+  for (const [id, x, y, kind, q] of nodes) P.nodes[id] = { id, x, y, z: 0, kind: kind || 'junction', name: id, demand_w: q || 0, dp_fixed_pa: q ? 3000 : 0, source_dp_pa: 0 };
+  segs.forEach(([a, b], i) => { P.segs['S' + i] = { id: 'S' + i, a, b, material: 'copper', size: null, zeta_extra: 0 }; });
+  return P;
+}
+const tee = () => net([['K', 0, 0, 'source'], ['J', 3000, 0], ['A', 6000, 0, 'terminal', 1500], ['B', 3000, 2000, 'terminal', 800]],
+  [['K', 'J'], ['J', 'A'], ['J', 'B']]);
+
+test('flow conservation and balancing', () => {
+  const P = tee(), R = C.solveNetwork(P);
+  assert.equal(R.ok, true);
+  const w = C.waterAt(62.5);
+  near(R.flowKgS, 2300 / (w.cp * 15), 1e-12, 'total flow');
+  near(R.segs.S0.m, R.segs.S1.m + R.segs.S2.m, 1e-12, 'tee');
+  assert.equal(R.terms[R.index].excess, 0);
+  for (const t of Object.values(R.terms)) assert.ok(t.excess >= 0);
+  near(R.segs.S1.zeta, 0.4, 1e-12, 'tee straight');
+  near(R.segs.S2.zeta, 1.3, 1e-12, 'tee branch');
+});
+
+test('sizing respects the criteria', () => {
+  const R = C.solveNetwork(tee());
+  for (const r of Object.values(R.segs)) { assert.ok(r.v <= 0.7); assert.ok(r.r <= 150); assert.ok(r.d_inner >= 12); }
+});
+
+test('modelling problems are reported, not thrown', () => {
+  const noSrc = tee(); noSrc.nodes.K.kind = 'junction';
+  assert.deepEqual(C.solveNetwork(noSrc).issues.map(i => i.k), ['iss_nosource']);
+  const loop = tee(); loop.segs.X = { id: 'X', a: 'A', b: 'B', material: 'copper', size: null, zeta_extra: 0 };
+  assert.equal(C.solveNetwork(loop).issues[0].k, 'iss_loop');
+  const orphan = tee(); orphan.nodes.O = { id: 'O', x: 9e3, y: 9e3, z: 0, kind: 'junction', demand_w: 0 };
+  const R = C.solveNetwork(orphan);
+  assert.equal(R.ok, true);
+  assert.ok(R.issues.some(i => i.k === 'iss_unreach'));
+});
+
+test('fittings are counted from topology', () => {
+  const P = net([['K', 0, 0, 'source'], ['E', 0, 3000], ['T', 4000, 3000, 'terminal', 900]], [['K', 'E'], ['E', 'T']]);
+  const f = C.countFittings(P, () => '15x1');
+  assert.deepEqual(f, { elbow_90: 1, elbow_45: 0, tee: 0, cross: 0, reducer: 0 });
+});
+
+test('simplified heat load: hand calculation', () => {
+  const r = C.heatLoadSimple({ area: 20, height: 2.5, ti: 20, te: -12, n: 0.5, dU: 0.05,
+    comps: [{ a: 10, u: 0.3, f: 1 }, { a: 2, u: 1.3, f: 1 }] });
+  near(r.phiT, 198.4, 1e-9, 'transmission');
+  near(r.phiV, 272, 1e-9, 'ventilation');
+});

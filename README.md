@@ -1,0 +1,88 @@
+# OpenTGA
+
+**Freie Software für die Planung und Berechnung der Haustechnik (TGA).**
+Rohrnetz zeichnen, Dimensionen, Druckverluste, Pumpe und hydraulischen Abgleich sofort berechnen. Läuft im Browser, ohne Installation.
+
+[Deutsch](#deutsch) · [Русский](#русский) · [English](#english)
+
+---
+
+## Deutsch
+
+### Programm starten
+1. [`OpenTGA.html`](OpenTGA.html) herunterladen (Button „Download raw file“).
+2. Doppelklick: die Datei öffnet sich im Browser. Kein Internet und keine Installation nötig.
+
+### Was es kann (Version 0.2)
+- **Zeichnen:** Wärmeerzeuger, Leitungen, Heizkörper. Abzweige mit T-Stück entstehen automatisch. Raster, Ortho 90°, Länge per Tastatur, Rückgängig/Wiederholen.
+- **Grundriss als Hintergrund:** DXF des Architekten importieren (Linien, Polylinien, Blöcke, Texte).
+- **Berechnung bei jeder Änderung:** Rohrdimensionierung, Geschwindigkeit, Druckgefälle R, Einzelwiderstände, ungünstigster Kreis, Pumpe (Volumenstrom, Förderhöhe), Drosselung je Heizkörper (hydraulischer Abgleich).
+- **Stückliste:** Rohrlängen je Dimension, Bögen, T-Stücke, Reduzierungen.
+- **Raum-Heizlast** (vereinfacht) direkt am Heizkörper.
+- **Export:** Projekt (.json), Plan als DXF in Originalkoordinaten, Tabellen als CSV (Excel), Bericht (HTML/PDF).
+- Oberfläche Deutsch, Russisch, Englisch; Desktop und Handy; heller und dunkler Modus.
+
+### Grenzen dieser Version
+Nur verzweigte Zweirohr-Heizungsnetze (keine Ringe). ζ-Werte, Heizlast und Rohrmaße sind Richtwerte: **vor dem Einsatz in echten Projekten prüfen.** DWG wird nicht direkt gelesen, bitte als DXF speichern. Plan: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+---
+
+## Русский
+
+### Как запустить
+1. Скачайте [`OpenTGA.html`](OpenTGA.html) (кнопка «Download raw file»).
+2. Откройте двойным щелчком: программа запустится в браузере. Интернет и установка не нужны.
+
+### Возможности (версия 0.2)
+- **Черчение:** теплогенератор, трубы, радиаторы; тройники на ответвлениях создаются сами; сетка, режим 90°, ввод длины с клавиатуры, отмена и повтор.
+- **План-подложка:** импорт DXF архитектора (линии, полилинии, блоки, тексты).
+- **Расчёт при каждом изменении:** подбор диаметров, скорость, удельные потери R, местные сопротивления, диктующее кольцо, насос (расход и напор), дросселирование на каждом радиаторе (гидравлическая увязка).
+- **Спецификация:** длины труб по размерам, отводы, тройники, переходы.
+- **Теплопотери помещения** (упрощённо) прямо у радиатора.
+- **Экспорт:** проект (.json), план в DXF в исходных координатах, таблицы в CSV (Excel), отчёт (HTML/PDF).
+- Интерфейс на немецком, русском и английском; компьютер и телефон; светлая и тёмная тема.
+
+### Ограничения
+Только тупиковые двухтрубные системы отопления (без колец). Значения ζ, теплопотери и размеры труб ориентировочные: **проверяйте перед реальными проектами.** DWG напрямую не читается, сохраните как DXF.
+
+---
+
+## English
+
+### Run it
+Download [`OpenTGA.html`](OpenTGA.html) and open it in any browser. No installation, works offline.
+
+### Features (version 0.2)
+Draw heat source, pipes and radiators (tees on branches are automatic); import an architect’s DXF as a background; live pipe sizing, pressure losses, index circuit, pump duty and per-radiator balancing; bill of materials; simplified room heat load; export to project JSON, DXF in the plan’s original coordinates, CSV and an HTML/PDF report. UI in German, Russian and English.
+
+### Limits
+Branched two-pipe heating networks only (no loops). ζ values, heat loads and pipe dimensions are typical values: **verify before using results on real projects.**
+
+---
+
+## Für Entwickler · Для разработчиков · For developers
+
+```
+OpenTGA.html          fertige App (wird aus web/src gebaut)
+web/src/              App-Quellen: head.html, calc.js, i18n.js, app.js
+web/build.py          baut OpenTGA.html
+web/test/             Node-Tests des Rechenkerns der App
+src/opentga/          Python-Kern: Modell, Hydraulik, Katalog, DXF/JSON
+tests/                pytest, inkl. Vergleich App (JS) ↔ Python
+docs/                 Architektur, Entscheidungen, Roadmap
+```
+
+```bash
+python web/build.py                       # App bauen
+node --test web/test/calc.test.js         # Tests der App
+pip install -e . && python -m pytest      # Python-Kern + Paritätstest JS ↔ Python
+python -m opentga calc projekt.opentga.json   # Projektdatei der App mit Python rechnen
+```
+
+Projektdateien der App und des Python-Kerns haben dasselbe Format. Ein Test stellt sicher, dass beide exakt dieselben Ergebnisse liefern.
+
+Beiträge sind willkommen: Issue eröffnen oder Pull Request schicken. Jede neue Berechnung braucht einen Test gegen ein Rechenbeispiel aus der Norm oder eine unabhängige Rechnung.
+
+## Lizenz · Лицензия · License
+
+Noch nicht festgelegt: das Repository ist während der Entwicklung privat. Optionen siehe [`docs/DECISIONS.md`](docs/DECISIONS.md) (ADR-9).

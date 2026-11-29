@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opentga"
+version = "0.2.0"
+description = "Open-source building services (TGA/MEP) design and calculation core"
+requires-python = ">=3.10"
+dependencies = []            # the core has zero runtime dependencies on purpose
+
+[project.optional-dependencies]
+dxf = ["ezdxf"]              # richer DXF export (planned)
+ifc = ["ifcopenshell"]       # IFC import/export (planned)
+fluids = ["CoolProp"]        # glycol mixtures, refrigerants (planned)
+dev = ["pytest"]
+
+[project.scripts]
+opentga = "opentga.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
