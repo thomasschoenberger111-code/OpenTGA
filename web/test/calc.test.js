@@ -98,3 +98,44 @@ test('clearance check finds pipes that are too close', () => {
   P.criteria.insulation = 'none';
   assert.ok(!C.clearanceCheck(P, R).some(h => [h.a, h.b].sort().join() === 'S1,S3'));
 });
+
+// ---------------- building model and simulation ----------------
+const Bm = require('../src/building.js');
+const NAMES = { eg: 'EG', og: 'OG', living: 'Wohnen', kitchen: 'Küche', office: 'Arbeiten', hall: 'Flur', wc: 'WC', tech: 'Technik', sleep: 'Schlafen', kid1: 'Kind 1', kid2: 'Kind 2', bath: 'Bad' };
+
+test('U-value from layers (DIN EN ISO 6946), hand calculation', () => {
+  const u = Bm.consU('ext_wall', { layers: [['plaster_gypsum', 15], ['sand_lime', 175], ['eps', 160], ['plaster_lime', 10]] });
+  const R = 0.13 + 0.015 / 0.51 + 0.175 / 0.99 + 0.16 / 0.035 + 0.01 / 1.0 + 0.04;
+  near(u.R, R, 1e-12, 'R_T'); near(u.U, 1 / R, 1e-12, 'U');
+});
+
+test('room geometry: exterior walls, neighbours, ground and roof', () => {
+  const B = Bm.demoBuilding(NAMES), G = Bm.buildingGeometry(B);
+  const living = G.R1, bath = G.R11;
+  near(living.ext.S, 6.8, 1e-9, 'living south'); near(living.ext.W, 3.9, 1e-9, 'living west');
+  near(living.ext.N, 0, 1e-9, 'living north is interior (junction gap ignored)');
+  near(living.ground, living.A, 1e-9, 'ground floor on soil'); near(living.roof, 0, 1e-9, 'covered by upper floor');
+  near(bath.roof, bath.A, 1e-9, 'top floor under roof');
+  assert.ok(living.nb.some(n => n.id === 'R2' && n.kind === 'wall'));
+});
+
+test('air flows are balanced: what enters every room also leaves it', () => {
+  const B = Bm.demoBuilding(NAMES), G = Bm.buildingGeometry(B), A = Bm.airflowNetwork(B, G);
+  for (const r of B.rooms) {
+    const inn = (r.sup || 0) + A.flows.filter(f => f.to === r.id).reduce((s, f) => s + f.q, 0);
+    const out = (r.ext || 0) + A.flows.filter(f => f.from === r.id).reduce((s, f) => s + f.q, 0) + Math.max(0, A.out.find(o => o.id === r.id).q);
+    near(inn + Math.max(0, -A.out.find(o => o.id === r.id).q), out, 0.5, r.name);
+  }
+});
+
+test('simulation on the design day holds the set temperatures with radiators sized to the heat load', () => {
+  const B = Bm.demoBuilding(NAMES), G = Bm.buildingGeometry(B), HL = Bm.roomHeatLoads(B, G, Bm.airflowNetwork(B, G));
+  const P = { supply_temp_c: 55, return_temp_c: 45, nodes: {}, segs: {} };
+  for (const r of B.rooms) { if (r.role === 'none') continue; const f = B.floors.find(q => q.id === r.floor); P.nodes['T' + r.id] = { id: 'T' + r.id, kind: 'terminal', x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, z: f.elev + 150, demand_w: HL.rooms[r.id].total }; }
+  const S = Bm.simulate(P, B, { scenario: 'design', days: 1 }), last = S.frames[S.frames.length - 1];
+  B.rooms.forEach((r, i) => { if (r.role !== 'none') assert.ok(Math.abs(last.Ta[i] - r.ti) < 1.0, `${r.name}: ${last.Ta[i]} vs ${r.ti}`); });
+  // without heating the house cools down
+  for (const n of Object.values(P.nodes)) n.demand_w = 0;
+  const cold = Bm.simulate(P, B, { scenario: 'warmup', days: 1 });
+  assert.ok(cold.frames[cold.frames.length - 1].Ta.every(v => v < 12));
+});

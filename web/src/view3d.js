@@ -47,11 +47,16 @@ function View3D(canvas, host) {
     dirty = false;
     for (const k in bufs) if (bufs[k]) { gl.deleteBuffer(bufs[k].b); bufs[k] = null; }
     const m = host.model(), P = m.P, R = m.RES, C = m.COL, sel = m.sel, warnSegs = m.warnSegs || new Set();
+    const B = P.building, rgbOf = str => str.match(/[\d.]+/g).slice(0, 3).map(v => v / 255), F = m.F;
+    const flSorted = [...B.floors].sort((a, b) => a.elev - b.elev), act = flSorted.find(f => f.id === m.floorId) || flSorted[0];
+    const zCut = act === flSorted[flSorted.length - 1] ? Infinity : act.elev + act.height - 1; // cut-away above the active floor
+    const roomFloor = r => B.floors.find(f => f.id === r.floor) || flSorted[0];
     const tri = [], wall = [], line = [];
     // centre
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     const ext = (x, y, z) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; };
     for (const n of Object.values(P.nodes)) { ext(n.x, n.y, n.z || 0); ext(n.x, n.y, (n.z || 0) + 700); }
+    for (const r of B.rooms) { const f = roomFloor(r); ext(r.x0, r.y0, f.elev); ext(r.x1, r.y1, f.elev + f.height); }
     if (P.underlay && P.underlay.visible && P.underlay.bbox) { const b = P.underlay.bbox; ext(b[0], b[1], 0); ext(b[2], b[3], P.criteria.wall_h_mm || 2600); }
     if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; z0 = 0; x1 = 10000; y1 = 8000; z1 = 2600; }
     center = [(x0 + x1) / 2000, (y0 + y1) / 2000, (z0 + z1) / 2000];
@@ -101,16 +106,19 @@ function View3D(canvas, host) {
     for (const s of Object.values(P.segs)) { adj[s.a].push(s); adj[s.b].push(s); }
     const rOf = {};
     for (const s of Object.values(P.segs)) {
+      if (Math.min(P.nodes[s.a].z || 0, P.nodes[s.b].z || 0) > zCut) continue;
       const r = R && R.ok ? R.segs[s.id] : null;
       // outer radius incl. insulation, true to scale (the same value the clearance check uses)
       const rad = Math.max(pipeOuterRadius(P, R, s.id) / 1000, 0.006);
       rOf[s.id] = rad;
       const A = P.nodes[s.a], B = P.nodes[s.b];
       const isSel = sel && sel.t === 's' && sel.id === s.id;
-      const col = isSel ? selC : warnSegs.has(s.id) ? warnC : (R && R.ok && !r) ? subC : ((m.colorOf && m.colorOf(r)) || pipeC);
+      const simC = F && F.Ts != null ? (m.act.has(s.id) ? rgbOf(m.tempColor(F.Ts, 20, 60)) : [0.47, 0.59, 0.7]) : null;
+      const col = isSel ? selC : warnSegs.has(s.id) ? warnC : (R && R.ok && !r) ? subC : (simC || (m.colorOf && m.colorOf(r)) || pipeC);
       cyl(V(A.x, A.y, A.z || 0), V(B.x, B.y, B.z || 0), rad, col);
     }
     for (const n of Object.values(P.nodes)) {
+      if ((n.z || 0) > zCut) continue;
       const segs = adj[n.id];
       if (n.kind === 'junction' && segs.length >= 2) {
         const r = Math.max(...segs.map(s => rOf[s.id])) * 1.04;
@@ -123,16 +131,37 @@ function View3D(canvas, host) {
       const isSel = sel && sel.t === 'n' && sel.id === n.id;
       if (n.kind === 'terminal') {
         const len = Math.max(400, Math.min(1800, (n.demand_w || 1000) / 1600 * 1000));
-        box(n.x, n.y, (n.z || 0), ux, uy, len, 100, 600, isSel ? selC : (m.index === n.id ? hex(C.accent) : [0.93, 0.93, 0.9]));
+        const fr = F && F.rad.find(q => q.id === n.id);
+        const rc = fr && F.Ts != null && fr.Q > 5 ? rgbOf(m.tempColor((F.Ts + fr.Tr) / 2, 20, 60)) : (m.index === n.id && !F ? hex(C.accent) : [0.93, 0.93, 0.9]);
+        box(n.x, n.y, (n.z || 0), ux, uy, len, 100, 600, isSel ? selC : rc);
       } else if (n.kind === 'source') {
         box(n.x - ux * 300, n.y - uy * 300, Math.max(0, (n.z || 0) - 150), ux, uy, 600, 600, 900, isSel ? selC : [0.85, 0.3, 0.3]);
       }
     }
-    // plan lines on the floor, walls (optional)
+    // building: floor slabs coloured by temperature, exterior walls, windows, room outlines
+    const wallC = [0.86, 0.78, 0.66], glassC = [0.55, 0.75, 0.92];
+    for (const r of B.rooms) {
+      const f = roomFloor(r); if (f.elev > zCut) continue;
+      const z = f.elev + 4, i = F ? m.simRooms.indexOf(r.id) : -1;
+      const isSel = sel && sel.t === 'r' && sel.id === r.id;
+      const fc = isSel ? selC : F && i >= 0 ? rgbOf(m.tempColor(F.Ta[i], 14, 26)) : (f.id === act.id ? [0.92, 0.91, 0.88] : [0.85, 0.85, 0.83]);
+      quad(tri, V(r.x0, r.y0, z), V(r.x1, r.y0, z), V(r.x1, r.y1, z), V(r.x0, r.y1, z), fc);
+      const lc = hex(C.sub), zl = f.elev + 6;
+      [[r.x0, r.y0, r.x1, r.y0], [r.x1, r.y0, r.x1, r.y1], [r.x1, r.y1, r.x0, r.y1], [r.x0, r.y1, r.x0, r.y0]].forEach(([a, b, c2, d]) => { push(line, V(a, b, zl), [0, 0, 1], lc); push(line, V(c2, d, zl), [0, 0, 1], lc); });
+      if (m.walls) {
+        for (const [, ax, ay, bx, by] of m.wallSegs(r)) quad(wall, V(ax, ay, f.elev), V(bx, by, f.elev), V(bx, by, f.elev + f.height), V(ax, ay, f.elev + f.height), wallC);
+        for (const ws of m.windowSpots(r)) {
+          const tall = ws.w.h > 1900, z0 = f.elev + (tall ? 0 : 900), z1 = Math.min(f.elev + f.height - 150, z0 + ws.w.h);
+          const off = 25, ox = ws.sd === 'W' ? -off : ws.sd === 'E' ? off : 0, oy = ws.sd === 'S' ? -off : ws.sd === 'N' ? off : 0;
+          for (const k of [1, -1]) quad(wall, V(ws.x0 + ox * k, ws.y0 + oy * k, z0), V(ws.x1 + ox * k, ws.y1 + oy * k, z0), V(ws.x1 + ox * k, ws.y1 + oy * k, z1), V(ws.x0 + ox * k, ws.y0 + oy * k, z1), glassC);
+        }
+      }
+    }
+    // plan lines on the floor, walls from the DXF only when there is no room model
     const u = P.underlay, uc = hex(C.under);
     if (u && u.visible) {
       const wallH = P.criteria.wall_h_mm || 2600, wc = [0.86, 0.78, 0.66];
-      const walls = m.walls && u.polys.reduce((s, a) => s + a.length / 2, 0) < 30000;
+      const walls = m.walls && !B.rooms.length && u.polys.reduce((s, a) => s + a.length / 2, 0) < 30000;
       for (const a of u.polys) for (let i = 2; i < a.length; i += 2) {
         const p = V(a[i - 2], a[i - 1], 0), q = V(a[i], a[i + 1], 0);
         push(line, p, [0, 0, 1], uc); push(line, q, [0, 0, 1], uc);

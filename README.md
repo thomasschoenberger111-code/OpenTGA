@@ -13,7 +13,7 @@ Rohrnetz zeichnen, Dimensionen, Druckverluste, Pumpe und hydraulischen Abgleich 
 1. [`OpenTGA.html`](OpenTGA.html) herunterladen (Button „Download raw file“).
 2. Doppelklick: die Datei öffnet sich im Browser. Kein Internet und keine Installation nötig.
 
-### Was es kann (Version 0.4)
+### Was es kann (Version 0.5)
 - **Zeichnen:** Wärmeerzeuger, Leitungen, Heizkörper. Abzweige mit T-Stück entstehen automatisch. Raster, Ortho 90°, Länge per Tastatur, Rückgängig/Wiederholen.
 - **Grundriss als Hintergrund:** DXF des Architekten importieren (Linien, Polylinien, Blöcke, Texte).
 - **Berechnung bei jeder Änderung:** Rohrdimensionierung, Geschwindigkeit, Druckgefälle R, Einzelwiderstände, ungünstigster Kreis, Pumpe (Volumenstrom, Förderhöhe), Drosselung je Heizkörper (hydraulischer Abgleich).
@@ -21,13 +21,17 @@ Rohrnetz zeichnen, Dimensionen, Druckverluste, Pumpe und hydraulischen Abgleich 
 - **Raum-Heizlast** (vereinfacht) direkt am Heizkörper.
 - **Projektdaten und Assistent** für neue Projekte (Temperaturen, Material, Norm-Außentemperatur).
 - **Hinweise im Plan** mit Status, Export als **BCF 2.1** (BIMcollab, Solibri, Revit …).
+- **Gebäudemodell:** Standort (θe, Jahresmittel), Geschosse, Räume, Fenster, Bauteile aus Schichten mit λ → U-Wert nach DIN EN ISO 6946.
+- **Heizlast je Raum aus der Geometrie** (Außenwände, Fenster, Wärmebrücken, Erdreich, Dach, Nachbarräume, Lüftung); Heizkörper werden automatisch dem Raum zugeordnet und ausgelegt.
+- **Lüftung** mit Zu-/Abluft, Wärmerückgewinnung und Luftströmen zwischen Räumen und über die Treppe.
+- **Simulation im Zeitverlauf:** Raumtemperaturen, Thermostatventile, Heizkurve, Wetter, Sonne, Nachtabsenkung; Zeitregler, Abspielen, Wärmebild in 2D und 3D, Diagramm.
 - **3D-Ansicht** neben dem 2D-Plan: Rohre mit Dämmung im echten Maßstab, Heizkörper, Wärmeerzeuger, Wände aus dem Grundriss. **Verlegehöhen und Steigleitungen** beim Zeichnen.
 - **Regeln an der Geometrie:** Dämmdicke nach GEG Anlage 8, Prüfung des Mindestabstands und von Kollisionen zwischen Rohren.
 - **Export:** Projekt (.json), Plan als DXF in Originalkoordinaten, Tabellen als CSV (Excel), Bericht mit Schriftfeld (HTML/PDF), Projektarchiv (ZIP).
 - Oberfläche Deutsch, Russisch, Englisch; Desktop und Handy; heller und dunkler Modus.
 
 ### Grenzen dieser Version
-Nur verzweigte Zweirohr-Heizungsnetze (keine Ringe). ζ-Werte, Heizlast und Rohrmaße sind Richtwerte: **vor dem Einsatz in echten Projekten prüfen.** DWG wird nicht direkt gelesen, bitte als DXF speichern. Plan: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Noch nicht enthalten: Trinkwasser, Abwasser, Elektro, Brandschutz (siehe Roadmap). Nur verzweigte Zweirohr-Heizungsnetze (keine Ringe). Die Simulation ist ein vereinfachtes Modell für Verständnis und Varianten, kein Nachweis. ζ-Werte, Heizlast und Rohrmaße sind Richtwerte: **vor dem Einsatz in echten Projekten prüfen.** DWG wird nicht direkt gelesen, bitte als DXF speichern. Plan: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ---
 
@@ -37,7 +41,7 @@ Nur verzweigte Zweirohr-Heizungsnetze (keine Ringe). ζ-Werte, Heizlast und Rohr
 1. Скачайте [`OpenTGA.html`](OpenTGA.html) (кнопка «Download raw file»).
 2. Откройте двойным щелчком: программа запустится в браузере. Интернет и установка не нужны.
 
-### Возможности (версия 0.4)
+### Возможности (версия 0.5)
 - **Черчение:** теплогенератор, трубы, радиаторы; тройники на ответвлениях создаются сами; сетка, режим 90°, ввод длины с клавиатуры, отмена и повтор.
 - **План-подложка:** импорт DXF архитектора (линии, полилинии, блоки, тексты).
 - **Расчёт при каждом изменении:** подбор диаметров, скорость, удельные потери R, местные сопротивления, диктующее кольцо, насос (расход и напор), дросселирование на каждом радиаторе (гидравлическая увязка).
@@ -45,13 +49,17 @@ Nur verzweigte Zweirohr-Heizungsnetze (keine Ringe). ζ-Werte, Heizlast und Rohr
 - **Теплопотери помещения** (упрощённо) прямо у радиатора.
 - **Данные проекта и мастер** нового проекта (температуры, материал, расчётная наружная температура).
 - **Замечания на плане** со статусом, экспорт в **BCF 2.1** (BIMcollab, Solibri, Revit …).
+- **Модель здания:** место (θe, среднегодовая), этажи, комнаты, окна, конструкции из слоёв с λ → U по DIN EN ISO 6946.
+- **Теплопотери комнат по геометрии** (наружные стены, окна, мостики холода, грунт, крыша, соседние комнаты, вентиляция); радиаторы сами привязываются к комнатам и подбираются.
+- **Вентиляция:** приток и вытяжка, рекуперация, перетоки воздуха между комнатами и по лестнице.
+- **Симуляция во времени:** температуры комнат, термостаты, отопительная кривая, погода, солнце, ночное понижение; ползунок времени, проигрывание, тепловая карта в 2D и 3D, график.
 - **3D-вид** рядом с 2D-планом: трубы с изоляцией в реальном масштабе, радиаторы, теплогенератор, стены из плана. **Высоты прокладки и стояки** при черчении.
 - **Нормы по геометрии:** толщина изоляции по GEG (прил. 8), проверка минимального расстояния и пересечений труб.
 - **Экспорт:** проект (.json), план в DXF в исходных координатах, таблицы в CSV (Excel), отчёт со штампом (HTML/PDF), архив проекта (ZIP).
 - Интерфейс на немецком, русском и английском; компьютер и телефон; светлая и тёмная тема.
 
 ### Ограничения
-Только тупиковые двухтрубные системы отопления (без колец). Значения ζ, теплопотери и размеры труб ориентировочные: **проверяйте перед реальными проектами.** DWG напрямую не читается, сохраните как DXF.
+Пока нет: водопровода, канализации, электрики, пожарной безопасности (см. план). Только тупиковые двухтрубные системы отопления (без колец). Симуляция — упрощённая модель для понимания и сравнения вариантов, не расчётное обоснование. Значения ζ, теплопотери и размеры труб ориентировочные: **проверяйте перед реальными проектами.** DWG напрямую не читается, сохраните как DXF.
 
 ---
 
@@ -60,8 +68,8 @@ Nur verzweigte Zweirohr-Heizungsnetze (keine Ringe). ζ-Werte, Heizlast und Rohr
 ### Run it
 Download [`OpenTGA.html`](OpenTGA.html) and open it in any browser. No installation, works offline.
 
-### Features (version 0.4)
-Draw heat source, pipes and radiators (tees on branches are automatic); import an architect’s DXF as a background; live pipe sizing, pressure losses, index circuit, pump duty and per-radiator balancing; bill of materials; simplified room heat load; project data and new-project wizard; issues on the plan with BCF 2.1 export; 3D view next to the plan with laying heights and risers; GEG insulation and pipe clearance/collision checks; project archive (ZIP); export to project JSON, DXF in the plan’s original coordinates, CSV and an HTML/PDF report. UI in German, Russian and English.
+### Features (version 0.5)
+Draw heat source, pipes and radiators (tees on branches are automatic); import an architect’s DXF as a background; live pipe sizing, pressure losses, index circuit, pump duty and per-radiator balancing; bill of materials; building model (site, floors, rooms, windows, layered constructions with U-values per ISO 6946); room heat loads from geometry with automatic radiator sizing; ventilation with air flows between rooms; time-based thermal simulation with time slider and heat map in 2D/3D; project data and new-project wizard; issues on the plan with BCF 2.1 export; 3D view next to the plan with laying heights and risers; GEG insulation and pipe clearance/collision checks; project archive (ZIP); export to project JSON, DXF in the plan’s original coordinates, CSV and an HTML/PDF report. UI in German, Russian and English.
 
 ### Limits
 Branched two-pipe heating networks only (no loops). ζ values, heat loads and pipe dimensions are typical values: **verify before using results on real projects.**

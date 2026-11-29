@@ -28,7 +28,7 @@ function catalogSizes(mat) {
 
 const DEFAULT_CRITERIA = () => ({
   v_max: 0.7, r_max: 150, min_d_inner_mm: 12, default_material: 'copper', snap_mm: 100,
-  clear_mm: 20, insulation: 'geg', wall_h_mm: 2600,
+  clear_mm: 20, insulation: 'geg', wall_h_mm: 2600, auto_rad: true, reserve_pct: 10,
   zeta: { elbow_90: 1.0, elbow_45: 0.4, tee_through: 0.4, tee_branch: 1.3 },
 });
 
