@@ -72,6 +72,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #simBtn{border-left:1px solid var(--line)!important;border-radius:0 7px 7px 0}
 #floorSw{position:absolute;top:10px;left:10px;display:flex;flex-direction:column;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);z-index:2}
 #floorSw:empty{display:none}
+#v3tools{position:absolute;right:10px;top:56px;display:none;gap:6px;z-index:2}
+#stage.v3d #v3tools,#stage.vsplit #v3tools{display:flex}
+#v3tools .chip{box-shadow:var(--shadow);font-weight:600}
 #floorSw button{height:30px;min-width:44px;padding:0 10px;border:0;border-radius:7px;background:none;color:var(--sub);font-weight:600;font-size:13px}
 #floorSw button.on{background:var(--ink);color:var(--panel)}
 #simbar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);z-index:3;flex-wrap:wrap}
@@ -222,6 +225,7 @@ table.t td.w{color:var(--warn)}
   <button class="tool" data-tool="source" data-i18n-title="t_source"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 7c2.5 2.8 3.5 4.5 3.5 6.3A3.5 3.5 0 0 1 12 17a3.5 3.5 0 0 1-3.5-3.7c0-1.4.8-2.6 1.8-3.4.1 1.3.7 2 1.4 2.3C11.3 10.6 11.5 8.7 12 7z"/></svg><span class="k">K</span></button>
   <button class="tool" data-tool="room" data-i18n-title="t_room"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="0.5"/><path d="M3.5 12h7v7"/></svg><span class="k">R</span></button>
   <button class="tool" data-tool="window" data-i18n-title="t_window"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4M17 12h4"/><rect x="7" y="9.5" width="10" height="5"/><path d="M7 12h10"/></svg><span class="k">W</span></button>
+  <button class="tool" data-tool="door" data-i18n-title="t_door"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4V6"/><path d="M8 6a12 12 0 0 1 12 12" stroke-dasharray="2 2.4"/><path d="M8 20h12"/></svg><span class="k">D</span></button>
   <button class="tool" data-tool="issue" data-i18n-title="t_issue"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-10.2A6 6 0 0 1 18 10.8C18 15.4 12 21 12 21z"/><path d="M12 8v3.2M12 13.6v.01"/></svg><span class="k">I</span></button>
   <hr>
   <button class="tool" id="delBtn" data-i18n-title="delete"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/></svg><span class="k">Del</span></button>
@@ -234,6 +238,7 @@ table.t td.w{color:var(--warn)}
   <canvas id="gl"></canvas>
   <div id="viewSw" role="group" aria-label="2D / 3D"><button data-view="2d">2D</button><button data-view="3d">3D</button><button data-view="split">2D | 3D</button><button id="simBtn" data-i18n="sim_btn"></button></div>
   <div id="floorSw" role="group" aria-label="Floors"></div>
+  <div id="v3tools"><button class="chip" id="roofBtn" data-i18n="v3_roof"></button><button class="chip" id="xrayBtn" data-i18n="v3_xray"></button></div>
   <div id="simbar" hidden>
    <button class="chip" id="simPlay">▶</button>
    <input type="range" id="simSlider" min="0" max="86400" step="60" value="0" aria-label="Time">

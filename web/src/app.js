@@ -6,7 +6,7 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -39,6 +39,7 @@ let drawStart = null, cursorSnap = null, shiftDown = false, lastDir = [1, 0];
 let drawZ = num(LS.get('otga_z'), 150);   // drawing height above the active floor [mm]
 let floorId = LS.get('otga_floor') || 'F0';
 let BG = null, AIR = null, HLR = null;    // building geometry, air flows, room heat loads
+let WL = null, QTY = null;                // wall solids per floor, quantities
 let roomStart = null;
 let SIM = null, simOn = false, simT = 0, simPlay = false, simSpeed = 3600, simDirty = true;
 const simOpt = { scenario: 'winter', days: 1 };
@@ -76,13 +77,18 @@ function sanitizeBuilding(b) {
   }).filter(r => r.x1 - r.x0 >= 300 && r.y1 - r.y0 >= 300);
   const rids = new Set(D.rooms.map(r => r.id));
   D.windows = (Array.isArray(b.windows) ? b.windows : []).filter(w => w && rids.has(w.room) && SIDES_ALL.includes(w.side)).slice(0, 2000)
-    .map(w => ({ id: String(w.id || uuid()).slice(0, 40), room: w.room, side: w.side, w: Math.max(200, num(w.w, 1260)), h: Math.max(200, num(w.h, 1385)) }));
+    .map(w => ({ id: String(w.id || uuid()).slice(0, 40), room: w.room, side: w.side, w: Math.max(200, num(w.w, 1260)), h: Math.max(200, num(w.h, 1385)), ...(w.pos != null && Number.isFinite(+w.pos) ? { pos: +w.pos } : {}) }));
+  D.doors = (Array.isArray(b.doors) ? b.doors : []).filter(d => d && rids.has(d.room) && SIDES_ALL.includes(d.side)).slice(0, 2000)
+    .map(d => ({ id: String(d.id || uuid()).slice(0, 40), room: d.room, side: d.side, pos: num(d.pos), w: Math.max(400, num(d.w, 885)), h: Math.max(1500, num(d.h, 2135)), kind: d.kind === 'front' ? 'front' : 'door' }));
+  const fd = b.found || {};
+  D.found = { frost: clamp(num(fd.frost, 800), 300, 3000), mesh: MESHES[fd.mesh] ? fd.mesh : 'Q188A' };
   const c = b.cons || {};
   for (const k of ['ext_wall', 'int_wall', 'roof', 'floor_ground', 'ceiling']) {
     const L = (c[k] && Array.isArray(c[k].layers) ? c[k].layers : []).filter(l => Array.isArray(l) && MATERIALS[l[0]] && num(l[1]) > 0).slice(0, 12).map(l => [l[0], num(l[1])]);
     if (L.length) D.cons[k] = { layers: L };
   }
   if (c.window) D.cons.window = { u: Math.max(0.3, num(c.window.u, 0.95)), g: clamp(num(c.window.g, 0.5), 0, 1) };
+  if (c.door) D.cons.door = { u: Math.max(0.3, num(c.door.u, 1.3)) };
   D.vent = { system: vent.system === 'none' ? 'none' : 'mech', hr: clamp(num(vent.hr, 0.8), 0, 0.95), n_inf: clamp(num(vent.n_inf, 0.1), 0, 3) };
   return D;
 }
@@ -292,8 +298,9 @@ function saveLocal() {
 // Building physics feeding the heating design: room heat loads -> radiator outputs
 function buildingCalc() {
   const B = P.building;
-  if (!B.rooms.length) { BG = null; AIR = null; HLR = null; return []; }
+  if (!B.rooms.length) { BG = null; AIR = null; HLR = null; WL = null; QTY = null; return []; }
   BG = buildingGeometry(B); AIR = airflowNetwork(B, BG); HLR = roomHeatLoads(B, BG, AIR);
+  WL = wallLayout(B, BG); QTY = buildingQuantities(B, BG, WL);
   const issues = [], byRoom = {};
   for (const n of Object.values(P.nodes)) {
     if (n.kind !== 'terminal') continue;
@@ -452,26 +459,107 @@ function windowSpots(r) { // [{w, x0,y0,x1,y1}] windows placed evenly on the lon
   }
   return res;
 }
+// ---- materials: plan colours and hatching (simplified DIN 1356 style)
+const MATSTYLE = {
+  plaster_gypsum: ['#efe8da', null], plaster_lime: ['#e6ddcb', null], sand_lime: ['#dcc3ad', 'diag'], brick_hlz: ['#dba98a', 'diag'],
+  brick_solid: ['#c98f72', 'diag'], aac: ['#e7e0cf', 'dots'], concrete: ['#c6c6c6', 'cross'], screed: ['#d4cfc4', 'dots'],
+  eps: ['#fbf3c4', 'zig'], xps: ['#f3dcc8', 'zig'], mineral_wool: ['#f8edb8', 'zig'], wood_fibre: ['#e9d3a6', 'zig'],
+  timber: ['#d9b98a', 'grain'], gypsum_board: ['#eeeeee', null],
+};
+const matColor = m => (MATSTYLE[m] || ['#cccccc'])[0];
+const PATS = {};
+function matPattern(m) {
+  const st = MATSTYLE[m] || ['#cccccc', null];
+  if (!st[1]) return st[0];
+  if (PATS[m]) return PATS[m];
+  const c = document.createElement('canvas'); c.width = c.height = 12; const g = c.getContext('2d');
+  g.fillStyle = st[0]; g.fillRect(0, 0, 12, 12); g.strokeStyle = 'rgba(60,50,40,0.55)'; g.fillStyle = 'rgba(60,50,40,0.5)'; g.lineWidth = 1;
+  if (st[1] === 'diag' || st[1] === 'cross') { g.beginPath(); g.moveTo(-2, 14); g.lineTo(14, -2); g.moveTo(-8, 8); g.lineTo(8, -8); g.moveTo(4, 20); g.lineTo(20, 4); g.stroke(); }
+  if (st[1] === 'cross') { g.beginPath(); g.moveTo(-2, -2); g.lineTo(14, 14); g.stroke(); }
+  if (st[1] === 'dots') { g.fillRect(2, 3, 1.5, 1.5); g.fillRect(8, 8, 1.5, 1.5); }
+  if (st[1] === 'zig') { g.beginPath(); g.moveTo(0, 6); g.lineTo(3, 2); g.lineTo(6, 10); g.lineTo(9, 2); g.lineTo(12, 6); g.stroke(); }
+  if (st[1] === 'grain') { g.beginPath(); g.moveTo(0, 3); g.quadraticCurveTo(6, 0, 12, 3); g.moveTo(0, 9); g.quadraticCurveTo(6, 6, 12, 9); g.stroke(); }
+  PATS[m] = ctx.createPattern(c, 'repeat');
+  return PATS[m];
+}
+// plan box of an opening across its wall [x0, y0, x1, y1]
+function openingBox(r, o) {
+  const L = WL && WL[r.floor], T = L ? L.T : 360;
+  let depth = T + 2;
+  if (!o.ext && o.to) { const q = o.to; depth = (o.side === 'S' ? r.y0 - q.y1 : o.side === 'N' ? q.y0 - r.y1 : o.side === 'W' ? r.x0 - q.x1 : q.x0 - r.x1) + 2; }
+  const h = o.w / 2;
+  if (o.side === 'S') return [o.c - h, r.y0 - depth, o.c + h, r.y0 + 1];
+  if (o.side === 'N') return [o.c - h, r.y1 - 1, o.c + h, r.y1 + depth];
+  if (o.side === 'W') return [r.x0 - depth, o.c - h, r.x0 + 1, o.c + h];
+  return [r.x1 - 1, o.c - h, r.x1 + depth, o.c + h];
+}
+const fillRectW = (R) => { const [p0, q0] = w2s(R[0], R[3]), [p1, q1] = w2s(R[2], R[1]); ctx.fillRect(p0, q0, p1 - p0, q1 - q0); };
 function drawRooms(F) {
   const rooms = floorRooms(); if (!rooms.length) return;
-  const wallPx = clamp(300 * view.scale, 2, 9);
+  const fl = activeFloor(), L = WL && WL[fl.id];
+  // room floors (temperature in simulation)
   for (const r of rooms) {
-    const [x0, y0] = w2s(r.x0, r.y1), [x1, y1] = w2s(r.x1, r.y0);
-    const isSel = sel && sel.t === 'r' && sel.id === r.id, isHov = hover && hover.t === 'r' && hover.id === r.id;
-    const i = roomIdx(r.id);
-    ctx.fillStyle = F && i >= 0 ? tempColor(F.Ta[i], 14, 26, 0.5) : (isSel ? 'rgba(76,148,255,0.10)' : 'rgba(127,127,127,0.05)');
-    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-    ctx.strokeStyle = isSel || isHov ? COL.sel : COL.sub; ctx.lineWidth = isSel ? 2 : 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
-    ctx.strokeStyle = COL.ink; ctx.lineWidth = wallPx; ctx.lineCap = 'butt';
-    ctx.beginPath();
-    for (const [, ax, ay, bx, by] of wallSegs(r)) { const [p0, q0] = w2s(ax, ay), [p1, q1] = w2s(bx, by); ctx.moveTo(p0, q0); ctx.lineTo(p1, q1); }
-    ctx.stroke();
-    for (const ws of windowSpots(r)) {
-      const [p0, q0] = w2s(ws.x0, ws.y0), [p1, q1] = w2s(ws.x1, ws.y1);
-      ctx.strokeStyle = COL['cv-bg']; ctx.lineWidth = wallPx + 1; ctx.beginPath(); ctx.moveTo(p0, q0); ctx.lineTo(p1, q1); ctx.stroke();
-      ctx.strokeStyle = '#5aa9e6'; ctx.lineWidth = Math.max(1.5, wallPx / 3); ctx.beginPath(); ctx.moveTo(p0, q0); ctx.lineTo(p1, q1); ctx.stroke();
+    const isSel = sel && sel.t === 'r' && sel.id === r.id, isHov = hover && hover.t === 'r' && hover.id === r.id, i = roomIdx(r.id);
+    ctx.fillStyle = F && i >= 0 ? tempColor(F.Ta[i], 14, 26, 0.5) : (isSel ? 'rgba(76,148,255,0.12)' : isHov ? 'rgba(76,148,255,0.06)' : 'rgba(127,127,127,0.04)');
+    fillRectW([r.x0, r.y0, r.x1, r.y1]);
+  }
+  if (!L) return;
+  const fine = L.T * view.scale >= 5;
+  const selWall = sel && sel.t === 'wall' && sel.floor === fl.id ? sel.kind : null, hovWall = hover && hover.t === 'wall' ? hover.kind : null;
+  if (fine) {
+    for (const ly of L.ext) { ctx.fillStyle = matPattern(ly.mat); ly.rects.forEach(fillRectW); }
+    ctx.fillStyle = matPattern(L.coreMat); L.intCore.forEach(fillRectW);
+    ctx.fillStyle = matPattern(L.finMat); L.intFin.forEach(fillRectW);
+  } else {
+    ctx.fillStyle = COL.ink; for (const ly of L.ext) ly.rects.forEach(fillRectW); L.intCore.forEach(fillRectW); L.intFin.forEach(fillRectW);
+  }
+  // outlines of the wall solids
+  const outline = (R, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; for (const x of R) { const [p0, q0] = w2s(x[0], x[3]), [p1, q1] = w2s(x[2], x[1]); ctx.strokeRect(p0, q0, p1 - p0, q1 - q0); } };
+  if (fine) { ctx.globalAlpha = 0.35; outline(L.ext.flatMap(l => l.rects), COL.ink, 0.6); outline(L.intCore, COL.ink, 0.6); ctx.globalAlpha = 1; }
+  if (selWall || hovWall) {
+    ctx.globalAlpha = selWall ? 0.35 : 0.2; ctx.fillStyle = COL.sel;
+    ((selWall || hovWall) === 'ext' ? L.ext.flatMap(l => l.rects) : L.intCore.concat(L.intFin)).forEach(fillRectW); ctx.globalAlpha = 1;
+  }
+  // openings: clear the wall, then window or door symbol
+  for (const r of rooms) for (const o of openingsOf(P.building, BG, r)) {
+    const bx = openingBox(r, o), isSel = sel && sel.t === 'o' && sel.id === o.el.id;
+    const horiz = o.side === 'S' || o.side === 'N';
+    ctx.fillStyle = COL['cv-bg']; fillRectW(bx);
+    const [p0, q0] = w2s(bx[0], bx[3]), [p1, q1] = w2s(bx[2], bx[1]);
+    ctx.strokeStyle = isSel ? COL.sel : COL.ink; ctx.lineWidth = isSel ? 2 : 1;
+    if (o.kind === 'window') {
+      ctx.strokeRect(p0, q0, p1 - p0, q1 - q0);
+      ctx.strokeStyle = '#3d8fd1'; ctx.lineWidth = isSel ? 2.5 : 1.6; ctx.beginPath();
+      if (horiz) { const m = (q0 + q1) / 2; ctx.moveTo(p0, m - 1.5); ctx.lineTo(p1, m - 1.5); ctx.moveTo(p0, m + 1.5); ctx.lineTo(p1, m + 1.5); }
+      else { const m = (p0 + p1) / 2; ctx.moveTo(m - 1.5, q0); ctx.lineTo(m - 1.5, q1); ctx.moveTo(m + 1.5, q0); ctx.lineTo(m + 1.5, q1); }
+      ctx.stroke();
+    } else {
+      // jambs, leaf and swing into the owning room (DIN 1356 style)
+      const wpx = o.w * view.scale;
+      const face = o.side === 'S' ? w2s(o.c - o.w / 2, r.y0) : o.side === 'N' ? w2s(o.c - o.w / 2, r.y1) : o.side === 'W' ? w2s(r.x0, o.c - o.w / 2) : w2s(r.x1, o.c - o.w / 2);
+      const inward = o.side === 'S' ? [0, -1] : o.side === 'N' ? [0, 1] : o.side === 'W' ? [1, 0] : [-1, 0]; // screen direction into the room
+      const along = horiz ? [1, 0] : [0, -1];
+      const hx = face[0], hy = face[1], lx = hx + inward[0] * wpx, ly = hy + inward[1] * wpx, ex = hx + along[0] * wpx, ey = hy + along[1] * wpx;
+      ctx.strokeStyle = isSel ? COL.sel : (o.kind === 'front' ? COL.ink : COL.sub); ctx.lineWidth = isSel ? 2.4 : 1.4;
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(lx, ly); ctx.stroke();
+      ctx.setLineDash([3, 3]); ctx.beginPath();
+      const a0 = Math.atan2(ly - hy, lx - hx), a1 = Math.atan2(ey - hy, ex - hx);
+      let da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+      ctx.arc(hx, hy, wpx, a0, a1, da < 0); ctx.stroke(); ctx.setLineDash([]);
     }
-    ctx.lineCap = 'round';
+  }
+  // overall dimensions of the floor (outer faces)
+  const ob = L.outer.reduce((b, x) => [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+  const [bx0, by0] = w2s(ob[0], ob[1]), [bx1, by1] = w2s(ob[2], ob[3]);
+  ctx.strokeStyle = COL.sub; ctx.lineWidth = 1; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  const yD = by0 + 26, xD = bx1 + 26;
+  ctx.beginPath(); ctx.moveTo(bx0, yD); ctx.lineTo(bx1, yD); ctx.moveTo(bx0, yD - 5); ctx.lineTo(bx0, yD + 5); ctx.moveTo(bx1, yD - 5); ctx.lineTo(bx1, yD + 5);
+  ctx.moveTo(xD, by0); ctx.lineTo(xD, by1); ctx.moveTo(xD - 5, by0); ctx.lineTo(xD + 5, by0); ctx.moveTo(xD - 5, by1); ctx.lineTo(xD + 5, by1); ctx.stroke();
+  htext(`${fmt((ob[2] - ob[0]) / 1000, 2)} m`, (bx0 + bx1) / 2, yD - 3, COL.sub, `600 11px ${FONT}`);
+  ctx.save(); ctx.translate(xD - 3, (by0 + by1) / 2); ctx.rotate(-Math.PI / 2); htext(`${fmt((ob[3] - ob[1]) / 1000, 2)} m`, 0, 0, COL.sub, `600 11px ${FONT}`); ctx.restore();
+  if (hover && hover.t === 'wall' && hover.at) {
+    const [hx, hy] = w2s(hover.at[0], hover.at[1]); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    htext(hover.kind === 'ext' ? `${t('cons_ext_wall')} ${fmt(L.T / 10, 1)} cm` : `${t('cons_int_wall')} ${fmt(consThickness(P.building.cons.int_wall) / 10, 1)} cm`, hx + 12, hy - 8, COL.sel, `600 12px ${FONT}`);
   }
 }
 function drawRoomLabels(F) {
@@ -724,6 +812,31 @@ function hitRoomSide(sx, sy, tol = 14) {
   }
   return best;
 }
+function hitOpening(sx, sy) {
+  if (!BG) return null;
+  const [x, y] = s2w(sx, sy), tol = 6 / view.scale;
+  for (const r of floorRooms()) for (const o of openingsOf(P.building, BG, r)) {
+    const b = openingBox(r, o);
+    if (x >= b[0] - tol && x <= b[2] + tol && y >= b[1] - tol && y <= b[3] + tol) return { r, o };
+  }
+  return null;
+}
+function hitWall(sx, sy) {
+  const L = WL && WL[activeFloor().id]; if (!L) return null;
+  const [x, y] = s2w(sx, sy), inR = R => R.some(q => x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3]);
+  if (L.ext.some(l => inR(l.rects))) return { t: 'wall', kind: 'ext', floor: activeFloor().id, at: [x, y] };
+  if (inR(L.intCore) || inR(L.intFin)) return { t: 'wall', kind: 'int', floor: activeFloor().id, at: [x, y] };
+  return null;
+}
+// nearest side of any room on the active floor (for doors): {room, side, c}
+function hitRoomEdge(sx, sy, tol = 16) {
+  const [x, y] = s2w(sx, sy); let best = null, bd = tol / view.scale;
+  for (const r of floorRooms()) {
+    const cand = [['S', Math.abs(y - r.y0), x, r.x0, r.x1], ['N', Math.abs(y - r.y1), x, r.x0, r.x1], ['W', Math.abs(x - r.x0), y, r.y0, r.y1], ['E', Math.abs(x - r.x1), y, r.y0, r.y1]];
+    for (const [sd, d, c, a, b] of cand) if (c >= a && c <= b && d < bd) { bd = d; best = { room: r, side: sd, c }; }
+  }
+  return best;
+}
 function hitIssue(sx, sy) {
   let best = null, bd = 14;
   for (const q of P.issues) { const [x, y] = w2s(q.x, q.y), d = Math.hypot(x - sx, y - 20 - sy); if (d < bd) { bd = d; best = q; } }
@@ -885,12 +998,32 @@ function placeRoomPoint(sn) {
   balanceSupply(B);
   commit(); select({ t: 'r', id });
 }
+function openingClash(r, side, c, w) {
+  return openingsOf(P.building, BG, r).some(o => o.side === side && Math.abs(o.c - c) < (o.w + w) / 2 + 100);
+}
 function placeWindow(sx, sy) {
   const h = hitRoomSide(sx, sy);
   if (!h) { toast(t('win_ext')); return; }
+  const [x, y] = s2w(sx, sy), r = h.room, horiz = h.side === 'S' || h.side === 'N';
+  const w = 1260, c = clamp(Math.round((horiz ? x : y) / 10) * 10, (horiz ? r.x0 : r.y0) + w / 2, (horiz ? r.x1 : r.y1) - w / 2);
+  if (openingClash(r, h.side, c, w)) { toast(t('open_clash')); return; }
   pushUndo();
-  P.building.windows.push({ id: uuid(), room: h.room.id, side: h.side, w: 1260, h: 1385 });
-  commit(); select({ t: 'r', id: h.room.id });
+  const id = uuid();
+  P.building.windows.push({ id, room: r.id, side: h.side, w, h: 1385, pos: c - (horiz ? r.x0 : r.y0) });
+  commit(); select({ t: 'o', id });
+}
+function placeDoor(sx, sy) {
+  const h = hitRoomEdge(sx, sy);
+  if (!h) { toast(t('door_wall')); return; }
+  const r = h.room, horiz = h.side === 'S' || h.side === 'N', a = horiz ? r.x0 : r.y0, b = horiz ? r.x1 : r.y1;
+  const nb = neighbourAt(P.building, BG, r, h.side, h.c), w = nb ? 885 : 1135;
+  const c = clamp(Math.round(h.c / 10) * 10, a + w / 2 + 50, b - w / 2 - 50);
+  if (b - a < w + 100) { toast(t('door_wall')); return; }
+  if (openingClash(r, h.side, c, w) || (nb && openingClash(nb, { S: 'N', N: 'S', E: 'W', W: 'E' }[h.side], c, w))) { toast(t('open_clash')); return; }
+  pushUndo();
+  const id = uuid();
+  P.building.doors.push({ id, room: r.id, side: h.side, pos: c - a, w, h: 2135, kind: nb ? 'door' : 'front' });
+  commit(); select({ t: 'o', id });
 }
 function placeIssue(sx, sy) {
   const q0 = hitIssue(sx, sy);
@@ -908,7 +1041,9 @@ function deleteSel() {
   if (!sel) { toast(t('nothing_sel')); return; }
   pushUndo();
   if (sel.t === 'i') P.issues = P.issues.filter(q => q.id !== sel.id);
-  else if (sel.t === 'r') { P.building.rooms = P.building.rooms.filter(r => r.id !== sel.id); P.building.windows = P.building.windows.filter(w => w.room !== sel.id); balanceSupply(P.building); }
+  else if (sel.t === 'o') { P.building.windows = P.building.windows.filter(w => w.id !== sel.id); P.building.doors = P.building.doors.filter(d => d.id !== sel.id); }
+  else if (sel.t === 'wall') { undoStack.pop(); updateUndo(); toast(t('wall_auto'), 4000); return; }
+  else if (sel.t === 'r') { P.building.rooms = P.building.rooms.filter(r => r.id !== sel.id); P.building.windows = P.building.windows.filter(w => w.room !== sel.id); P.building.doors = P.building.doors.filter(d => d.room !== sel.id); balanceSupply(P.building); }
   else if (sel.t === 'n') {
     for (const sid of Object.keys(P.segs)) { const s = P.segs[sid]; if (s.a === sel.id || s.b === sel.id) delete P.segs[sid]; }
     delete P.nodes[sel.id]; delete P.rooms[sel.id];
@@ -923,6 +1058,10 @@ function onTap(sx, sy) {
     if (n) { select({ t: 'n', id: n.id }); return; }
     const s = hitSeg(sx, sy);
     if (s) { select({ t: 's', id: s.id }); return; }
+    const op = hitOpening(sx, sy);
+    if (op) { select({ t: 'o', id: op.o.el.id }); return; }
+    const wl = hitWall(sx, sy);
+    if (wl) { select(wl); return; }
     const rm = hitRoom(sx, sy);
     if (rm) { select({ t: 'r', id: rm.id }); return; }
     if (sel) select(null);
@@ -933,6 +1072,7 @@ function onTap(sx, sy) {
   if (tool === 'issue') { placeIssue(sx, sy); return; }
   if (tool === 'room') { placeRoomPoint(snapAt(sx, sy, false)); return; }
   if (tool === 'window') { placeWindow(sx, sy); return; }
+  if (tool === 'door') { placeDoor(sx, sy); return; }
   placeDevice(tool === 'term' ? 'terminal' : 'source', sx, sy);
 }
 
@@ -946,7 +1086,7 @@ function onHover(sx, sy) {
   let h = null;
   if (tool === 'select') {
     const q = hitIssue(sx, sy), n = !q && hitNode(sx, sy);
-    if (q) h = { t: 'i', id: q.id }; else if (n) h = { t: 'n', id: n.id }; else { const s = hitSeg(sx, sy); if (s) h = { t: 's', id: s.id }; else { const rm = hitRoom(sx, sy); if (rm) h = { t: 'r', id: rm.id }; } }
+    if (q) h = { t: 'i', id: q.id }; else if (n) h = { t: 'n', id: n.id }; else { const s = hitSeg(sx, sy); if (s) h = { t: 's', id: s.id }; else { const op = hitOpening(sx, sy), wl = !op && hitWall(sx, sy), rm = !op && !wl && hitRoom(sx, sy); if (op) h = { t: 'o', id: op.o.el.id }; else if (wl) h = wl; else if (rm) h = { t: 'r', id: rm.id }; } }
   }
   hover = h;
   cursorSnap = tool !== 'select' ? snapAt(sx, sy, tool === 'pipe') : null;
@@ -1054,6 +1194,7 @@ window.addEventListener('keydown', e => {
     case 'i': setTool('issue'); break;
     case 'r': setTool('room'); break;
     case 'w': setTool('window'); break;
+    case 'd': setTool('door'); break;
     case 'f': fit(); break;
     case 'o': toggleOrtho(); break;
     case 'enter': finishDraw(); break;
@@ -1195,6 +1336,9 @@ function paneBuilding() {
   h += `<h3>${esc(t('h_cons'))}</h3>`;
   for (const k of CONS_LIST) { const u = consU(k, B.cons[k]); h += `<div class="ro"><span>${esc(t('cons_' + k))}</span><b><button class="btn" data-act="editcons" data-cons="${k}" style="height:30px">U = ${fmt(u.U, 3)}</button></b></div>`; }
   h += fIn(t('b_uw'), 'b.uwin', B.cons.window.u, 'W/m²K') + fIn(t('b_g'), 'b.gwin', B.cons.window.g, '');
+  h += `<h3>${esc(t('h_found'))}</h3><button class="btn" data-act="showfound" style="display:block;width:100%;height:auto;padding:0;border:0;background:none" aria-label="${esc(t('h_found'))}">${foundationSVG()}</button>`;
+  h += fIn(t('b_frost'), 'b.frost', B.found.frost, 'mm') + fSel(t('b_mesh'), 'b.mesh', B.found.mesh, Object.keys(MESHES).map(k => [k, `${k} (${fmt(MESHES[k], 2)} kg/m²)`]));
+  if (QTY) h += ro(t('q_slab'), `${fmt(QTY.slab, 1)} m²`) + ro(t('q_strip'), `${fmt(QTY.strip, 1)} m`) + ro(t('q_concrete'), `${fmt(QTY.concrete, 1)} m³`) + ro(t('q_rebar'), `${fmt(QTY.rebar / 1000, 2)} t`);
   h += `<h3>${esc(t('h_vent'))}</h3>`;
   h += fSel(t('b_vsys'), 'b.vsys', B.vent.system, [['mech', t('vent_mech')], ['none', t('vent_none')]]);
   if (B.vent.system === 'mech') h += fIn(t('b_hr'), 'b.hr', Math.round(B.vent.hr * 100), '%');
@@ -1290,6 +1434,118 @@ function drawSimChart() {
   SIM.rooms.forEach((id, i) => { g.strokeStyle = CHART_COL[i % CHART_COL.length]; g.lineWidth = 1.6; g.beginPath(); fr.forEach((f, k) => (k ? g.lineTo(X(k), Y(f.Ta[i])) : g.moveTo(X(k), Y(f.Ta[i])))); g.stroke(); });
   const k = clamp(Math.round(simT / 300), 0, n - 1);
   g.strokeStyle = COL.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(k) + 0.5, T); g.lineTo(X(k) + 0.5, h - Bm); g.stroke();
+}
+// ---- construction drawings (SVG): wall layers side by side, slabs stacked; foundation detail
+function svgPatterns() {
+  let d = '<defs>';
+  for (const [m, [c, h]] of Object.entries(MATSTYLE)) {
+    d += `<pattern id="p_${m}" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="${c}"/>`;
+    const k = 'stroke="#5a4a3a" stroke-opacity=".55" stroke-width="0.8" fill="none"';
+    if (h === 'diag' || h === 'cross') d += `<path d="M-2 12L12 -2M-7 7L7 -7M3 17L17 3" ${k}/>`;
+    if (h === 'cross') d += `<path d="M-2 -2L12 12" ${k}/>`;
+    if (h === 'dots') d += '<circle cx="2.5" cy="3" r=".8" fill="#5a4a3a" fill-opacity=".6"/><circle cx="7.5" cy="8" r=".8" fill="#5a4a3a" fill-opacity=".6"/>';
+    if (h === 'zig') d += `<path d="M0 5L2.5 1.5L5 8.5L7.5 1.5L10 5" ${k}/>`;
+    if (h === 'grain') d += `<path d="M0 3Q5 0 10 3M0 8Q5 5 10 8" ${k}/>`;
+    d += '</pattern>';
+  }
+  return d + '</defs>';
+}
+const matLabel = m => (MATERIALS[m] ? MATERIALS[m].name[LI[lang]] : m);
+function consSVG(kind, layers) {
+  const tot = layers.reduce((s, l) => s + l[1], 0) || 1, vertical = kind === 'ext_wall' || kind === 'int_wall';
+  const W0 = 560, H0 = vertical ? 300 : 250, ink = '#222', sub = '#666';
+  let g = `<svg viewBox="0 0 ${W0} ${H0}" style="width:100%;height:auto;background:#fff;border:1px solid #ddd;border-radius:8px" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif">${svgPatterns()}`;
+  if (vertical) {
+    const x0 = 70, span = W0 - 140, k = span / tot, y0 = 46, y1 = 230; let x = x0;
+    g += `<text x="${x0 - 10}" y="${y0 + 12}" text-anchor="end" font-size="12" fill="${sub}">${esc(t('inside'))}</text><text x="${x0 + span + 10}" y="${y0 + 12}" font-size="12" fill="${sub}">${esc(t('outside'))}</text>`;
+    layers.forEach(([m, d], i) => {
+      const w = Math.max(2, d * k);
+      g += `<rect x="${x.toFixed(1)}" y="${y0}" width="${w.toFixed(1)}" height="${y1 - y0}" fill="url(#p_${m})" stroke="${ink}" stroke-width="1"/>`;
+      const cx = x + w / 2, ty = y1 + 16 + (i % 2) * 30;
+      g += `<path d="M${cx.toFixed(1)} ${y1}V${ty - 10}" stroke="${sub}" stroke-width=".7"/><text x="${cx.toFixed(1)}" y="${ty}" text-anchor="middle" font-size="11" fill="${ink}">${esc(matLabel(m))}</text><text x="${cx.toFixed(1)}" y="${ty + 13}" text-anchor="middle" font-size="11" fill="${sub}">${fmt(d)} mm</text>`;
+      x += w;
+    });
+    g += `<path d="M${x0} 26H${x0 + span}M${x0} 20V32M${x0 + span} 20V32" stroke="${ink}" stroke-width="1"/><text x="${x0 + span / 2}" y="20" text-anchor="middle" font-size="12" font-weight="600" fill="${ink}">${fmt(tot)} mm</text>`;
+  } else {
+    const y0 = 34, span = H0 - 64, k = span / tot, x0 = 40, x1 = 300; let y = y0;
+    const order = kind === 'floor_ground' ? layers : kind === 'ceiling' ? layers : layers.slice().reverse();
+    g += `<text x="${x0}" y="${y0 - 10}" font-size="12" fill="${sub}">${esc(kind === 'roof' ? t('outside') : kind === 'floor_ground' ? t('inside') : t('above'))}</text>`;
+    order.forEach(([m, d]) => {
+      const h = Math.max(2, d * k);
+      g += `<rect x="${x0}" y="${y.toFixed(1)}" width="${x1 - x0}" height="${h.toFixed(1)}" fill="url(#p_${m})" stroke="${ink}" stroke-width="1"/>`;
+      g += `<path d="M${x1} ${(y + h / 2).toFixed(1)}H${x1 + 18}" stroke="${sub}" stroke-width=".7"/><text x="${x1 + 22}" y="${(y + h / 2 + 4).toFixed(1)}" font-size="11.5" fill="${ink}">${esc(matLabel(m))} · ${fmt(d)} mm</text>`;
+      y += h;
+    });
+    g += `<text x="${x0}" y="${(y + 16).toFixed(1)}" font-size="12" fill="${sub}">${esc(kind === 'roof' ? t('inside') : kind === 'floor_ground' ? t('ground') : t('below'))} · ${fmt(tot)} mm</text>`;
+  }
+  return g + '</svg>';
+}
+function foundationSVG() {
+  const B = P.building, ext = B.cons.ext_wall.layers, T = consThickness(B.cons.ext_wall), slab = B.cons.floor_ground.layers, frost = B.found.frost;
+  const sc = 0.3, W0 = 660, H0 = Math.round(380 + (frost + 250) * 0.3), ox = 20 + (T + 300) * sc, oz = 350; // origin: inner wall face at FFB +-0.00
+  const X = x => (ox + x * sc).toFixed(1), Z = z => (oz - z * sc).toFixed(1), ink = '#222', sub = '#666';
+  let g = `<svg viewBox="0 0 ${W0} ${H0}" style="width:100%;height:auto;background:#fff;border:1px solid #ddd;border-radius:8px" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif">${svgPatterns()}`;
+  g += `<pattern id="soil" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#efe6d6"/><path d="M0 14L14 0M7 14L14 7M0 7L7 0" stroke="#a8916f" stroke-width=".8"/></pattern>`;
+  const xIn = 650, zBot = -frost - 250;
+  g += `<rect x="${X(-T - 300)}" y="${Z(-150)}" width="${((T + 300) * sc).toFixed(1)}" height="${((frost + 100) * sc).toFixed(1)}" fill="url(#soil)"/>`;
+  g += `<rect x="${X(-T - 300)}" y="${Z(-frost)}" width="${((T + 300 + xIn) * sc).toFixed(1)}" height="${(250 * sc).toFixed(1)}" fill="url(#soil)"/>`;
+  // slab layers inside (top down), concrete continues under the wall
+  let z = 0;
+  for (const [m, d] of slab) {
+    const under = m === 'concrete';
+    g += `<rect x="${X(under ? -T : 0)}" y="${Z(z)}" width="${((under ? T + xIn : xIn) * sc).toFixed(1)}" height="${(d * sc).toFixed(1)}" fill="url(#p_${m})" stroke="${ink}" stroke-width=".8"/>`;
+    g += `<path d="M${X(xIn)} ${Z(z - d / 2)}H${X(xIn + 40)}" stroke="${sub}" stroke-width=".7"/><text x="${X(xIn + 48)}" y="${(+Z(z - d / 2) + 5).toFixed(1)}" font-size="15" fill="${ink}">${esc(matLabel(m))} ${fmt(d)}</text>`;
+    if (under) {
+      for (let x = -T + 60; x < xIn; x += 150) { g += `<circle cx="${X(x)}" cy="${Z(z - 40)}" r="1.6" fill="#b3261e"/><circle cx="${X(x)}" cy="${Z(z - d + 40)}" r="1.6" fill="#b3261e"/>`; }
+      g += `<path d="M${X(-T + 40)} ${Z(z - 45)}H${X(xIn)}M${X(-T + 40)} ${Z(z - d + 45)}H${X(xIn)}" stroke="#b3261e" stroke-width="1.2"/>`;
+    }
+    z -= d;
+  }
+  const zc = -(slab.reduce((s, l) => s + (l[0] === 'concrete' ? 0 : 0), 0)), slabT = consThickness(B.cons.floor_ground);
+  const concBot = (() => { let zz = 0; for (const [m, d] of slab) { zz -= d; if (m === 'concrete') return zz; } return -slabT; })();
+  // strip foundation (frost apron) under the exterior wall with reinforcement
+  g += `<rect x="${X(-T)}" y="${Z(concBot)}" width="${(T * sc).toFixed(1)}" height="${((frost + concBot) * sc).toFixed(1)}" fill="url(#p_concrete)" stroke="${ink}" stroke-width=".8"/>`;
+  const sx0 = -T + 50, sx1 = -50, sz0 = concBot - 50, sz1 = -frost + 50;
+  g += `<rect x="${X(sx0)}" y="${Z(sz0)}" width="${((sx1 - sx0) * sc).toFixed(1)}" height="${((sz0 - sz1) * sc).toFixed(1)}" fill="none" stroke="#b3261e" stroke-width="1.2"/>`;
+  for (const [x, zz] of [[sx0 + 8, sz0 - 8], [sx1 - 8, sz0 - 8], [sx0 + 8, sz1 + 8], [sx1 - 8, sz1 + 8]]) g += `<circle cx="${X(x)}" cy="${Z(zz)}" r="2.6" fill="#b3261e"/>`;
+  // wall above the slab: layers from inside (x=0) to outside
+  let x = 0;
+  for (const [m, d] of ext) { g += `<rect x="${X(x - d)}" y="${Z(1100)}" width="${(d * sc).toFixed(1)}" height="${(1100 * sc).toFixed(1)}" fill="url(#p_${m})" stroke="${ink}" stroke-width=".8"/>`; x -= d; }
+  // perimeter insulation outside the apron
+  g += `<rect x="${X(-T - 100)}" y="${Z(-30)}" width="${(100 * sc).toFixed(1)}" height="${((frost - 30) * sc).toFixed(1)}" fill="url(#p_xps)" stroke="${ink}" stroke-width=".8"/>`;
+  // ground line and levels
+  g += `<path d="M${X(-T - 300)} ${Z(-150)}H${X(-T - 100)}" stroke="#5b8a3a" stroke-width="2"/>`;
+  const lv = (zz, label) => `<path d="M${X(-T - 300)} ${Z(zz)}H${X(-T - 200)}" stroke="${sub}"/><text x="${X(-T - 290)}" y="${(+Z(zz) - 5).toFixed(1)}" font-size="14" fill="${sub}">${label}</text>`;
+  g += lv(0, `±0,00 ${t('ffb')}`) + lv(-150, `-0,15 ${t('terrain')}`) + lv(-frost, `${fmt(-frost / 1000, 2)} ${t('frost')}`);
+  g += `<text x="${X(-T / 2)}" y="${(+Z(-frost) + 22).toFixed(1)}" text-anchor="middle" font-size="14" fill="#b3261e">4 Ø12, Bü Ø8/25</text>`;
+  g += `<text x="${X(40)}" y="${(+Z(concBot) + 22).toFixed(1)}" font-size="14" fill="#b3261e">${esc(B.found.mesh)} ${t('top_bottom')}</text>`;
+  let xl = 0; ext.forEach(([m, d], i) => { const cx = xl - d / 2; xl -= d; g += `<text x="${X(cx)}" y="${(+Z(1100) - 8 - (i % 2) * 18).toFixed(1)}" text-anchor="middle" font-size="13" fill="${ink}">${fmt(d)}</text>`; });
+  g += `<text x="${X(40)}" y="${(+Z(900)).toFixed(1)}" font-size="14" fill="${sub}">${esc(t('cons_ext_wall'))} ${fmt(T)} mm</text>`;
+  void zc; void zBot;
+  return g + '</svg>';
+}
+function paneWall(w) {
+  const B = P.building, kind = w.kind === 'ext' ? 'ext_wall' : 'int_wall', cons = B.cons[kind], u = consU(kind, cons), f = B.floors.find(q => q.id === w.floor);
+  let h = `<h2>${esc(t('cons_' + kind))}</h2><p class="note">${esc(f ? f.name : '')} · ${esc(t('wall_auto'))}</p>`;
+  h += consSVG(kind, cons.layers);
+  h += ro(t('wall_thick'), `${fmt(consThickness(cons))} mm`) + ro('R_T', `${fmt(u.R, 2)} m²K/W`) + ro(t('uvalue'), `${fmt(u.U, 3)} W/(m²K)`, 'hl');
+  if (QTY && QTY.walls[kind] != null) h += ro(t('wall_area_all'), `${fmt(QTY.walls[kind], 1)} m²`);
+  h += `<table class="t" style="margin-top:8px"><thead><tr><th style="text-align:left">${esc(t('cons_mat'))}</th><th>d mm</th><th>λ</th><th>R</th></tr></thead><tbody>`;
+  for (const [m, d] of cons.layers) h += `<tr><td style="text-align:left">${esc(matLabel(m))}</td><td>${fmt(d)}</td><td>${fmt(MATERIALS[m].l, 3)}</td><td>${fmt(d / 1000 / MATERIALS[m].l, 3)}</td></tr>`;
+  h += `</tbody></table><div class="btnrow"><button class="btn pri" data-act="editcons" data-cons="${kind}">${esc(t('cons_edit'))}</button><button class="btn" data-act="deselect">${esc(t('to_project'))}</button></div>`;
+  return h;
+}
+function paneOpening(el) {
+  const B = P.building, isDoor = B.doors.includes(el), r = B.rooms.find(q => q.id === el.room);
+  const o = r && BG ? openingsOf(B, BG, r).find(q => q.el === el) : null;
+  let h = `<h2>${esc(isDoor ? (el.kind === 'front' ? t('door_front') : t('door')) : t('window'))}</h2><p class="note">${esc(r ? r.name : '')}${o && o.to ? ' ↔ ' + esc(o.to.name) : ''} · ${esc(t('side_' + el.side))}</p>`;
+  h += fIn(t('w_w'), 'op.w', el.w, 'mm') + fIn(t('w_h'), 'op.h', el.h, 'mm') + fIn(t('op_pos'), 'op.pos', o ? Math.round(o.c - (el.side === 'S' || el.side === 'N' ? r.x0 : r.y0)) : (el.pos || 0), 'mm');
+  if (isDoor) h += fSel(t('op_kind'), 'op.kind', el.kind, [['door', t('door')], ['front', t('door_front')]]);
+  else h += ro(t('op_sill'), `${fmt(el.h > 1900 ? 0 : 900)} mm`) + ro(t('uvalue'), `${fmt(B.cons.window.u, 2)} W/(m²K) · g ${fmt(B.cons.window.g, 2)}`);
+  if (isDoor && el.kind === 'front') h += ro(t('uvalue'), `${fmt((B.cons.door || { u: 1.3 }).u, 2)} W/(m²K)`);
+  h += ro(t('op_area'), `${fmt(el.w * el.h / 1e6, 2)} m²`);
+  h += `<div class="btnrow"><button class="btn danger" data-act="delete">${esc(t('delete'))}</button><button class="btn" data-act="deselect">${esc(t('to_project'))}</button></div>`;
+  return h;
 }
 function paneIssue(q) {
   const i = P.issues.indexOf(q) + 1;
@@ -1405,10 +1661,19 @@ function paneBom() {
   h += `<h3>${esc(t('bom_fit'))}</h3>`;
   for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) h += ro(t('f_' + k), fmt(b.fit[k]));
   h += `<h3>${esc(t('bom_dev'))}</h3>` + ro(t('k_terms'), fmt(b.terms.length)) + ro(t('k_load'), `${fmt(b.terms.reduce((s, n) => s + n.demand_w, 0) / 1000, 2)} kW`);
+  if (QTY) {
+    h += `<h3>${esc(t('bom_build'))}</h3>`;
+    h += ro(t('cons_ext_wall'), `${fmt(QTY.walls.ext_wall || 0, 1)} m²`) + ro(t('cons_int_wall'), `${fmt(QTY.walls.int_wall || 0, 1)} m²`);
+    h += ro(t('q_concrete'), `${fmt(QTY.concrete, 1)} m³`) + ro(t('q_rebar'), `${fmt(QTY.rebar, 0)} kg`);
+    h += `<table class="t" style="margin-top:6px"><thead><tr><th style="text-align:left">${esc(t('cons_mat'))}</th><th>m³</th></tr></thead><tbody>`;
+    for (const [m, v] of Object.entries(QTY.mat).sort((a, b) => b[1] - a[1])) h += `<tr><td style="text-align:left">${esc(matLabel(m))}</td><td>${fmt(v, 2)}</td></tr>`;
+    h += `</tbody></table><p class="note">${esc(t('bom_build_note'))}</p>`;
+  }
   h += `<p class="note">${esc(t('bom_note'))}</p><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button></div>`;
   return h;
 }
-const selExists = s => (s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : P.issues.some(q => q.id === s.id));
+const findOpening = id => P.building.windows.find(w => w.id === id) || P.building.doors.find(d => d.id === id);
+const selExists = s => (s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
 function updatePanel() {
   if (sel && !selExists(sel)) sel = null;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
@@ -1417,7 +1682,7 @@ function updatePanel() {
   else if (activeTab === 'bom') h = paneBom();
   else if (activeTab === 'iss') h = paneIssues();
   else if (activeTab === 'sim') h = paneSim();
-  else h = !sel ? paneProject() : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : paneIssue(P.issues.find(q => q.id === sel.id));
+  else h = !sel ? paneProject() : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
   const pane = $('#pane'), st = pane.scrollTop;
   pane.innerHTML = h;
   if (activeTab !== 'props') pane.scrollTop = st;
@@ -1450,9 +1715,21 @@ function setField(key, el) {
   if (o === 'o') { opts[f] = el.checked; LS.set('otga_opts', JSON.stringify(opts)); if (V3) V3.invalidate(); render(); return; }
   if (o === 'sim') { simOpt[f] = f === 'days' ? num(el.value, 1) : el.value; LS.set('otga_sim', JSON.stringify(simOpt)); simT = 0; simDirty = true; if (simOn) runSim(); else updatePanel(); return; }
   if (o === 'c' && f === 'auto_rad') { pushUndo(); P.criteria.auto_rad = el.checked; commit(); return; }
+  if (o === 'op') {
+    const el2 = findOpening(sel && sel.id), r = el2 && P.building.rooms.find(q => q.id === el2.room); if (!el2 || !r) return;
+    const nv = parseNum(el.value);
+    if (f !== 'kind' && !Number.isFinite(nv)) { toast(t('bad_number')); updatePanel(); return; }
+    pushUndo();
+    const len = el2.side === 'S' || el2.side === 'N' ? r.x1 - r.x0 : r.y1 - r.y0;
+    if (f === 'kind') el2.kind = el.value === 'front' ? 'front' : 'door';
+    else if (f === 'w') el2.w = clamp(Math.round(nv), 300, len);
+    else if (f === 'h') el2.h = clamp(Math.round(nv), 300, 4000);
+    else if (f === 'pos') el2.pos = clamp(Math.round(nv), el2.w / 2, len - el2.w / 2);
+    commit(); return;
+  }
   if (['b', 'r', 'w', 'fl'].includes(o)) {
     const B = P.building, v = el.value, nv = parseNum(v);
-    const numeric = !['site', 'vsys', 'name', 'role', 'side', 'floor'].includes(f);
+    const numeric = !['site', 'vsys', 'name', 'role', 'side', 'floor', 'mesh', 'kind'].includes(f);
     if (numeric && !Number.isFinite(nv)) { toast(t('bad_number')); updatePanel(); return; }
     pushUndo();
     if (o === 'b') {
@@ -1465,6 +1742,8 @@ function setField(key, el) {
       else if (f === 'vsys') { B.vent.system = v === 'none' ? 'none' : 'mech'; balanceSupply(B); }
       else if (f === 'hr') B.vent.hr = clamp(nv / 100, 0, 0.95);
       else if (f === 'ninf') B.vent.n_inf = clamp(nv, 0, 3);
+      else if (f === 'frost') B.found.frost = clamp(Math.round(nv), 300, 3000);
+      else if (f === 'mesh') B.found.mesh = MESHES[v] ? v : 'Q188A';
     } else if (o === 'r') {
       const r = B.rooms.find(q => q.id === (sel && sel.id)); if (!r) return;
       if (f === 'name') r.name = String(v).slice(0, 60);
@@ -2007,6 +2286,7 @@ function act(a, el) {
       commit(); break;
     }
     case 'editcons': consModal(el.dataset.cons); break;
+    case 'showfound': openModal(t('h_found'), `<div style="max-width:900px">${foundationSVG()}</div><p class="note">${esc(t('found_note'))}</p>`, [{ label: t('close'), fn: closeModal }]); $('#modal .card').style.width = 'min(980px,100%)'; break;
     case 'new': newProjectWizard(); break;
     case 'archive': archiveProject(); break;
     case 'bcf': exportBCF(); break;
@@ -2095,6 +2375,7 @@ function consModal(kind) {
       h += `<tr><td><select data-ci="${i}" data-cf="m">${mats.map(([k, v]) => `<option value="${k}"${k === m ? ' selected' : ''}>${esc(v.name[LI[lang]])}</option>`).join('')}</select></td><td>${fmt(mat.l, 3)}</td><td><input data-ci="${i}" data-cf="d" inputmode="decimal" value="${fnum(d)}" style="width:64px"></td><td>${fmt(d / 1000 / mat.l, 3)}</td><td><button class="btn" data-cdel="${i}">−</button></td></tr>`;
     });
     h += `</tbody></table><div class="btnrow"><button class="btn" id="cAdd">+ ${esc(t('cons_layer'))}</button></div>`;
+    h += `<div style="margin-top:10px">${consSVG(kind, L)}</div>`;
     h += `<div style="margin-top:10px">${ro(t('cons_rsi'), `${fmt(CONS_KINDS[kind].rsi, 2)} + ${fmt(CONS_KINDS[kind].rse, 2)} m²K/W`)}${ro('R_T', `${fmt(u.R, 3)} m²K/W`)}${ro('U = 1 / R_T', `${fmt(u.U, 3)} W/(m²K)`, 'hl')}</div>`;
     return h;
   };
@@ -2179,6 +2460,7 @@ function setView(m) {
     V3 = View3D(glCanvas, {
       model: () => ({ P, RES, COL, sel, index: RES && RES.ok ? RES.index : null, walls: opts.walls, BG, floorId,
         F: simFrame(), act: activeSegsOf(simFrame()), tempColor, windowSpots, wallSegs, simRooms: SIM ? SIM.rooms : [],
+        WL, openingsOf, openingBox, matColor, xray: !!opts.xray, showRoof: !!opts.roof,
         warnSegs: new Set(CLR.flatMap(c => [c.a, c.b])), colorOf: r => (opts.color === 'vel' && r ? velColor(r.v / P.criteria.v_max).match(/\d+/g).map(v => v / 255) : null) }),
       visible: () => viewMode !== '2d',
       pick: s => select(s),
@@ -2188,7 +2470,10 @@ function setView(m) {
   }
   requestAnimationFrame(() => { resize(); if (V3) V3.render(); });
 }
-$$('#viewSw button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+$$('#viewSw button[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+function update3Dtools() { $('#roofBtn').classList.toggle('on', !!opts.roof); $('#xrayBtn').classList.toggle('on', !!opts.xray); }
+$('#roofBtn').onclick = () => { opts.roof = !opts.roof; LS.set('otga_opts', JSON.stringify(opts)); update3Dtools(); if (V3) V3.invalidate(); };
+$('#xrayBtn').onclick = () => { opts.xray = !opts.xray; LS.set('otga_opts', JSON.stringify(opts)); update3Dtools(); if (V3) V3.invalidate(); };
 $('#zIn').addEventListener('change', e => { const v = parseNum(e.target.value); if (Number.isFinite(v) && Math.abs(v) < 1e6) { drawZ = Math.round(v); LS.set('otga_z', String(drawZ)); } e.target.value = fnum(drawZ); });
 $('#zIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
 $('#riserBtn').onclick = riserHere;
@@ -2217,8 +2502,9 @@ function init() {
   $('#snapSel').value = String(P.criteria.snap_mm);
   $('#zIn').value = fnum(drawZ);
   renderFloorSw();
-  fit();
+  update3Dtools();
   setView(viewMode);
+  requestAnimationFrame(() => { resize(); fit(); });
   if (first) { scheduleSave(); setTimeout(() => toast(t('welcome'), 5200), 400); }
   window.__otga = { get P() { return P; }, get RES() { return RES; }, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }

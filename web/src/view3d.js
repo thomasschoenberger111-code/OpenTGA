@@ -56,7 +56,8 @@ function View3D(canvas, host) {
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     const ext = (x, y, z) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; };
     for (const n of Object.values(P.nodes)) { ext(n.x, n.y, n.z || 0); ext(n.x, n.y, (n.z || 0) + 700); }
-    for (const r of B.rooms) { const f = roomFloor(r); ext(r.x0, r.y0, f.elev); ext(r.x1, r.y1, f.elev + f.height); }
+    for (const r of B.rooms) { const f = roomFloor(r); ext(r.x0 - 400, r.y0 - 400, f.elev); ext(r.x1 + 400, r.y1 + 400, f.elev + f.height); }
+    if (B.rooms.length) ext(x0, y0, -(B.found ? B.found.frost : 800));
     if (P.underlay && P.underlay.visible && P.underlay.bbox) { const b = P.underlay.bbox; ext(b[0], b[1], 0); ext(b[2], b[3], P.criteria.wall_h_mm || 2600); }
     if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; z0 = 0; x1 = 10000; y1 = 8000; z1 = 2600; }
     center = [(x0 + x1) / 2000, (y0 + y1) / 2000, (z0 + z1) / 2000];
@@ -138,24 +139,106 @@ function View3D(canvas, host) {
         box(n.x - ux * 300, n.y - uy * 300, Math.max(0, (n.z || 0) - 150), ux, uy, 600, 600, 900, isSel ? selC : [0.85, 0.3, 0.3]);
       }
     }
-    // building: floor slabs coloured by temperature, exterior walls, windows, room outlines
-    const wallC = [0.86, 0.78, 0.66], glassC = [0.55, 0.75, 0.92];
+    // building: room floors coloured by temperature and room outlines
+    const glassC = [0.55, 0.75, 0.92];
     for (const r of B.rooms) {
       const f = roomFloor(r); if (f.elev > zCut) continue;
       const z = f.elev + 4, i = F ? m.simRooms.indexOf(r.id) : -1;
       const isSel = sel && sel.t === 'r' && sel.id === r.id;
-      const fc = isSel ? selC : F && i >= 0 ? rgbOf(m.tempColor(F.Ta[i], 14, 26)) : (f.id === act.id ? [0.92, 0.91, 0.88] : [0.85, 0.85, 0.83]);
+      const fc = isSel ? selC : F && i >= 0 ? rgbOf(m.tempColor(F.Ta[i], 14, 26)) : (f.id === act.id ? [0.93, 0.91, 0.87] : [0.86, 0.85, 0.83]);
       quad(tri, V(r.x0, r.y0, z), V(r.x1, r.y0, z), V(r.x1, r.y1, z), V(r.x0, r.y1, z), fc);
       const lc = hex(C.sub), zl = f.elev + 6;
-      [[r.x0, r.y0, r.x1, r.y0], [r.x1, r.y0, r.x1, r.y1], [r.x1, r.y1, r.x0, r.y1], [r.x0, r.y1, r.x0, r.y0]].forEach(([a, b, c2, d]) => { push(line, V(a, b, zl), [0, 0, 1], lc); push(line, V(c2, d, zl), [0, 0, 1], lc); });
-      if (m.walls) {
-        for (const [, ax, ay, bx, by] of m.wallSegs(r)) quad(wall, V(ax, ay, f.elev), V(bx, by, f.elev), V(bx, by, f.elev + f.height), V(ax, ay, f.elev + f.height), wallC);
-        for (const ws of m.windowSpots(r)) {
-          const tall = ws.w.h > 1900, z0 = f.elev + (tall ? 0 : 900), z1 = Math.min(f.elev + f.height - 150, z0 + ws.w.h);
-          const off = 25, ox = ws.sd === 'W' ? -off : ws.sd === 'E' ? off : 0, oy = ws.sd === 'S' ? -off : ws.sd === 'N' ? off : 0;
-          for (const k of [1, -1]) quad(wall, V(ws.x0 + ox * k, ws.y0 + oy * k, z0), V(ws.x1 + ox * k, ws.y1 + oy * k, z0), V(ws.x1 + ox * k, ws.y1 + oy * k, z1), V(ws.x0 + ox * k, ws.y0 + oy * k, z1), glassC);
+      [[r.x0, r.y0, r.x1, r.y0], [r.x1, r.y0, r.x1, r.y1], [r.x1, r.y1, r.x0, r.y1], [r.x0, r.y1, r.x0, r.y0]].forEach(([a2, b2, c2, d2]) => { push(line, V(a2, b2, zl), [0, 0, 1], lc); push(line, V(c2, d2, zl), [0, 0, 1], lc); });
+    }
+    // building solids: layered walls with openings, slabs, ground slab, strip foundation, roof; reinforcement in x-ray
+    const xr = !!m.xray, solid = xr ? wall : tri, WLm = m.WL || {}, rebarC = [0.75, 0.16, 0.12];
+    const boxA = (arr, bb, col) => {
+      const [x0, y0, z0, x1, y1, z1] = bb; if (x1 - x0 < 0.5 || y1 - y0 < 0.5 || z1 - z0 < 0.5) return;
+      const c4 = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], Bq = c4.map(([x, y]) => V(x, y, z0)), Tq = c4.map(([x, y]) => V(x, y, z1));
+      quad(arr, Bq[3], Bq[2], Bq[1], Bq[0], col); quad(arr, Tq[0], Tq[1], Tq[2], Tq[3], col);
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(arr, Bq[i], Bq[j], Tq[j], Tq[i], col); }
+    };
+    const minus = (bb, holes) => {
+      let parts = [bb];
+      for (const h of holes) {
+        const next = [];
+        for (const p of parts) {
+          if (h[0] >= p[3] || h[3] <= p[0] || h[1] >= p[4] || h[4] <= p[1] || h[2] >= p[5] || h[5] <= p[2]) { next.push(p); continue; }
+          const [x0, y0, z0, x1, y1, z1] = p, hx0 = Math.max(x0, h[0]), hx1 = Math.min(x1, h[3]), hy0 = Math.max(y0, h[1]), hy1 = Math.min(y1, h[4]), hz0 = Math.max(z0, h[2]), hz1 = Math.min(z1, h[5]);
+          if (hx0 > x0) next.push([x0, y0, z0, hx0, y1, z1]); if (hx1 < x1) next.push([hx1, y0, z0, x1, y1, z1]);
+          if (hy0 > y0) next.push([hx0, y0, z0, hx1, hy0, z1]); if (hy1 < y1) next.push([hx0, hy1, z0, hx1, y1, z1]);
+          if (hz0 > z0) next.push([hx0, hy0, z0, hx1, hy1, hz0]); if (hz1 < z1) next.push([hx0, hy0, hz1, hx1, hy1, z1]);
         }
+        parts = next;
       }
+      return parts;
+    };
+    const mc = mt => hex(m.matColor(mt));
+    const bbox = R => R.reduce((q, r) => [Math.min(q[0], r[0]), Math.min(q[1], r[1]), Math.max(q[2], r[2]), Math.max(q[3], r[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+    const mesh = (R, z) => { // reinforcement mesh, bars every 150 mm in both directions
+      const [x0, y0, x1, y1] = bbox(R);
+      for (let x = x0 + 50; x <= x1 - 50; x += 150) { push(line, V(x, y0 + 40, z), [0, 0, 1], rebarC); push(line, V(x, y1 - 40, z), [0, 0, 1], rebarC); }
+      for (let y = y0 + 50; y <= y1 - 50; y += 150) { push(line, V(x0 + 40, y, z + 8), [0, 0, 1], rebarC); push(line, V(x1 - 40, y, z + 8), [0, 0, 1], rebarC); }
+    };
+    flSorted.forEach((f, idx) => {
+      const L = WLm[f.id]; if (!L || f.elev > zCut) return;
+      const top = f.elev + f.height, holes = [], leaves = [];
+      for (const r of B.rooms.filter(q => q.floor === f.id)) for (const o of m.openingsOf(B, m.BG, r)) {
+        const bx = m.openingBox(r, o), z0 = f.elev + o.sill, z1 = f.elev + o.head, horiz = o.side === 'S' || o.side === 'N';
+        holes.push([bx[0], bx[1], z0, bx[2], bx[3], z1]);
+        const th = o.kind === 'window' ? 24 : 45, mx = (bx[0] + bx[2]) / 2, my = (bx[1] + bx[3]) / 2;
+        const isSelO = sel && sel.t === 'o' && sel.id === o.el.id;
+        leaves.push([horiz ? [bx[0], my - th / 2, z0, bx[2], my + th / 2, z1] : [mx - th / 2, bx[1], z0, mx + th / 2, bx[3], z1],
+          isSelO ? selC : o.kind === 'window' ? glassC : o.kind === 'front' ? [0.33, 0.25, 0.19] : [0.78, 0.64, 0.47], o.kind === 'window']);
+      }
+      const selW = sel && sel.t === 'wall' && sel.floor === f.id ? sel.kind : null;
+      for (const ly of L.ext) for (const rc of ly.rects) for (const p of minus([rc[0], rc[1], f.elev, rc[2], rc[3], top], holes)) boxA(solid, p, selW === 'ext' ? selC : mc(ly.mat));
+      for (const [R2, mt] of [[L.intCore, L.coreMat], [L.intFin, L.finMat]]) for (const rc of R2) for (const p of minus([rc[0], rc[1], f.elev, rc[2], rc[3], top], holes)) boxA(solid, p, selW === 'int' ? selC : mc(mt));
+      for (const [lb, col, glass] of leaves) boxA(glass ? wall : solid, lb, col);
+      if (idx === 0) {
+        let z = f.elev, concTop = 0, concBot = 0;
+        for (const [mt, d] of B.cons.floor_ground.layers) {
+          for (const rc of (mt === 'concrete' ? L.outer : L.F)) boxA(solid, [rc[0], rc[1], z - d, rc[2], rc[3], z], mc(mt));
+          if (mt === 'concrete') { concTop = z; concBot = z - d; }
+          z -= d;
+        }
+        const frost = -(B.found.frost || 800);
+        for (const ly of L.ext) for (const rc of ly.rects) boxA(solid, [rc[0], rc[1], frost, rc[2], rc[3], concBot], mc('concrete'));
+        if (xr) {
+          mesh(L.outer, concTop - 40); mesh(L.outer, concBot + 40);
+          for (const ly of L.ext) for (const rc of ly.rects) { // strip: 4 longitudinal bars and stirrups every 250 mm
+            const along = rc[2] - rc[0] >= rc[3] - rc[1];
+            if (rc[2] - rc[0] < 150 || rc[3] - rc[1] < 150) continue;
+            const zs = [concBot - 50, frost + 50];
+            for (const zz of zs) for (const off of [50, -50]) {
+              if (along) { const y = off > 0 ? rc[1] + off : rc[3] + off; push(line, V(rc[0], y, zz), [0, 0, 1], rebarC); push(line, V(rc[2], y, zz), [0, 0, 1], rebarC); }
+              else { const x = off > 0 ? rc[0] + off : rc[2] + off; push(line, V(x, rc[1], zz), [0, 0, 1], rebarC); push(line, V(x, rc[3], zz), [0, 0, 1], rebarC); }
+            }
+            for (let u = (along ? rc[0] : rc[1]) + 100; u < (along ? rc[2] : rc[3]) - 50; u += 250) {
+              const q = along ? [[u, rc[1] + 50], [u, rc[3] - 50]] : [[rc[0] + 50, u], [rc[2] - 50, u]];
+              const pts = [[q[0][0], q[0][1], zs[0]], [q[1][0], q[1][1], zs[0]], [q[1][0], q[1][1], zs[1]], [q[0][0], q[0][1], zs[1]]];
+              for (let k = 0; k < 4; k++) { const a3 = pts[k], b3 = pts[(k + 1) % 4]; push(line, V(...a3), [0, 0, 1], rebarC); push(line, V(...b3), [0, 0, 1], rebarC); }
+            }
+          }
+        }
+      } else {
+        const Lb = WLm[flSorted[idx - 1].id], plan = grow(Lb ? Lb.F : L.F, L.Ds);
+        let z = f.elev, concTop = 0, concBot = 0;
+        for (const [mt, d] of B.cons.ceiling.layers) { for (const rc of plan) boxA(solid, [rc[0], rc[1], z - d, rc[2], rc[3], z], mc(mt)); if (mt === 'concrete') { concTop = z; concBot = z - d; } z -= d; }
+        if (xr) { mesh(plan, concTop - 30); mesh(plan, concBot + 30); }
+      }
+      if (idx === flSorted.length - 1 && m.showRoof) {
+        const rl = B.cons.roof.layers, below = rl.filter(l => MATERIALS[l[0]] && MATERIALS[l[0]].l >= 0.06).reduce((s2, l) => s2 + l[1], 0);
+        let z = top - below;
+        for (const [mt, d] of rl) { const ins = MATERIALS[mt] && MATERIALS[mt].l < 0.06; for (const rc of (ins ? L.outer : grow(L.F, L.Ds))) boxA(solid, [rc[0], rc[1], z, rc[2], rc[3], z + d], mc(mt)); z += d; }
+      }
+    });
+    // terrain around the building (level -0.15 m)
+    const L0 = flSorted.length && WLm[flSorted[0].id];
+    if (L0) {
+      const [ox0, oy0, ox1, oy1] = bbox(L0.outer), e = 4000, zt = -150, gc2 = [0.62, 0.72, 0.5];
+      const frame = [[ox0 - e, oy0 - e, ox1 + e, oy0], [ox0 - e, oy1, ox1 + e, oy1 + e], [ox0 - e, oy0, ox0, oy1], [ox1, oy0, ox1 + e, oy1]];
+      for (const [a2, b2, c2, d2] of frame) quad(xr ? wall : tri, V(a2, b2, zt), V(c2, b2, zt), V(c2, d2, zt), V(a2, d2, zt), gc2);
     }
     // plan lines on the floor, walls from the DXF only when there is no room model
     const u = P.underlay, uc = hex(C.under);
@@ -203,7 +286,7 @@ function View3D(canvas, host) {
     gl.depthMask(true);
     if (bufs.tri) { bind(bufs.tri); gl.uniform1f(U.uA, 1); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.tri.n); }
     if (bufs.line) { bind(bufs.line); gl.uniform1f(U.uA, 0.9); gl.uniform1f(U.uFlat, 1); gl.drawArrays(gl.LINES, 0, bufs.line.n); }
-    if (bufs.wall) { bind(bufs.wall); gl.depthMask(false); gl.uniform1f(U.uA, 0.28); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.wall.n); gl.depthMask(true); }
+    if (bufs.wall) { bind(bufs.wall); gl.depthMask(false); gl.uniform1f(U.uA, host.model().xray ? 0.16 : 0.35); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.wall.n); gl.depthMask(true); }
   }
   const render = () => { if (!raf) raf = requestAnimationFrame(draw); };
 

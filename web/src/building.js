@@ -39,6 +39,7 @@ const DEFAULT_CONSTRUCTIONS = () => ({
   floor_ground: { layers: [['screed', 50], ['eps', 40], ['concrete', 200], ['xps', 120]] },
   ceiling: { layers: [['screed', 50], ['eps', 30], ['concrete', 200], ['plaster_gypsum', 10]] },
   window: { u: 0.95, g: 0.5 },
+  door: { u: 1.3 },
 });
 
 function consU(kind, cons) {
@@ -72,6 +73,8 @@ const DEFAULT_BUILDING = () => ({
   cons: DEFAULT_CONSTRUCTIONS(),
   rooms: [], windows: [],
   vent: { system: 'mech', hr: 0.8, n_inf: 0.1 },
+  doors: [],
+  found: { frost: 800, mesh: 'Q188A' },
 });
 
 const WALL_GAP = 400; // rooms closer than this (mm) are neighbours through a wall
@@ -134,6 +137,153 @@ function buildingGeometry(B) {
 function windowArea(B, roomId, side) {
   return B.windows.filter(w => w.room === roomId && (!side || w.side === side)).reduce((s, w) => s + w.w * w.h / 1e6, 0);
 }
+// exterior (front) doors of a room side
+function extDoorArea(B, roomId, side) {
+  return (B.doors || []).filter(d => d.room === roomId && d.side === side && d.kind === 'front').reduce((s, d) => s + d.w * d.h / 1e6, 0);
+}
+const sideStart = (r, s) => (s === 'S' || s === 'N' ? r.x0 : r.y0);
+// the room on the other side of a wall at coordinate c along side s (null = outside)
+function neighbourAt(B, G, r, s, c) {
+  for (const nb of G[r.id].nb) {
+    if (nb.kind !== 'wall' || nb.side !== s) continue;
+    const q = B.rooms.find(z => z.id === nb.id);
+    const a = s === 'S' || s === 'N' ? Math.max(r.x0, q.x0) : Math.max(r.y0, q.y0), b = s === 'S' || s === 'N' ? Math.min(r.x1, q.x1) : Math.min(r.y1, q.y1);
+    if (c >= a && c <= b) return q;
+  }
+  return null;
+}
+// All openings (windows and doors) of a room with their position along the side.
+// Elements without `pos` are spread evenly over the longest exterior interval of their side.
+function openingsOf(B, G, r) {
+  const out = [], g = G[r.id];
+  for (const s of SIDES) {
+    const ws = B.windows.filter(w => w.room === r.id && w.side === s);
+    const free = ws.filter(w => w.pos == null);
+    const iv = g.extInt[s].slice().sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0];
+    ws.forEach(w => {
+      let c;
+      if (w.pos != null) c = sideStart(r, s) + w.pos;
+      else if (iv) { const k = free.indexOf(w); c = iv[0] + (iv[1] - iv[0]) * (k + 1) / (free.length + 1); }
+      else return;
+      const tall = w.h > 1900;
+      out.push({ el: w, kind: 'window', side: s, c, w: w.w, sill: tall ? 0 : 900, head: (tall ? 0 : 900) + w.h, ext: true });
+    });
+    for (const d of (B.doors || []).filter(q => q.room === r.id && q.side === s)) {
+      const c = sideStart(r, s) + d.pos;
+      out.push({ el: d, kind: d.kind === 'front' ? 'front' : 'door', side: s, c, w: d.w, sill: 0, head: d.h, ext: d.kind === 'front', to: neighbourAt(B, G, r, s, c) });
+    }
+  }
+  return out;
+}
+
+// ---------------- walls as solids (derived from the rooms and the constructions) ----------------
+const consThickness = c => c.layers.reduce((s, l) => s + l[1], 0);
+const grow = (R, d) => R.map(r => [r[0] - d, r[1] - d, r[2] + d, r[3] + d]);
+function inAny(R, x, y) { for (const r of R) if (x > r[0] && x < r[2] && y > r[1] && y < r[3]) return true; return false; }
+function axes(sets) {
+  const xs = new Set(), ys = new Set();
+  for (const R of sets) for (const r of R) { xs.add(Math.round(r[0] * 10) / 10); xs.add(Math.round(r[2] * 10) / 10); ys.add(Math.round(r[1] * 10) / 10); ys.add(Math.round(r[3] * 10) / 10); }
+  return [[...xs].sort((a, b) => a - b), [...ys].sort((a, b) => a - b)];
+}
+// cells of a compressed grid that satisfy pred, merged into rectangles [x0, y0, x1, y1]
+function cellsToRects(xs, ys, pred) {
+  const rows = [];
+  for (let j = 0; j + 1 < ys.length; j++) {
+    const cy = (ys[j] + ys[j + 1]) / 2; let run = null;
+    for (let i = 0; i + 1 < xs.length; i++) {
+      if (pred((xs[i] + xs[i + 1]) / 2, cy)) { if (run) run[2] = xs[i + 1]; else run = [xs[i], ys[j], xs[i + 1], ys[j + 1]]; }
+      else if (run) { rows.push(run); run = null; }
+    }
+    if (run) rows.push(run);
+  }
+  const out = [];
+  for (const r of rows) { const m = out.find(o => o[0] === r[0] && o[2] === r[2] && o[3] === r[1]); if (m) m[3] = r[3]; else out.push(r.slice()); }
+  return out;
+}
+// Footprint of a floor: rooms plus the interior walls between them (gaps up to WALL_GAP), junctions filled.
+function floorFootprint(B, G, fid) {
+  const rooms = B.rooms.filter(r => r.floor === fid);
+  const base = rooms.map(r => [r.x0, r.y0, r.x1, r.y1]);
+  for (const r of rooms) for (const nb of G[r.id].nb) {
+    if (nb.kind !== 'wall') continue;
+    const q = B.rooms.find(z => z.id === nb.id);
+    if (nb.side === 'E' && q.x0 > r.x1) base.push([r.x1, Math.max(r.y0, q.y0), q.x0, Math.min(r.y1, q.y1)]);
+    if (nb.side === 'N' && q.y0 > r.y1) base.push([Math.max(r.x0, q.x0), r.y1, Math.min(r.x1, q.x1), q.y0]);
+  }
+  const [xs, ys] = axes([base]), nx = xs.length - 1, ny = ys.length - 1;
+  const cov = Array.from({ length: ny }, (_, j) => Array.from({ length: nx }, (_, i) => inAny(base, (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2)));
+  for (let it = 0; it < 3; it++) {
+    let changed = false;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      if (cov[j][i]) continue;
+      const w = xs[i + 1] - xs[i], h = ys[j + 1] - ys[j];
+      const lr = i > 0 && i < nx - 1 && cov[j][i - 1] && cov[j][i + 1] && w <= WALL_GAP;
+      const ud = j > 0 && j < ny - 1 && cov[j - 1][i] && cov[j + 1][i] && h <= WALL_GAP;
+      if (lr || ud) { cov[j][i] = true; changed = true; }
+    }
+    if (!changed) break;
+  }
+  return cellsToRects(xs, ys, (x, y) => { const i = xs.findIndex((v, k) => k < nx && x > v && x < xs[k + 1]), j = ys.findIndex((v, k) => k < ny && y > v && y < ys[k + 1]); return i >= 0 && j >= 0 && cov[j][i]; });
+}
+const rectsArea = R => R.reduce((s, r) => s + (r[2] - r[0]) * (r[3] - r[1]), 0) / 1e6;
+// Per floor: footprint, exterior wall layers (inside -> outside), interior wall core and finish
+function wallLayout(B, G) {
+  const out = {}, extL = B.cons.ext_wall.layers, T = consThickness(B.cons.ext_wall);
+  const intL = B.cons.int_wall.layers, fin = intL.length > 1 ? intL[0][1] : 0;
+  const core = intL.reduce((a, l) => (l[1] > a[1] ? l : a), intL[0] || ['sand_lime', 115]);
+  let D = 0; const cum = extL.map(([m, d]) => { D += d; return [m, d, D - d, D]; });
+  // structural depth: up to and including the thickest layer that is not insulation
+  const structIdx = extL.reduce((bi, l, i) => (MATERIALS[l[0]] && MATERIALS[l[0]].l >= 0.06 && l[1] > (extL[bi] ? extL[bi][1] : 0) ? i : bi), 0);
+  const Ds = cum[structIdx] ? cum[structIdx][3] : T;
+  for (const f of B.floors) {
+    const rooms = B.rooms.filter(r => r.floor === f.id).map(r => [r.x0, r.y0, r.x1, r.y1]);
+    if (!rooms.length) { out[f.id] = null; continue; }
+    const F = floorFootprint(B, G, f.id);
+    const grown = cum.map(c => grow(F, c[3]));
+    const [xs, ys] = axes([F, ...grown]);
+    const ext = cum.map(([m, d, d0, d1], k) => ({ mat: m, d, d0, d1, rects: cellsToRects(xs, ys, (x, y) => inAny(grown[k], x, y) && !(k ? inAny(grown[k - 1], x, y) : inAny(F, x, y))) }));
+    const rg = grow(rooms, fin), [ix, iy] = axes([F, rooms, rg]);
+    const intCore = cellsToRects(ix, iy, (x, y) => inAny(F, x, y) && !inAny(rooms, x, y) && !inAny(rg, x, y));
+    const intFin = fin > 0 ? cellsToRects(ix, iy, (x, y) => inAny(F, x, y) && !inAny(rooms, x, y) && inAny(rg, x, y)) : [];
+    out[f.id] = { F, T, Ds, ext, intCore, intFin, coreMat: core[0], finMat: fin > 0 ? intL[0][0] : core[0], outer: grow(F, T) };
+  }
+  return out;
+}
+
+// ---------------- foundation, slabs and quantities ----------------
+const MESHES = { Q188A: 3.02, Q257A: 4.11, Q335A: 5.24 }; // kg/m2, typical values of standard meshes
+function buildingQuantities(B, G, WL) {
+  const fl = [...B.floors].sort((a, b) => a.elev - b.elev), q = { mat: {}, walls: {}, concrete: 0, rebar: 0, slab: 0, strip: 0 };
+  const addMat = (m, v) => { q.mat[m] = (q.mat[m] || 0) + v; };
+  const meshKg = MESHES[B.found.mesh] || MESHES.Q188A;
+  fl.forEach((f, idx) => {
+    const L = WL[f.id]; if (!L) return;
+    const h = f.height / 1000, rooms = B.rooms.filter(r => r.floor === f.id);
+    let openExt = 0, openInt = 0;
+    for (const r of rooms) for (const o of openingsOf(B, G, r)) { const a = o.w * (o.head - o.sill) / 1e6; if (o.ext) openExt += a; else openInt += a / 2; }
+    const bandArea = L.ext.reduce((s, l) => s + rectsArea(l.rects), 0), extLen = bandArea / Math.max(0.01, L.T / 1000);
+    const extArea = Math.max(0, extLen * h - openExt);
+    q.walls.ext_wall = (q.walls.ext_wall || 0) + extArea;
+    for (const l of L.ext) addMat(l.mat, rectsArea(l.rects) * h * (extArea / Math.max(0.01, extLen * h)));
+    const coreA = rectsArea(L.intCore), coreT = (B.cons.int_wall.layers.reduce((a, l) => (l[1] > a ? l[1] : a), 0)) / 1000;
+    const intArea = Math.max(0, coreA / Math.max(0.01, coreT) * h - openInt);
+    q.walls.int_wall = (q.walls.int_wall || 0) + intArea;
+    for (const [m, d] of B.cons.int_wall.layers) addMat(m, intArea * d / 1000);
+    const slabA = rectsArea(grow(L.F, L.Ds));
+    const cons = idx === 0 ? B.cons.floor_ground : B.cons.ceiling;
+    const A = idx === 0 ? rectsArea(L.outer) : slabA;
+    for (const [m, d] of cons.layers) { addMat(m, A * d / 1000); if (m === 'concrete') { q.concrete += A * d / 1000; q.rebar += 2 * A * meshKg; } }
+    if (idx === 0) {
+      q.slab = A;
+      const stripDepth = Math.max(0, B.found.frost - consThickness(B.cons.floor_ground)) / 1000;
+      const stripV = bandArea * stripDepth; q.strip = extLen; q.concrete += stripV; addMat('concrete', stripV);
+      q.rebar += extLen * (4 * 0.888 + 0.395 * 1.6 * 4); // 4 bars d12 + stirrups d8 every 250 mm
+    }
+    if (idx === fl.length - 1) for (const [m, d] of B.cons.roof.layers) { addMat(m, slabA * d / 1000); if (m === 'concrete') { q.concrete += slabA * d / 1000; q.rebar += 2 * slabA * meshKg; } }
+  });
+  return q;
+}
+
 
 // Air flows (m3/h): mechanical supply/extract per room, overflow between neighbours (doors),
 // connection between hall rooms of neighbouring floors (stairs), infiltration from outside.
@@ -143,10 +293,12 @@ function airflowNetwork(B, G) {
   const mech = B.vent.system === 'mech';
   const q = rooms.map(r => (mech ? (r.sup || 0) - (r.ext || 0) : 0));
   const links = [];
+  const viaDoors = (B.doors || []).length > 0;
+  if (viaDoors) for (const r of rooms) for (const o of openingsOf(B, G, r)) if (o.kind === 'door' && o.to) links.push([idx[r.id], idx[o.to.id], 1]);
   for (const r of rooms) for (const nb of G[r.id].nb) {
     const j = idx[nb.id], i = idx[r.id];
     if (j <= i) continue;
-    if (nb.kind === 'wall' && nb.len >= 0.8) links.push([i, j, 1]);
+    if (!viaDoors && nb.kind === 'wall' && nb.len >= 0.8) links.push([i, j, 1]);
     if (nb.kind === 'ceiling' && r.role === 'hall' && rooms[j].role === 'hall') links.push([i, j, 1]);
   }
   // Laplacian with a weak link to outside for every room with exterior surface (keeps the system solvable)
@@ -181,8 +333,8 @@ function roomHeatLoads(B, G, air) {
     const g = G[r.id], dt = r.ti - te, h = g.h / 1000;
     let wall = 0, win = 0, tb = 0;
     for (const s of SIDES) {
-      const aW = windowArea(B, r.id, s), aWall = Math.max(0, g.ext[s] * h - aW);
-      wall += aWall * U.ext_wall * dt; win += aW * uWin * dt; tb += (aWall + aW) * dUtb * dt;
+      const aW = windowArea(B, r.id, s), aD = extDoorArea(B, r.id, s), aWall = Math.max(0, g.ext[s] * h - aW - aD);
+      wall += aWall * U.ext_wall * dt; win += aW * uWin * dt + aD * (B.cons.door ? B.cons.door.u : 1.3) * dt; tb += (aWall + aW + aD) * dUtb * dt;
     }
     const fg = 1.45 * Math.max(0, r.ti - tm) / Math.max(1, dt);
     const ground = g.ground * U.floor_ground * fg * dt;
@@ -234,7 +386,7 @@ function simulate(P, B, opt) {
   const Rm = rooms.map(r => {
     const g = G[r.id], h = g.h / 1000;
     let hWin = 0, hOpq = 0, solA = { S: 0, E: 0, N: 0, W: 0 };
-    for (const s of SIDES) { const aW = windowArea(B, r.id, s); hWin += aW * HL.uWin; solA[s] = aW; hOpq += Math.max(0, g.ext[s] * h - aW) * U.ext_wall + (g.ext[s] * h) * 0.05; }
+    for (const s of SIDES) { const aW = windowArea(B, r.id, s), aD = extDoorArea(B, r.id, s); hWin += aW * HL.uWin + aD * (B.cons.door ? B.cons.door.u : 1.3); solA[s] = aW; hOpq += Math.max(0, g.ext[s] * h - aW - aD) * U.ext_wall + (g.ext[s] * h) * 0.05; }
     hOpq += g.roof * (U.roof + 0.05);
     // ground: link to the annual mean temperature; equals the static term A*U*f_g*(ti-te) with f_g = 1.45*(ti-tm)/(ti-te)
     const hG = g.ground * U.floor_ground * 1.45;
@@ -320,22 +472,26 @@ function demoBuilding(names) {
   B.floors = [{ id: 'F0', name: names.eg, elev: 0, height: 2750 }, { id: 'F1', name: names.og, elev: 2750, height: 2750 }];
   const R = (id, floor, name, x0, y0, x1, y1, ti, role, sup, ext) => B.rooms.push({ id, floor, name, x0, y0, x1, y1, ti, role, sup, ext });
   R('R1', 'F0', names.living, 0, 0, 6800, 3900, 20, 'supply', 0, 0);
-  R('R2', 'F0', names.kitchen, 6915, 0, 12000, 3900, 20, 'extract', 0, 45);
-  R('R3', 'F0', names.office, 0, 4015, 3885, 9000, 20, 'supply', 0, 0);
-  R('R4', 'F0', names.hall, 4000, 4015, 8000, 9000, 18, 'hall', 0, 0);
-  R('R5', 'F0', names.wc, 8115, 4015, 12000, 6485, 20, 'extract', 0, 25);
-  R('R6', 'F0', names.tech, 8115, 6600, 12000, 9000, 15, 'none', 0, 0);
-  R('R7', 'F1', names.sleep, 0, 0, 5885, 3900, 20, 'supply', 0, 0);
+  R('R2', 'F0', names.kitchen, 6935, 0, 12000, 3900, 20, 'extract', 0, 45);
+  R('R3', 'F0', names.office, 0, 4035, 3865, 9000, 20, 'supply', 0, 0);
+  R('R4', 'F0', names.hall, 4000, 4035, 8000, 9000, 18, 'hall', 0, 0);
+  R('R5', 'F0', names.wc, 8135, 4035, 12000, 6465, 20, 'extract', 0, 25);
+  R('R6', 'F0', names.tech, 8135, 6600, 12000, 9000, 15, 'none', 0, 0);
+  R('R7', 'F1', names.sleep, 0, 0, 5865, 3900, 20, 'supply', 0, 0);
   R('R8', 'F1', names.kid1, 6000, 0, 12000, 3900, 20, 'supply', 0, 0);
-  R('R9', 'F1', names.kid2, 0, 4015, 3885, 9000, 20, 'supply', 0, 0);
-  R('R10', 'F1', names.hall, 4000, 4015, 8000, 9000, 18, 'hall', 0, 0);
-  R('R11', 'F1', names.bath, 8115, 4015, 12000, 9000, 24, 'extract', 0, 45);
+  R('R9', 'F1', names.kid2, 0, 4035, 3865, 9000, 20, 'supply', 0, 0);
+  R('R10', 'F1', names.hall, 4000, 4035, 8000, 9000, 18, 'hall', 0, 0);
+  R('R11', 'F1', names.bath, 8135, 4035, 12000, 9000, 24, 'extract', 0, 45);
   balanceSupply(B);
   const W = (room, side, w, h) => B.windows.push({ id: 'W' + (B.windows.length + 1), room, side, w, h });
   W('R1', 'S', 2010, 2135); W('R1', 'S', 2010, 2135); W('R1', 'W', 1260, 1385); W('R2', 'S', 1260, 1385); W('R2', 'E', 885, 1135);
-  W('R3', 'W', 1260, 1385); W('R3', 'N', 885, 1135); W('R4', 'N', 1135, 2135); W('R5', 'E', 635, 885); W('R6', 'N', 635, 635);
+  W('R3', 'W', 1260, 1385); W('R3', 'N', 885, 1135); W('R5', 'E', 635, 885); W('R6', 'N', 635, 635);
   W('R7', 'S', 1510, 1385); W('R7', 'W', 885, 1135); W('R8', 'S', 1510, 1385); W('R8', 'E', 885, 1135);
   W('R9', 'W', 1260, 1385); W('R9', 'N', 885, 1135); W('R10', 'N', 885, 1135); W('R11', 'E', 885, 1135);
+  const D = (room, side, pos, w, h, kind = 'door') => B.doors.push({ id: 'D' + (B.doors.length + 1), room, side, pos, w, h, kind });
+  D('R1', 'N', 5000, 885, 2135); D('R2', 'N', 600, 885, 2135); D('R3', 'E', 1500, 885, 2135); D('R5', 'W', 1200, 760, 2135);
+  D('R6', 'W', 1200, 885, 2135); D('R4', 'N', 2000, 1135, 2135, 'front');
+  D('R7', 'N', 4800, 885, 2135); D('R8', 'N', 1200, 885, 2135); D('R9', 'E', 1500, 885, 2135); D('R11', 'W', 1500, 885, 2135);
   return B;
 }
 // Distribute the total extract air over the supply rooms by floor area (balanced system)
@@ -348,5 +504,6 @@ function balanceSupply(B) {
 
 if (typeof module !== 'undefined') {
   module.exports = { MATERIALS, CONS_KINDS, DEFAULT_CONSTRUCTIONS, DEFAULT_BUILDING, SITES, consU, consKappa, buildingGeometry,
-    windowArea, airflowNetwork, roomHeatLoads, roomAt, simulate, solarProfile, demoBuilding, balanceSupply };
+    windowArea, airflowNetwork, roomHeatLoads, roomAt, simulate, solarProfile, demoBuilding, balanceSupply,
+    openingsOf, neighbourAt, floorFootprint, wallLayout, buildingQuantities, consThickness, rectsArea, grow, MESHES };
 }

@@ -139,3 +139,30 @@ test('simulation on the design day holds the set temperatures with radiators siz
   const cold = Bm.simulate(P, B, { scenario: 'warmup', days: 1 });
   assert.ok(cold.frames[cold.frames.length - 1].Ta.every(v => v < 12));
 });
+
+test('walls are derived from rooms: thickness and layers from the construction', () => {
+  const B = Bm.demoBuilding(NAMES), G = Bm.buildingGeometry(B), WL = Bm.wallLayout(B, G), L = WL.F0;
+  assert.equal(L.T, 360);
+  near(Bm.rectsArea(L.F), 12 * 9, 1e-9, 'footprint = rooms + interior walls');
+  near(Bm.rectsArea(L.outer), 12.72 * 9.72, 1e-9, 'outer faces');
+  const eps = L.ext.find(l => l.mat === 'eps');
+  near(Bm.rectsArea(eps.rects), 12.7 * 9.7 - 12.38 * 9.38, 1e-9, 'insulation band');
+  // thicker insulation makes the wall thicker
+  B.cons.ext_wall.layers[2][1] = 200;
+  assert.equal(Bm.wallLayout(B, G).F0.T, 400);
+});
+
+test('air flows through the doors', () => {
+  const B = Bm.demoBuilding(NAMES), G = Bm.buildingGeometry(B), A = Bm.airflowNetwork(B, G);
+  const living = B.rooms.find(r => r.id === 'R1');
+  assert.ok(A.flows.some(f => f.from === 'R1' && f.to === 'R4'), 'living -> hall through its door');
+  assert.ok(!A.flows.some(f => (f.from === 'R1' && f.to === 'R2') || (f.from === 'R2' && f.to === 'R1')), 'no door between living and kitchen');
+  const o = Bm.openingsOf(B, G, living).find(q => q.kind === 'door');
+  assert.equal(o.to.id, 'R4');
+});
+
+test('quantities: concrete and reinforcement are plausible', () => {
+  const B = Bm.demoBuilding(NAMES), G = Bm.buildingGeometry(B), Q = Bm.buildingQuantities(B, G, Bm.wallLayout(B, G));
+  assert.ok(Q.concrete > 60 && Q.concrete < 100, String(Q.concrete));
+  assert.ok(Q.rebar / Q.concrete > 20 && Q.rebar / Q.concrete < 60, 'kg/m3');
+});

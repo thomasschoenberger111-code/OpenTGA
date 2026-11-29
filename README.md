@@ -13,7 +13,7 @@ Rohrnetz zeichnen, Dimensionen, Druckverluste, Pumpe und hydraulischen Abgleich 
 1. [`OpenTGA.html`](OpenTGA.html) herunterladen (Button „Download raw file“).
 2. Doppelklick: die Datei öffnet sich im Browser. Kein Internet und keine Installation nötig.
 
-### Was es kann (Version 0.5)
+### Was es kann (Version 0.6)
 - **Zeichnen:** Wärmeerzeuger, Leitungen, Heizkörper. Abzweige mit T-Stück entstehen automatisch. Raster, Ortho 90°, Länge per Tastatur, Rückgängig/Wiederholen.
 - **Grundriss als Hintergrund:** DXF des Architekten importieren (Linien, Polylinien, Blöcke, Texte).
 - **Berechnung bei jeder Änderung:** Rohrdimensionierung, Geschwindigkeit, Druckgefälle R, Einzelwiderstände, ungünstigster Kreis, Pumpe (Volumenstrom, Förderhöhe), Drosselung je Heizkörper (hydraulischer Abgleich).
@@ -21,6 +21,7 @@ Rohrnetz zeichnen, Dimensionen, Druckverluste, Pumpe und hydraulischen Abgleich 
 - **Raum-Heizlast** (vereinfacht) direkt am Heizkörper.
 - **Projektdaten und Assistent** für neue Projekte (Temperaturen, Material, Norm-Außentemperatur).
 - **Hinweise im Plan** mit Status, Export als **BCF 2.1** (BIMcollab, Solibri, Revit …).
+- **Wände, Türen, Fenster, Gründung:** Wände entstehen aus den Räumen mit echter Dicke und Schichten aus dem Bauteil (schraffiert im Plan, geschichtet in 3D); Türen mit Aufschlag, Fensteröffnungen; Bodenplatte, Streifenfundament, Decken, Dach; Bewehrung in der Röntgenansicht; Sockeldetail als Zeichnung; Rohbau-Mengen (Beton, Betonstahl, Mauerwerk, Dämmung).
 - **Gebäudemodell:** Standort (θe, Jahresmittel), Geschosse, Räume, Fenster, Bauteile aus Schichten mit λ → U-Wert nach DIN EN ISO 6946.
 - **Heizlast je Raum aus der Geometrie** (Außenwände, Fenster, Wärmebrücken, Erdreich, Dach, Nachbarräume, Lüftung); Heizkörper werden automatisch dem Raum zugeordnet und ausgelegt.
 - **Lüftung** mit Zu-/Abluft, Wärmerückgewinnung und Luftströmen zwischen Räumen und über die Treppe.
@@ -41,7 +42,7 @@ Noch nicht enthalten: Trinkwasser, Abwasser, Elektro, Brandschutz (siehe Roadmap
 1. Скачайте [`OpenTGA.html`](OpenTGA.html) (кнопка «Download raw file»).
 2. Откройте двойным щелчком: программа запустится в браузере. Интернет и установка не нужны.
 
-### Возможности (версия 0.5)
+### Возможности (версия 0.6)
 - **Черчение:** теплогенератор, трубы, радиаторы; тройники на ответвлениях создаются сами; сетка, режим 90°, ввод длины с клавиатуры, отмена и повтор.
 - **План-подложка:** импорт DXF архитектора (линии, полилинии, блоки, тексты).
 - **Расчёт при каждом изменении:** подбор диаметров, скорость, удельные потери R, местные сопротивления, диктующее кольцо, насос (расход и напор), дросселирование на каждом радиаторе (гидравлическая увязка).
@@ -49,6 +50,7 @@ Noch nicht enthalten: Trinkwasser, Abwasser, Elektro, Brandschutz (siehe Roadmap
 - **Теплопотери помещения** (упрощённо) прямо у радиатора.
 - **Данные проекта и мастер** нового проекта (температуры, материал, расчётная наружная температура).
 - **Замечания на плане** со статусом, экспорт в **BCF 2.1** (BIMcollab, Solibri, Revit …).
+- **Стены, двери, окна, фундамент:** стены строятся по комнатам с реальной толщиной и слоями из конструкции (штриховка на плане, слои в 3D); двери с открыванием, оконные проёмы; плита, ленточный фундамент, перекрытия, крыша; арматура в режиме «рентген»; узел цоколя чертежом; объёмы коробки (бетон, арматура, кладка, утеплитель).
 - **Модель здания:** место (θe, среднегодовая), этажи, комнаты, окна, конструкции из слоёв с λ → U по DIN EN ISO 6946.
 - **Теплопотери комнат по геометрии** (наружные стены, окна, мостики холода, грунт, крыша, соседние комнаты, вентиляция); радиаторы сами привязываются к комнатам и подбираются.
 - **Вентиляция:** приток и вытяжка, рекуперация, перетоки воздуха между комнатами и по лестнице.
@@ -68,7 +70,7 @@ Noch nicht enthalten: Trinkwasser, Abwasser, Elektro, Brandschutz (siehe Roadmap
 ### Run it
 Download [`OpenTGA.html`](OpenTGA.html) and open it in any browser. No installation, works offline.
 
-### Features (version 0.5)
+### Features (version 0.6)
 Draw heat source, pipes and radiators (tees on branches are automatic); import an architect’s DXF as a background; live pipe sizing, pressure losses, index circuit, pump duty and per-radiator balancing; bill of materials; building model (site, floors, rooms, windows, layered constructions with U-values per ISO 6946); room heat loads from geometry with automatic radiator sizing; ventilation with air flows between rooms; time-based thermal simulation with time slider and heat map in 2D/3D; project data and new-project wizard; issues on the plan with BCF 2.1 export; 3D view next to the plan with laying heights and risers; GEG insulation and pipe clearance/collision checks; project archive (ZIP); export to project JSON, DXF in the plan’s original coordinates, CSV and an HTML/PDF report. UI in German, Russian and English.
 
 ### Limits
