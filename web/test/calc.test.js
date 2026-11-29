@@ -72,3 +72,29 @@ test('simplified heat load: hand calculation', () => {
   near(r.phiT, 198.4, 1e-9, 'transmission');
   near(r.phiV, 272, 1e-9, 'ventilation');
 });
+
+test('insulation thickness per GEG Anlage 8, lines 1-4', () => {
+  assert.equal(C.insulationGEG(13), 20);
+  assert.equal(C.insulationGEG(22), 20);
+  assert.equal(C.insulationGEG(26), 30);
+  assert.equal(C.insulationGEG(50), 50);
+  assert.equal(C.insulationGEG(150), 100);
+});
+
+test('segment distance: parallel, crossing, skew', () => {
+  near(C.segSegClosest([0, 0, 0], [1000, 0, 0], [0, 100, 0], [1000, 100, 0]).d, 100, 1e-9, 'parallel');
+  near(C.segSegClosest([0, 0, 0], [1000, 0, 0], [500, -500, 80], [500, 500, 80]).d, 80, 1e-9, 'crossing above');
+  near(C.segSegClosest([0, 0, 0], [100, 0, 0], [300, 0, 0], [400, 0, 0]).d, 200, 1e-9, 'collinear gap');
+});
+
+test('clearance check finds pipes that are too close', () => {
+  const P = net([['K', 0, 0, 'source'], ['J', 0, 3000], ['A', 5000, 3000, 'terminal', 1000], ['B', 5000, 3060, 'terminal', 800], ['J2', 200, 3060]],
+    [['K', 'J'], ['J', 'A'], ['J', 'J2'], ['J2', 'B']]);
+  P.criteria.clear_mm = 20;
+  const R = C.solveNetwork(P);
+  const hits = C.clearanceCheck(P, R);
+  // 15x1 pipes with 20 mm insulation: outer radius 27.5 mm each, axes 60 mm apart -> clearance 5 mm
+  assert.ok(hits.some(h => [h.a, h.b].sort().join() === ['S1', 'S3'].join() && Math.abs(h.clear - 5) < 1e-6), JSON.stringify(hits));
+  P.criteria.insulation = 'none';
+  assert.ok(!C.clearanceCheck(P, R).some(h => [h.a, h.b].sort().join() === 'S1,S3'));
+});

@@ -6,7 +6,7 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -36,8 +36,11 @@ let P = null, RES = null, FIT = null, ADJ = {};
 const seq = { n: 0, s: 0 };
 let tool = 'select', sel = null, hover = null;
 let drawStart = null, cursorSnap = null, shiftDown = false, lastDir = [1, 0];
+let drawZ = num(LS.get('otga_z'), 0);
+let CLR = [], V3 = null;
+let viewMode = LS.get('otga_view') || (window.matchMedia('(min-width: 1100px)').matches ? 'split' : '2d');
 let activeTab = 'props';
-let opts = { ortho: false, labels: true, color: 'system' };
+let opts = { ortho: false, labels: true, color: 'system', walls: true };
 try { Object.assign(opts, JSON.parse(LS.get('otga_opts') || '{}')); } catch (e) { /* ignore */ }
 const view = { cx: 6000, cy: 4500, scale: 0.06 };
 let W = 0, H = 0, DPR = 1;
@@ -98,6 +101,7 @@ function fromFile(d) {
   p.supply_temp_c = num(d.supply_temp_c, 55); p.return_temp_c = num(d.return_temp_c, 45);
   p.criteria = { v_max: num(c.v_max, dc.v_max), r_max: num(c.r_max, dc.r_max), min_d_inner_mm: num(c.min_d_inner_mm, dc.min_d_inner_mm),
     default_material: CATALOG[c.default_material] ? c.default_material : dc.default_material, snap_mm: num(c.snap_mm, dc.snap_mm),
+    clear_mm: num(c.clear_mm, dc.clear_mm), insulation: c.insulation === 'none' ? 'none' : 'geg', wall_h_mm: num(c.wall_h_mm, dc.wall_h_mm),
     zeta: { elbow_90: num(z.elbow_90, dc.zeta.elbow_90), elbow_45: num(z.elbow_45, dc.zeta.elbow_45),
       tee_through: num(z.tee_through, dc.zeta.tee_through), tee_branch: num(z.tee_branch, dc.zeta.tee_branch) } };
   p.origin = { x: num(d.origin && d.origin.x), y: num(d.origin && d.origin.y) };
@@ -203,7 +207,7 @@ function demoProject() {
     ['room_kid', 2150, 6500], ['room_sleep', 5800, 6500], ['room_living', 9650, 6500]];
   const texts = rooms.map(([k, x, y]) => [x - 600, y, 220, t(k), 0]);
   p.underlay = { name: t('demo_plan'), unit: 1, visible: true, opacity: 0.9, polys, texts, bbox: bboxOf(polys, texts) };
-  const N = (id, x, y, kind = 'junction', extra = {}) => { p.nodes[id] = Object.assign({ id, x, y, z: 0, kind, name: '', demand_w: 0, dp_fixed_pa: 0, source_dp_pa: 0 }, extra); };
+  const N = (id, x, y, kind = 'junction', extra = {}) => { p.nodes[id] = Object.assign({ id, x, y, z: 150, kind, name: '', demand_w: 0, dp_fixed_pa: 0, source_dp_pa: 0 }, extra); };
   N('N1', 1800, 1500, 'source', { name: t('src_name'), source_dp_pa: 5000 });
   [['N2', 1800, 3650], ['N3', 2050, 3650], ['N4', 4800, 3650], ['N5', 5750, 3650], ['N6', 9600, 3650], ['N7', 11000, 3650], ['N8', 11000, 2000]].forEach(a => N(...a));
   const T = (id, x, y, room, q) => N(id, x, y, 'terminal', { name: t('hk') + ' ' + t(room), demand_w: q, dp_fixed_pa: 3000 });
@@ -251,7 +255,10 @@ function recalc() {
   ADJ = adjacency(P);
   RES = solveNetwork(P);
   FIT = countFittings(P, sid => (RES.segs[sid] && RES.segs[sid].size) || P.segs[sid].size);
+  CLR = clearanceCheck(P, RES);
+  for (const c of CLR.slice(0, 50)) RES.issues.push({ lvl: 'warn', k: 'iss_clear', a: [c.a, c.b, c.clear], seg: c.a });
   renderSummary();
+  if (V3) V3.invalidate();
 }
 function commit() { recalc(); updatePanel(); render(); scheduleSave(); updateEmpty(); }
 
@@ -282,7 +289,7 @@ function fit() {
 }
 function centerOn(x, y) { view.cx = x; view.cy = y; if (view.scale < 0.04) view.scale = 0.06; render(); }
 function resize() {
-  const r = stage.getBoundingClientRect();
+  const r = cv.getBoundingClientRect();
   DPR = window.devicePixelRatio || 1; W = r.width; H = r.height;
   cv.width = Math.max(1, Math.round(W * DPR)); cv.height = Math.max(1, Math.round(H * DPR));
   render();
@@ -418,6 +425,24 @@ function draw() {
       ctx.restore();
     }
   }
+  // risers (vertical pipes) as DIN-style circle symbols
+  for (const s of Object.values(P.segs)) {
+    const A = P.nodes[s.a], B = P.nodes[s.b];
+    if (Math.hypot(B.x - A.x, B.y - A.y) >= 1 || Math.abs(B.z - A.z) < 1) continue;
+    const [x, y] = S[s.a];
+    if (x < -30 || x > W + 30 || y < -30 || y > H + 30) continue;
+    const isSel = sel && sel.t === 's' && sel.id === s.id, isHov = hover && hover.t === 's' && hover.id === s.id;
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.fillStyle = COL['cv-bg']; ctx.fill();
+    ctx.lineWidth = isSel || isHov ? 3 : 2; ctx.strokeStyle = isSel || isHov ? COL.sel : COL.pipe; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fillStyle = COL.pipe; ctx.fill();
+    if (opts.labels) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; const r = ok && RES.segs[s.id]; htext(`↕ ${fmt(Math.abs(B.z - A.z) / 1000, 2)} m${r ? ' · ' + r.size : ''}`, x + 12, y + 12, COL.ink, `600 11px ${FONT}`); }
+  }
+  // clearance problems
+  for (const c of CLR) {
+    const [x, y] = w2s(c.at[0], c.at[1]);
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+    ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.strokeStyle = COL.warn; ctx.lineWidth = 2.5; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+  }
   // nodes
   for (const n of Object.values(P.nodes)) {
     const [x, y] = S[n.id];
@@ -485,10 +510,12 @@ function draw() {
 
 // ---------------- hit testing / snapping ----------------
 function hitNode(sx, sy, tol = 12) {
+  // Nodes above each other (risers) share a plan position: prefer the one at the current drawing height.
   let best = null, bd = Infinity;
   for (const n of Object.values(P.nodes)) {
     const [x, y] = w2s(n.x, n.y), d = Math.hypot(x - sx, y - sy);
-    if (d < (n.kind === 'junction' ? tol : Math.max(tol, 18)) && d < bd) { bd = d; best = n; }
+    if (d >= (n.kind === 'junction' ? tol : Math.max(tol, 18))) continue;
+    if (d < bd - 1.5 || (Math.abs(d - bd) <= 1.5 && Math.abs(n.z - drawZ) < Math.abs(best.z - drawZ))) { bd = Math.min(d, bd); best = n; }
   }
   return best;
 }
@@ -510,8 +537,9 @@ function hitSeg(sx, sy, tol = 8) {
 }
 function snapAt(sx, sy, forDraw) {
   const n = hitNode(sx, sy, 13);
-  if (n) return { x: n.x, y: n.y, node: n.id, kind: 'node' };
+  if (n) return { x: n.x, y: n.y, z: n.z, node: n.id, kind: 'node' };
   let [x, y] = s2w(sx, sy);
+  const z = drawZ;
   const g = P.criteria.snap_mm > 0 ? P.criteria.snap_mm : 0;
   const ortho = (opts.ortho || shiftDown) && drawStart;
   if (forDraw && !ortho) {
@@ -521,16 +549,17 @@ function snapAt(sx, sy, forDraw) {
       let hx = h.x, hy = h.y;
       if (g && A.y === B.y) hx = clamp(Math.round(hx / g) * g, Math.min(A.x, B.x), Math.max(A.x, B.x));
       else if (g && A.x === B.x) hy = clamp(Math.round(hy / g) * g, Math.min(A.y, B.y), Math.max(A.y, B.y));
-      return { x: hx, y: hy, seg: h.id, kind: 'seg' };
+      const L = Math.hypot(B.x - A.x, B.y - A.y), u = L > 0 ? Math.hypot(hx - A.x, hy - A.y) / L : 0;
+      return { x: hx, y: hy, z: Math.round(A.z + (B.z - A.z) * u), seg: h.id, kind: 'seg' };
     }
   }
   if (ortho) {
     if (Math.abs(x - drawStart.x) >= Math.abs(y - drawStart.y)) { y = drawStart.y; if (g) x = Math.round(x / g) * g; }
     else { x = drawStart.x; if (g) y = Math.round(y / g) * g; }
-    return { x, y, kind: 'ortho' };
+    return { x, y, z, kind: 'ortho' };
   }
   if (g) { x = Math.round(x / g) * g; y = Math.round(y / g) * g; }
-  return { x, y, kind: g ? 'grid' : 'free' };
+  return { x, y, z, kind: g ? 'grid' : 'free' };
 }
 
 // ---------------- tools ----------------
@@ -553,26 +582,51 @@ function select(s, switchTab = true) {
   if (switchTab) activeTab = 'props';
   if (s && isNarrow() && tool === 'select') $('#app').classList.add('sheet');
   updatePanel(); render();
+  if (V3) V3.invalidate();
 }
 function resolvePt(sn) {
+  const z = sn.z ?? drawZ;
   if (sn.node && P.nodes[sn.node]) return sn.node;
-  for (const n of Object.values(P.nodes)) if (Math.hypot(n.x - sn.x, n.y - sn.y) < 1) return n.id;
+  for (const n of Object.values(P.nodes)) if (Math.hypot(n.x - sn.x, n.y - sn.y) < 1 && Math.abs(n.z - z) < 1) return n.id;
   let sid = sn.seg && P.segs[sn.seg] && distToSegW(sn.x, sn.y, P.segs[sn.seg]) <= 2 ? sn.seg : null;
-  if (!sid) sid = segAtPoint(sn.x, sn.y, Math.max(2, 3 / view.scale));
+  if (!sid) { const c = segAtPoint(sn.x, sn.y, Math.max(2, 3 / view.scale)); if (c) { const s = P.segs[c]; if (Math.abs(P.nodes[s.a].z - z) < 1 && Math.abs(P.nodes[s.b].z - z) < 1) sid = c; } }
   if (sid) return splitSeg(sid, sn.x, sn.y);
-  return addNode('junction', sn.x, sn.y);
+  return addNode('junction', sn.x, sn.y, z);
+}
+// Vertical pipe (riser) from the current drawing point to the height in the drawing bar
+function riserHere() {
+  if (!drawStart) { toast(t('len_first')); return; }
+  const zIn = parseNum($('#zIn').value);
+  if (Number.isFinite(zIn)) drawZ = Math.round(zIn);
+  pushUndo();
+  const a = resolvePt(drawStart), A = P.nodes[a];
+  if (Math.abs(A.z - drawZ) < 1) { undoStack.pop(); updateUndo(); toast(t('riser_same')); return; }
+  const b = addNode('junction', A.x, A.y, drawZ);
+  addSeg(a, b);
+  drawStart = { x: A.x, y: A.y, z: drawZ, node: b, kind: 'node' };
+  commit(); updateDrawbar();
+  toast(t('riser_done', fmt(Math.abs(drawZ - A.z) / 1000, 2)));
 }
 function placePipePoint(sn) {
   if (!drawStart) { drawStart = sn; cursorSnap = sn; updateDrawbar(); render(); return; }
-  if ((sn.node && sn.node === drawStart.node) || Math.hypot(sn.x - drawStart.x, sn.y - drawStart.y) < 1) { finishDraw(); return; }
+  if ((sn.node && sn.node === drawStart.node) || Math.hypot(sn.x - drawStart.x, sn.y - drawStart.y) < 1) {
+    const zNow = drawStart.node && P.nodes[drawStart.node] ? P.nodes[drawStart.node].z : (drawStart.z ?? drawZ);
+    if (Math.abs(zNow - drawZ) >= 1) riserHere(); else finishDraw();
+    return;
+  }
   pushUndo();
+  const bExisted = !!(sn.node && P.nodes[sn.node]);
   const a = resolvePt(drawStart), b = resolvePt(sn);
   if (a === b) { undoStack.pop(); updateUndo(); return; }
-  if (!segBetween(a, b)) addSeg(a, b);
   const A = P.nodes[a], B = P.nodes[b], d = Math.hypot(B.x - A.x, B.y - A.y);
+  if (Math.abs(A.z - B.z) >= 1 && d >= 1) {
+    // different heights: horizontal run plus an automatic riser (at the start for new points, at the target for existing ones)
+    const r = bExisted ? addNode('junction', B.x, B.y, A.z) : addNode('junction', A.x, A.y, B.z);
+    addSeg(a, r); addSeg(r, b);
+  } else if (!segBetween(a, b)) addSeg(a, b);
   if (d > 0) lastDir = [(B.x - A.x) / d, (B.y - A.y) / d];
   const endsAtDevice = !!sn.node && B.kind !== 'junction';
-  drawStart = { x: B.x, y: B.y, node: b, kind: 'node' };
+  drawStart = { x: B.x, y: B.y, z: B.z, node: b, kind: 'node' };
   commit(); updateDrawbar();
   if (endsAtDevice) finishDraw();
 }
@@ -610,7 +664,7 @@ function placeDevice(kind, sx, sy) {
   pushUndo();
   let id;
   if (h) { id = splitSeg(h.id, h.x, h.y); const m = P.nodes[id]; if (m.kind === 'junction') { m.kind = kind; applyKindDefaults(m); } }
-  else { const sn = snapAt(sx, sy, false); id = addNode(kind, sn.x, sn.y); }
+  else { const sn = snapAt(sx, sy, false); id = addNode(kind, sn.x, sn.y, drawZ); }
   commit(); select({ t: 'n', id });
 }
 function placeIssue(sx, sy) {
@@ -820,6 +874,7 @@ function issueText(i) {
     case 'w_vel': return t('w_vel', segName(a[0]), fmt(a[1], 2), fmt(a[2], 2));
     case 'w_r': return t('w_r', segName(a[0]), fmt(a[1], 0), fmt(a[2], 0));
     case 'iss_demand': return t('iss_demand', a[0]);
+    case 'iss_clear': return a[2] < 0 ? t('iss_collide', a[0], a[1]) : t('iss_clear', a[0], a[1], fmt(a[2], 0), fmt(P.criteria.clear_mm, 0));
     case 'iss_unreach': return t('iss_unreach', fmt(a[0]));
     default: return t(i.k, ...a.map(x => (typeof x === 'number' ? fmt(x) : (P.nodes[x] ? nodeName(x) : x))));
   }
@@ -873,6 +928,11 @@ function paneProject() {
   h += `<div class="btnrow" style="margin:2px 0 8px"><button class="btn" data-act="matall">${esc(t('mat_all'))}</button></div>`;
   h += fIn(t('p_vmax'), 'c.v_max', c.v_max, 'm/s') + fIn(t('p_rmax'), 'c.r_max', c.r_max, 'Pa/m') + fIn(t('p_dmin'), 'c.min_d_inner_mm', c.min_d_inner_mm, 'mm');
   h += fSel(t('snap'), 'c.snap_mm', c.snap_mm, [[0, '–'], [10, '10 mm'], [50, '50 mm'], [100, '100 mm'], [250, '250 mm'], [500, '500 mm']]);
+  h += `<h3>${esc(t('h_rules'))}</h3>`;
+  h += fSel(t('p_ins'), 'c.insulation', c.insulation, [['geg', t('ins_geg')], ['none', t('ins_none')]]);
+  h += fIn(t('p_clear'), 'c.clear_mm', c.clear_mm, 'mm') + `<p class="note">${esc(t('clear_note'))}</p>`;
+  h += fIn(t('p_wallh'), 'c.wall_h_mm', c.wall_h_mm, 'mm');
+  h += `<label class="f"><span>${esc(t('walls3d'))}</span><input type="checkbox" data-k="o.walls"${opts.walls ? ' checked' : ''} style="justify-self:end;width:22px;height:22px"></label>`;
   h += `<h3>${esc(t('h_zeta'))}</h3>`;
   h += fIn(t('z_e90'), 'z.elbow_90', z.elbow_90, 'ζ') + fIn(t('z_e45'), 'z.elbow_45', z.elbow_45, 'ζ') + fIn(t('z_tt'), 'z.tee_through', z.tee_through, 'ζ') + fIn(t('z_tb'), 'z.tee_branch', z.tee_branch, 'ζ');
   h += `<p class="note">${esc(t('zeta_note'))}</p>`;
@@ -952,10 +1012,12 @@ function paneSeg(s) {
   const sizes = catalogSizes(s.material).map(z => [z.label, `${z.label}  (dᵢ ${fmt(z.d_inner, 1)})`]);
   h += fSel(t('s_size'), 's.size', s.size || '', [['', t('auto') + (r && r.auto ? ` → ${r.size}` : '')], ...sizes]);
   h += fIn(t('s_zx'), 's.zeta_extra', s.zeta_extra, 'ζ');
-  h += ro(t('s_len'), `${fmt(segLenMM(P, s) / 1000, 2)} m`);
+  h += ro(t('s_len'), `${fmt(segLenMM(P, s) / 1000, 2)} m`) + ro(t('s_heights'), `${fmt(A.z / 1000, 2)} → ${fmt(B.z / 1000, 2)} m`);
   if (r) {
     h += `<h3>${esc(t('h_results'))}</h3>`;
     h += ro(t('r_flow'), `${fmt(r.lh, 1)} l/h`) + ro(t('r_v'), `${fmt(r.v, 2)} m/s`) + ro(t('r_r'), `${fmt(r.r, 1)} Pa/m`);
+    const ins = P.criteria.insulation === 'none' ? 0 : insulationGEG(r.d_inner);
+    h += ro(t('r_ins'), ins ? `${fmt(ins)} mm · Ø ${fmt(r.d_outer + 2 * ins, 0)} mm` : '–');
     h += ro(t('r_zeta'), fmt(r.zeta, 2)) + ro(t('r_dpf'), `${fmt(r.dpf)} Pa`) + ro(t('r_dpl'), `${fmt(r.dpl)} Pa`) + ro(t('r_dp'), `${fmt(r.dp)} Pa`, 'hl') + ro('Re', fmt(r.re, 0));
     if (r.warn.length) h += `<ul class="wlist">${r.warn.map(w => `<li>${esc(issueText({ k: w[0], a: [s.id, ...w.slice(1)] }))}</li>`).join('')}</ul>`;
   } else h += `<p class="note">${esc(t('s_nores'))}</p>`;
@@ -992,10 +1054,11 @@ function bomData() {
 }
 function paneBom() {
   const b = bomData();
-  let h = `<h3>${esc(t('bom_pipes'))}</h3><div class="scroll"><table class="t"><thead><tr><th>${esc(t('s_mat'))}</th><th>${esc(t('c_dim'))}</th><th>${esc(t('c_count'))}</th><th>${esc(t('c_len'))}</th></tr></thead><tbody>`;
+  const insOf = r => { if (P.criteria.insulation === 'none') return '–'; const z = catalogSizes(r.mat).find(q => q.label === r.size); return z ? `${insulationGEG(z.d_inner)} mm` : '–'; };
+  let h = `<h3>${esc(t('bom_pipes'))}</h3><div class="scroll"><table class="t"><thead><tr><th>${esc(t('s_mat'))}</th><th>${esc(t('c_dim'))}</th><th>${esc(t('c_ins'))}</th><th>${esc(t('c_count'))}</th><th>${esc(t('c_len'))}</th></tr></thead><tbody>`;
   let tot = 0;
-  for (const r of b.rows) { tot += r.len; h += `<tr><td>${esc(matName(r.mat))}</td><td>${esc(r.size)}</td><td>${fmt(r.n)}</td><td>${fmt(r.len, 2)} m</td></tr>`; }
-  h += `<tr><td><b>${esc(t('total'))}</b></td><td></td><td></td><td><b>${fmt(tot, 2)} m</b></td></tr></tbody></table></div>`;
+  for (const r of b.rows) { tot += r.len; h += `<tr><td>${esc(matName(r.mat))}</td><td>${esc(r.size)}</td><td>${esc(insOf(r))}</td><td>${fmt(r.n)}</td><td>${fmt(r.len, 2)} m</td></tr>`; }
+  h += `<tr><td><b>${esc(t('total'))}</b></td><td></td><td></td><td></td><td><b>${fmt(tot, 2)} m</b></td></tr></tbody></table></div>`;
   h += `<h3>${esc(t('bom_fit'))}</h3>`;
   for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) h += ro(t('f_' + k), fmt(b.fit[k]));
   h += `<h3>${esc(t('bom_dev'))}</h3>` + ro(t('k_terms'), fmt(b.terms.length)) + ro(t('k_load'), `${fmt(b.terms.reduce((s, n) => s + n.demand_w, 0) / 1000, 2)} kW`);
@@ -1026,7 +1089,7 @@ $('#pane').addEventListener('click', e => {
   else if (k === 'n' && P.nodes[id]) { centerOn(P.nodes[id].x, P.nodes[id].y); select({ t: 'n', id }); }
   else if (k === 'i') { const q = P.issues.find(z => z.id === id); if (q) { centerOn(q.x, q.y); select({ t: 'i', id }); } }
 });
-const NUMF = new Set(['supply_temp_c', 'return_temp_c', 'v_max', 'r_max', 'min_d_inner_mm', 'snap_mm', 'elbow_90', 'elbow_45', 'tee_through', 'tee_branch', 'x', 'y', 'z', 'demand_w', 'dp_fixed_pa', 'source_dp_pa', 'zeta_extra']);
+const NUMF = new Set(['clear_mm', 'wall_h_mm', 'supply_temp_c', 'return_temp_c', 'v_max', 'r_max', 'min_d_inner_mm', 'snap_mm', 'elbow_90', 'elbow_45', 'tee_through', 'tee_branch', 'x', 'y', 'z', 'demand_w', 'dp_fixed_pa', 'source_dp_pa', 'zeta_extra']);
 function setField(key, el) {
   const [o, f] = key.split('.');
   if (o === 'u') {
@@ -1036,6 +1099,7 @@ function setField(key, el) {
     else if (f === 'unit') rescaleUnderlay(num(el.value, 1));
     uDirty = true; scheduleSave(); render(); return;
   }
+  if (o === 'o') { opts[f] = el.checked; LS.set('otga_opts', JSON.stringify(opts)); if (V3) V3.invalidate(); return; }
   if (o === 'pi' || o === 'is') {
     const tg = o === 'pi' ? P.info : sel && sel.t === 'i' && P.issues.find(q => q.id === sel.id);
     if (!tg) return;
@@ -1050,7 +1114,7 @@ function setField(key, el) {
   let v = el.value;
   if (NUMF.has(f)) {
     v = parseNum(v);
-    const bad = !Number.isFinite(v) || (['v_max', 'r_max', 'min_d_inner_mm'].includes(f) && v <= 0) || (['demand_w', 'dp_fixed_pa', 'source_dp_pa', 'snap_mm'].includes(f) && v < 0) || (o === 'z' && v < 0) || (f === 'zeta_extra' && v < 0);
+    const bad = !Number.isFinite(v) || (['v_max', 'r_max', 'min_d_inner_mm'].includes(f) && v <= 0) || (['demand_w', 'dp_fixed_pa', 'source_dp_pa', 'snap_mm', 'clear_mm', 'wall_h_mm'].includes(f) && v < 0) || (o === 'z' && v < 0) || (f === 'zeta_extra' && v < 0);
     if (bad) { toast(t('bad_number')); updatePanel(); return; }
   }
   if (o === 'n' && f === 'kind' && v === 'source' && Object.values(P.nodes).some(n => n.kind === 'source' && n.id !== target.id)) { toast(t('t_onesource')); updatePanel(); return; }
@@ -1111,7 +1175,7 @@ function showHelp() {
   for (let i = 1; i <= 6; i++) h += `<li>${esc(t('help_s' + i))}</li>`;
   h += `</ol><h3>${esc(t('help_nav'))}</h3><p>${esc(t('help_nav_t'))}</p><h3>${esc(t('help_keys'))}</h3><table>`;
   for (const [k, d] of keys) h += `<tr><td><span class="kbd">${esc(k)}</span></td><td>${esc(d)}</td></tr>`;
-  h += `</table><h3>${esc(t('help_files'))}</h3><p>${esc(t('help_files_t'))}</p><h3>${esc(t('help_limits'))}</h3><p class="note">${esc(t('help_limits_t'))}</p></div>`;
+  h += `</table><h3>${esc(t('help_3d'))}</h3><p>${esc(t('help_3d_t'))}</p><h3>${esc(t('help_files'))}</h3><p>${esc(t('help_files_t'))}</p><h3>${esc(t('help_limits'))}</h3><p class="note">${esc(t('help_limits_t'))}</p></div>`;
   openModal(t('help'), h, [{ label: t('ok'), cls: 'pri', fn: closeModal }]);
 }
 
@@ -1578,7 +1642,7 @@ $('#orthoSt').onclick = toggleOrtho;
 $('#emptyDemo').onclick = () => act('demo');
 $('#emptyDxf').onclick = () => act('dxfin');
 $('#labelSt').onclick = () => { opts.labels = !opts.labels; LS.set('otga_opts', JSON.stringify(opts)); $('#labelSt').classList.toggle('on', opts.labels); render(); };
-$('#colorSel').onchange = e => { opts.color = e.target.value; LS.set('otga_opts', JSON.stringify(opts)); updateLegend(); render(); };
+$('#colorSel').onchange = e => { opts.color = e.target.value; LS.set('otga_opts', JSON.stringify(opts)); updateLegend(); render(); if (V3) V3.invalidate(); };
 $('#snapSel').onchange = e => { pushUndo(); P.criteria.snap_mm = num(e.target.value, 0); commit(); };
 $('#lang').onchange = e => { lang = e.target.value; LS.set('otga_lang', lang); applyI18n(); updateLegend(); recalc(); updatePanel(); render(); };
 function updateLegend() {
@@ -1587,7 +1651,7 @@ function updateLegend() {
   if (!lg.hidden) lg.innerHTML = `<span>v / v<sub>max</sub></span>` + [[0.3, '< 60 %'], [0.75, '60–90 %'], [0.95, '90–100 %'], [1.3, '> 100 %']].map(([r, l]) => `<span><i style="background:${velColor(r)}"></i>${l}</span>`).join('');
 }
 function updateEmpty() { $('#empty').hidden = !!(Object.keys(P.nodes).length || (P.underlay && P.underlay.polys.length)); }
-new ResizeObserver(resize).observe(stage);
+new ResizeObserver(() => { resize(); if (V3) V3.render(); }).observe(stage);
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
 new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 $('#installBtn').onclick = async () => {
@@ -1614,6 +1678,30 @@ if (IN_CLAUDE) {
   }).catch(() => {});
 }
 
+// ---------------- 3D view and view modes ----------------
+const glCanvas = $('#gl');
+function setView(m) {
+  if (isNarrow() && m === 'split') m = '3d';
+  viewMode = m; LS.set('otga_view', m);
+  stage.classList.toggle('v3d', m === '3d'); stage.classList.toggle('vsplit', m === 'split');
+  $$('#viewSw button').forEach(b => b.classList.toggle('on', b.dataset.view === m));
+  if (m !== '2d' && !V3) {
+    V3 = View3D(glCanvas, {
+      model: () => ({ P, RES, COL, sel, index: RES && RES.ok ? RES.index : null, walls: opts.walls,
+        warnSegs: new Set(CLR.flatMap(c => [c.a, c.b])), colorOf: r => (opts.color === 'vel' && r ? velColor(r.v / P.criteria.v_max).match(/\d+/g).map(v => v / 255) : null) }),
+      visible: () => viewMode !== '2d',
+      pick: s => select(s),
+    });
+    if (!V3) { toast(t('gl_fail'), 5000); viewMode = '2d'; stage.classList.remove('v3d', 'vsplit'); return; }
+    requestAnimationFrame(() => V3.fit());
+  }
+  requestAnimationFrame(() => { resize(); if (V3) V3.render(); });
+}
+$$('#viewSw button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+$('#zIn').addEventListener('change', e => { const v = parseNum(e.target.value); if (Number.isFinite(v) && Math.abs(v) < 1e6) { drawZ = Math.round(v); LS.set('otga_z', String(drawZ)); } e.target.value = fnum(drawZ); });
+$('#zIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+$('#riserBtn').onclick = riserHere;
+
 // ---------------- start ----------------
 function init() {
   applyI18n();
@@ -1636,7 +1724,9 @@ function init() {
   resize();
   recalc(); setTool('select'); updatePanel(); updateUndo(); updateLegend(); updateEmpty();
   $('#snapSel').value = String(P.criteria.snap_mm);
+  $('#zIn').value = fnum(drawZ);
   fit();
+  setView(viewMode);
   if (first) { scheduleSave(); setTimeout(() => toast(t('welcome'), 5200), 400); }
   window.__otga = { get P() { return P; }, get RES() { return RES; }, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }

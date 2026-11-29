@@ -28,6 +28,7 @@ function catalogSizes(mat) {
 
 const DEFAULT_CRITERIA = () => ({
   v_max: 0.7, r_max: 150, min_d_inner_mm: 12, default_material: 'copper', snap_mm: 100,
+  clear_mm: 20, insulation: 'geg', wall_h_mm: 2600,
   zeta: { elbow_90: 1.0, elbow_45: 0.4, tee_through: 0.4, tee_branch: 1.3 },
 });
 
@@ -220,7 +221,7 @@ function solveNetwork(P) {
       const pf = pipeDp(m, size.d_inner / 1000, L, k, w, zeta[sid]);
       if (pf.v > C.v_max + 1e-9) warn.push(['w_vel', pf.v, C.v_max]);
       if (pf.r > C.r_max + 1e-9) warn.push(['w_r', pf.r, C.r_max]);
-      R.segs[sid] = { id: sid, size: size.label, auto, d_inner: size.d_inner, L, m,
+      R.segs[sid] = { id: sid, size: size.label, auto, d_inner: size.d_inner, d_outer: size.d_outer, L, m,
         lh: m / w.rho * 3.6e6, v: pf.v, re: pf.re, r: pf.r, zeta: zeta[sid],
         dpf: pf.dpf, dpl: pf.dpl, dp: pf.dp, warn };
       for (const wv of warn) R.issues.push({ lvl: 'warn', k: wv[0], a: [sid, ...wv.slice(1)], seg: sid });
@@ -255,6 +256,73 @@ function solveNetwork(P) {
   return R;
 }
 
+// ---------------- insulation and clearance (rules applied to the drawn geometry) ----------------
+// Minimum insulation thickness for heating / hot-water pipes, GEG Anlage 8 lines 1-4
+// (lambda = 0.035 W/(m K)). Reduced values for wall penetrations etc. are not applied here.
+function insulationGEG(dInnerMM) {
+  if (dInnerMM <= 22) return 20;
+  if (dInnerMM <= 35) return 30;
+  if (dInnerMM <= 100) return dInnerMM;
+  return 100;
+}
+
+// Closest points between 3D segments p1-q1 and p2-q2 (Ericson, Real-Time Collision Detection 5.1.9)
+function segSegClosest(p1, q1, p2, q2) {
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const d1 = sub(q1, p1), d2 = sub(q2, p2), r = sub(p1, p2);
+  const a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r);
+  const cl = x => Math.max(0, Math.min(1, x));
+  let s, t;
+  if (a <= 1e-12 && e <= 1e-12) { s = 0; t = 0; }
+  else if (a <= 1e-12) { s = 0; t = cl(f / e); }
+  else {
+    const c = dot(d1, r);
+    if (e <= 1e-12) { t = 0; s = cl(-c / a); }
+    else {
+      const b = dot(d1, d2), den = a * e - b * b;
+      s = den > 1e-12 ? cl((b * f - c * e) / den) : 0;
+      t = (b * s + f) / e;
+      if (t < 0) { t = 0; s = cl(-c / a); } else if (t > 1) { t = 1; s = cl((b - c) / a); }
+    }
+  }
+  const c1 = [p1[0] + d1[0] * s, p1[1] + d1[1] * s, p1[2] + d1[2] * s], c2 = [p2[0] + d2[0] * t, p2[1] + d2[1] * t, p2[2] + d2[2] * t];
+  return { d: Math.hypot(...sub(c1, c2)), c1, c2 };
+}
+
+// Outer radius of a pipe incl. insulation [mm]; size from the calculation result or the fixed size.
+function pipeOuterRadius(P, R, sid) {
+  const s = P.segs[sid];
+  const label = (R && R.segs[sid] && R.segs[sid].size) || s.size;
+  const z = catalogSizes(s.material).find(q => q.label === label) || catalogSizes(s.material)[0];
+  if (!z) return 0;
+  const ins = P.criteria.insulation === 'none' ? 0 : insulationGEG(z.d_inner);
+  return z.d_outer / 2 + ins;
+}
+
+// Pairs of pipes (not connected to each other) whose insulated surfaces are closer than clear_mm.
+function clearanceCheck(P, R) {
+  const minC = Number(P.criteria.clear_mm);
+  if (!(minC >= 0)) return [];
+  const ids = Object.keys(P.segs), out = [], geo = {};
+  for (const sid of ids) {
+    const s = P.segs[sid], A = P.nodes[s.a], B = P.nodes[s.b];
+    const p = [A.x, A.y, A.z || 0], q = [B.x, B.y, B.z || 0], r = pipeOuterRadius(P, R, sid);
+    geo[sid] = { s, p, q, r, lo: [Math.min(p[0], q[0]) - r, Math.min(p[1], q[1]) - r, Math.min(p[2], q[2]) - r], hi: [Math.max(p[0], q[0]) + r, Math.max(p[1], q[1]) + r, Math.max(p[2], q[2]) + r] };
+  }
+  for (let i = 0; i < ids.length; i++) {
+    const g1 = geo[ids[i]];
+    for (let j = i + 1; j < ids.length; j++) {
+      const g2 = geo[ids[j]];
+      if (g1.s.a === g2.s.a || g1.s.a === g2.s.b || g1.s.b === g2.s.a || g1.s.b === g2.s.b) continue;
+      const m = minC;
+      if (g1.lo[0] > g2.hi[0] + m || g2.lo[0] > g1.hi[0] + m || g1.lo[1] > g2.hi[1] + m || g2.lo[1] > g1.hi[1] + m || g1.lo[2] > g2.hi[2] + m || g2.lo[2] > g1.hi[2] + m) continue;
+      const c = segSegClosest(g1.p, g1.q, g2.p, g2.q), clear = c.d - g1.r - g2.r;
+      if (clear < minC) out.push({ a: ids[i], b: ids[j], clear, at: [(c.c1[0] + c.c2[0]) / 2, (c.c1[1] + c.c2[1]) / 2, (c.c1[2] + c.c2[2]) / 2] });
+    }
+  }
+  return out;
+}
+
 // ---------------- room heat load (SIMPLIFIED, not DIN EN 12831 compliant yet) ----------------
 // Phi_T = sum A*(U+dU_tb)*f*(ti-te) ; Phi_V = 0.34 Wh/(m3K) * n * V * (ti-te)
 function heatLoadSimple(r) {
@@ -267,5 +335,6 @@ function heatLoadSimple(r) {
 
 if (typeof module !== 'undefined') {
   module.exports = { CATALOG, catalogSizes, DEFAULT_CRITERIA, waterAt, frictionFactor, pipeDp,
-    solveNetwork, countFittings, segLenMM, adjacency, otherEnd, heatLoadSimple };
+    solveNetwork, countFittings, segLenMM, adjacency, otherEnd, heatLoadSimple,
+    insulationGEG, segSegClosest, clearanceCheck, pipeOuterRadius };
 }
