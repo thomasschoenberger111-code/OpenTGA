@@ -13,13 +13,15 @@ Rohrnetz zeichnen, Dimensionen, Druckverluste, Pumpe und hydraulischen Abgleich 
 1. [`OpenTGA.html`](OpenTGA.html) herunterladen (Button „Download raw file“).
 2. Doppelklick: die Datei öffnet sich im Browser. Kein Internet und keine Installation nötig.
 
-### Was es kann (Version 0.2)
+### Was es kann (Version 0.3)
 - **Zeichnen:** Wärmeerzeuger, Leitungen, Heizkörper. Abzweige mit T-Stück entstehen automatisch. Raster, Ortho 90°, Länge per Tastatur, Rückgängig/Wiederholen.
 - **Grundriss als Hintergrund:** DXF des Architekten importieren (Linien, Polylinien, Blöcke, Texte).
 - **Berechnung bei jeder Änderung:** Rohrdimensionierung, Geschwindigkeit, Druckgefälle R, Einzelwiderstände, ungünstigster Kreis, Pumpe (Volumenstrom, Förderhöhe), Drosselung je Heizkörper (hydraulischer Abgleich).
 - **Stückliste:** Rohrlängen je Dimension, Bögen, T-Stücke, Reduzierungen.
 - **Raum-Heizlast** (vereinfacht) direkt am Heizkörper.
-- **Export:** Projekt (.json), Plan als DXF in Originalkoordinaten, Tabellen als CSV (Excel), Bericht (HTML/PDF).
+- **Projektdaten und Assistent** für neue Projekte (Temperaturen, Material, Norm-Außentemperatur).
+- **Hinweise im Plan** mit Status, Export als **BCF 2.1** (BIMcollab, Solibri, Revit …).
+- **Export:** Projekt (.json), Plan als DXF in Originalkoordinaten, Tabellen als CSV (Excel), Bericht mit Schriftfeld (HTML/PDF), Projektarchiv (ZIP).
 - Oberfläche Deutsch, Russisch, Englisch; Desktop und Handy; heller und dunkler Modus.
 
 ### Grenzen dieser Version
@@ -33,13 +35,15 @@ Nur verzweigte Zweirohr-Heizungsnetze (keine Ringe). ζ-Werte, Heizlast und Rohr
 1. Скачайте [`OpenTGA.html`](OpenTGA.html) (кнопка «Download raw file»).
 2. Откройте двойным щелчком: программа запустится в браузере. Интернет и установка не нужны.
 
-### Возможности (версия 0.2)
+### Возможности (версия 0.3)
 - **Черчение:** теплогенератор, трубы, радиаторы; тройники на ответвлениях создаются сами; сетка, режим 90°, ввод длины с клавиатуры, отмена и повтор.
 - **План-подложка:** импорт DXF архитектора (линии, полилинии, блоки, тексты).
 - **Расчёт при каждом изменении:** подбор диаметров, скорость, удельные потери R, местные сопротивления, диктующее кольцо, насос (расход и напор), дросселирование на каждом радиаторе (гидравлическая увязка).
 - **Спецификация:** длины труб по размерам, отводы, тройники, переходы.
 - **Теплопотери помещения** (упрощённо) прямо у радиатора.
-- **Экспорт:** проект (.json), план в DXF в исходных координатах, таблицы в CSV (Excel), отчёт (HTML/PDF).
+- **Данные проекта и мастер** нового проекта (температуры, материал, расчётная наружная температура).
+- **Замечания на плане** со статусом, экспорт в **BCF 2.1** (BIMcollab, Solibri, Revit …).
+- **Экспорт:** проект (.json), план в DXF в исходных координатах, таблицы в CSV (Excel), отчёт со штампом (HTML/PDF), архив проекта (ZIP).
 - Интерфейс на немецком, русском и английском; компьютер и телефон; светлая и тёмная тема.
 
 ### Ограничения
@@ -52,8 +56,8 @@ Nur verzweigte Zweirohr-Heizungsnetze (keine Ringe). ζ-Werte, Heizlast und Rohr
 ### Run it
 Download [`OpenTGA.html`](OpenTGA.html) and open it in any browser. No installation, works offline.
 
-### Features (version 0.2)
-Draw heat source, pipes and radiators (tees on branches are automatic); import an architect’s DXF as a background; live pipe sizing, pressure losses, index circuit, pump duty and per-radiator balancing; bill of materials; simplified room heat load; export to project JSON, DXF in the plan’s original coordinates, CSV and an HTML/PDF report. UI in German, Russian and English.
+### Features (version 0.3)
+Draw heat source, pipes and radiators (tees on branches are automatic); import an architect’s DXF as a background; live pipe sizing, pressure losses, index circuit, pump duty and per-radiator balancing; bill of materials; simplified room heat load; project data and new-project wizard; issues on the plan with BCF 2.1 export; project archive (ZIP); export to project JSON, DXF in the plan’s original coordinates, CSV and an HTML/PDF report. UI in German, Russian and English.
 
 ### Limits
 Branched two-pipe heating networks only (no loops). ζ values, heat loads and pipe dimensions are typical values: **verify before using results on real projects.**

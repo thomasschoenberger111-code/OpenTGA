@@ -6,7 +6,7 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -49,7 +49,27 @@ const isNarrow = () => window.matchMedia('(max-width: 760px)').matches;
 // ---------------- project model ----------------
 function emptyProject() {
   return { name: t('untitled'), supply_temp_c: 55, return_temp_c: 45, criteria: DEFAULT_CRITERIA(),
-    origin: { x: 0, y: 0 }, nodes: {}, segs: {}, rooms: {}, underlay: null };
+    origin: { x: 0, y: 0 }, nodes: {}, segs: {}, rooms: {}, underlay: null, info: sanitizeInfo({}), issues: [] };
+}
+const today = () => new Date().toISOString().slice(0, 10);
+function sanitizeInfo(i) {
+  i = i && typeof i === 'object' ? i : {};
+  const s = (k, n = 120) => String(i[k] ?? '').slice(0, n);
+  return { number: s('number', 40), client: s('client'), address: s('address', 200), planner: s('planner'), author: s('author', 80),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(i.date || '') ? i.date : today(), note: s('note', 500), theta_e: num(i.theta_e, -12),
+    pid: typeof i.pid === 'string' && /^[0-9a-f-]{36}$/.test(i.pid) ? i.pid : uuid() };
+}
+function uuid() {
+  if (window.crypto && crypto.randomUUID) { try { return crypto.randomUUID(); } catch (e) { /* insecure context */ } }
+  const b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+function sanitizeIssues(a) {
+  return (Array.isArray(a) ? a : []).filter(q => q && typeof q === 'object').slice(0, 500).map(q => ({
+    id: typeof q.id === 'string' && q.id ? q.id.slice(0, 40) : uuid(), x: num(q.x), y: num(q.y),
+    title: String(q.title ?? '').slice(0, 120), desc: String(q.desc ?? '').slice(0, 2000), status: q.status === 'closed' ? 'closed' : 'open',
+    author: String(q.author ?? '').slice(0, 80), created: typeof q.created === 'string' ? q.created.slice(0, 30) : new Date().toISOString() }));
 }
 function sanitizeRoom(r) {
   r = r || {};
@@ -95,6 +115,8 @@ function fromFile(d) {
   }
   if (d.rooms && typeof d.rooms === 'object') for (const k in d.rooms) if (p.nodes[k]) p.rooms[k] = sanitizeRoom(d.rooms[k]);
   if (d.underlay) p.underlay = sanitizeUnderlay(d.underlay);
+  p.info = sanitizeInfo(d.info);
+  p.issues = sanitizeIssues(d.issues);
   return p;
 }
 // Same schema as the Python core (opentga.core.Project); extra keys are ignored there.
@@ -107,7 +129,7 @@ function toFile(withUnderlay) {
       segments: Object.values(P.segs).map(s => ({ id: s.id, a: s.a, b: s.b, material: s.material, size: s.size,
         zeta_extra: s.zeta_extra, system: 'HEATING' })),
     },
-    criteria: P.criteria, origin: P.origin, rooms: P.rooms,
+    criteria: P.criteria, origin: P.origin, rooms: P.rooms, info: P.info, issues: P.issues,
   };
   if (withUnderlay) o.underlay = P.underlay ? { name: P.underlay.name, unit: P.underlay.unit, visible: P.underlay.visible,
     opacity: P.underlay.opacity, polys: P.underlay.polys, texts: P.underlay.texts } : null;
@@ -203,7 +225,7 @@ function restore(str) {
   P = fromFile(d);
   if (keepU) { P.underlay = u; P.origin = o; } else { uPath = null; uDirty = true; }
   resetSeq();
-  if (sel && !(sel.t === 'n' ? P.nodes[sel.id] : P.segs[sel.id])) sel = null;
+  if (sel && !selExists(sel)) sel = null;
   drawStart = null; updateDrawbar(); commit();
 }
 function undo() {
@@ -431,6 +453,18 @@ function draw() {
       drawDeviceLabel(lp, lines);
     }
   }
+  // issue markers (BCF topics)
+  P.issues.forEach((q, i) => {
+    const [x, y] = w2s(q.x, q.y);
+    if (x < -30 || x > W + 30 || y < -40 || y > H + 30) return;
+    const isSel = sel && sel.t === 'i' && sel.id === q.id, isHov = hover && hover.t === 'i' && hover.id === q.id;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 6, y - 12); ctx.arc(x, y - 20, 11, Math.PI * 0.72, Math.PI * 2.28); ctx.closePath();
+    ctx.fillStyle = q.status === 'closed' ? COL.sub : COL.warn; ctx.fill();
+    ctx.lineWidth = isSel || isHov ? 3 : 1.5; ctx.strokeStyle = isSel || isHov ? COL.sel : COL['cv-bg']; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = `700 11px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(i + 1), x, y - 20);
+    if (q.title && view.scale > 0.02) { ctx.textAlign = 'left'; htext(q.title.slice(0, 40), x + 14, y - 20, q.status === 'closed' ? COL.sub : COL.ink, `600 11px ${FONT}`); }
+  });
   // drawing preview
   if (tool !== 'select' && cursorSnap) {
     const [cx, cy] = w2s(cursorSnap.x, cursorSnap.y);
@@ -456,6 +490,11 @@ function hitNode(sx, sy, tol = 12) {
     const [x, y] = w2s(n.x, n.y), d = Math.hypot(x - sx, y - sy);
     if (d < (n.kind === 'junction' ? tol : Math.max(tol, 18)) && d < bd) { bd = d; best = n; }
   }
+  return best;
+}
+function hitIssue(sx, sy) {
+  let best = null, bd = 14;
+  for (const q of P.issues) { const [x, y] = w2s(q.x, q.y), d = Math.hypot(x - sx, y - 20 - sy); if (d < bd) { bd = d; best = q; } }
   return best;
 }
 function hitSeg(sx, sy, tol = 8) {
@@ -574,10 +613,23 @@ function placeDevice(kind, sx, sy) {
   else { const sn = snapAt(sx, sy, false); id = addNode(kind, sn.x, sn.y); }
   commit(); select({ t: 'n', id });
 }
+function placeIssue(sx, sy) {
+  const q0 = hitIssue(sx, sy);
+  if (q0) { select({ t: 'i', id: q0.id }); return; }
+  const [x, y] = s2w(sx, sy);
+  pushUndo();
+  const q = { id: uuid(), x: Math.round(x), y: Math.round(y), title: t('issue_new', P.issues.length + 1), desc: '', status: 'open',
+    author: P.info.author || '', created: new Date().toISOString() };
+  P.issues.push(q);
+  commit(); setTool('select'); select({ t: 'i', id: q.id });
+  if (isNarrow()) $('#app').classList.add('sheet');
+  setTimeout(() => { const el = $('[data-k="is.title"]'); if (el) { el.focus(); el.select(); } }, 50);
+}
 function deleteSel() {
   if (!sel) { toast(t('nothing_sel')); return; }
   pushUndo();
-  if (sel.t === 'n') {
+  if (sel.t === 'i') P.issues = P.issues.filter(q => q.id !== sel.id);
+  else if (sel.t === 'n') {
     for (const sid of Object.keys(P.segs)) { const s = P.segs[sid]; if (s.a === sel.id || s.b === sel.id) delete P.segs[sid]; }
     delete P.nodes[sel.id]; delete P.rooms[sel.id];
   } else delete P.segs[sel.id];
@@ -585,6 +637,8 @@ function deleteSel() {
 }
 function onTap(sx, sy) {
   if (tool === 'select') {
+    const q = hitIssue(sx, sy);
+    if (q) { select({ t: 'i', id: q.id }); return; }
     const n = hitNode(sx, sy);
     if (n) { select({ t: 'n', id: n.id }); return; }
     const s = hitSeg(sx, sy);
@@ -594,6 +648,7 @@ function onTap(sx, sy) {
     return;
   }
   if (tool === 'pipe') { const sn = snapAt(sx, sy, true); placePipePoint(sn); cursorSnap = sn; render(); return; }
+  if (tool === 'issue') { placeIssue(sx, sy); return; }
   placeDevice(tool === 'term' ? 'terminal' : 'source', sx, sy);
 }
 
@@ -605,7 +660,10 @@ function onHover(sx, sy) {
   const [wx, wy] = s2w(sx, sy);
   $('#coords').textContent = `X ${fmt(wx / 1000, 2)}  Y ${fmt(wy / 1000, 2)} m`;
   let h = null;
-  if (tool === 'select') { const n = hitNode(sx, sy); if (n) h = { t: 'n', id: n.id }; else { const s = hitSeg(sx, sy); if (s) h = { t: 's', id: s.id }; } }
+  if (tool === 'select') {
+    const q = hitIssue(sx, sy), n = !q && hitNode(sx, sy);
+    if (q) h = { t: 'i', id: q.id }; else if (n) h = { t: 'n', id: n.id }; else { const s = hitSeg(sx, sy); if (s) h = { t: 's', id: s.id }; }
+  }
   hover = h;
   cursorSnap = tool !== 'select' ? snapAt(sx, sy, tool === 'pipe') : null;
   render();
@@ -709,6 +767,7 @@ window.addEventListener('keydown', e => {
     case 'l': setTool('pipe'); break;
     case 'h': setTool('term'); break;
     case 'k': setTool('source'); break;
+    case 'i': setTool('issue'); break;
     case 'f': fit(); break;
     case 'o': toggleOrtho(); break;
     case 'enter': finishDraw(); break;
@@ -808,6 +867,7 @@ function paneProject() {
   h += fTxt(t('p_name'), 'p.name', P.name);
   h += fIn(t('p_tv'), 'p.supply_temp_c', P.supply_temp_c, '°C') + fIn(t('p_tr'), 'p.return_temp_c', P.return_temp_c, '°C');
   h += ro(t('p_dt'), `${fmt(P.supply_temp_c - P.return_temp_c, 1)} K`);
+  h += paneInfo();
   h += `<h3>${esc(t('h_design'))}</h3>`;
   h += fSel(t('p_mat'), 'c.default_material', c.default_material, matOptions());
   h += `<div class="btnrow" style="margin:2px 0 8px"><button class="btn" data-act="matall">${esc(t('mat_all'))}</button></div>`;
@@ -826,6 +886,32 @@ function paneProject() {
     h += `<div class="btnrow"><button class="btn" data-act="dxfin">${esc(t('u_replace'))}</button><button class="btn danger" data-act="uremove">${esc(t('u_remove'))}</button></div>`;
   } else h += `<p class="note">${esc(t('u_none'))}</p><div class="btnrow"><button class="btn" data-act="dxfin">${esc(t('import_dxf'))}</button></div>`;
   h += `<h3>${esc(t('h_about'))}</h3><p class="note">${esc(t('about', VERSION))}</p>`;
+  return h;
+}
+function paneIssue(q) {
+  const i = P.issues.indexOf(q) + 1;
+  let h = `<h2>${esc(t('issue'))} ${i}</h2><p class="note">${esc(new Date(q.created).toLocaleString(LOC[lang]))}</p>`;
+  h += fTxt(t('is_title'), 'is.title', q.title);
+  h += `<label class="f" style="grid-template-columns:1fr"><span>${esc(t('is_desc'))}</span><textarea data-k="is.desc" rows="5" maxlength="2000" style="width:100%;border:1px solid var(--line);border-radius:7px;background:var(--panel2);padding:8px;font-size:15px">${esc(q.desc)}</textarea></label>`;
+  h += fSel(t('is_status'), 'is.status', q.status, [['open', t('is_open')], ['closed', t('is_closed')]]);
+  h += fTxt(t('is_author'), 'is.author', q.author);
+  h += `<div class="btnrow"><button class="btn danger" data-act="delete">${esc(t('delete'))}</button><button class="btn" data-act="deselect">${esc(t('to_project'))}</button></div>`;
+  return h;
+}
+function paneIssues() {
+  let h = `<p class="note">${esc(t('iss_hint'))}</p><div class="btnrow" style="margin-bottom:8px"><button class="btn" data-act="issuetool">+ ${esc(t('issue'))}</button><button class="btn" data-act="bcf"${P.issues.length ? '' : ' disabled'}>${esc(t('m_bcf'))}</button></div>`;
+  if (!P.issues.length) return h + `<p class="note">${esc(t('iss_none'))}</p>`;
+  h += `<table class="t"><thead><tr><th>#</th><th style="text-align:left">${esc(t('is_title'))}</th><th>${esc(t('is_status'))}</th></tr></thead><tbody>`;
+  P.issues.forEach((q, i) => { h += `<tr data-pick="i:${esc(q.id)}"><td>${i + 1}</td><td style="text-align:left;white-space:normal">${esc(q.title)}</td><td class="${q.status === 'open' ? 'w' : ''}">${esc(t(q.status === 'open' ? 'is_open' : 'is_closed'))}</td></tr>`; });
+  return h + '</tbody></table>';
+}
+function paneInfo() {
+  const i = P.info;
+  let h = `<h3>${esc(t('h_info'))}</h3>`;
+  h += fTxt(t('pi_number'), 'pi.number', i.number) + fTxt(t('pi_client'), 'pi.client', i.client) + fTxt(t('pi_address'), 'pi.address', i.address);
+  h += fTxt(t('pi_planner'), 'pi.planner', i.planner) + fTxt(t('pi_author'), 'pi.author', i.author);
+  h += `<label class="f"><span>${esc(t('pi_date'))}</span><input type="date" data-k="pi.date" value="${esc(i.date)}" style="width:100%;height:34px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);padding:0 8px"></label>`;
+  h += fIn(t('pi_te'), 'pi.theta_e', i.theta_e, '°C') + `<p class="note">${esc(t('pi_te_note'))}</p>`;
   return h;
 }
 function paneNode(n) {
@@ -916,13 +1002,15 @@ function paneBom() {
   h += `<p class="note">${esc(t('bom_note'))}</p><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button></div>`;
   return h;
 }
+const selExists = s => (s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : P.issues.some(q => q.id === s.id));
 function updatePanel() {
-  if (sel && !(sel.t === 'n' ? P.nodes[sel.id] : P.segs[sel.id])) sel = null;
+  if (sel && !selExists(sel)) sel = null;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
   let h;
   if (activeTab === 'res') h = paneResults();
   else if (activeTab === 'bom') h = paneBom();
-  else h = !sel ? paneProject() : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : paneSeg(P.segs[sel.id]);
+  else if (activeTab === 'iss') h = paneIssues();
+  else h = !sel ? paneProject() : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : paneIssue(P.issues.find(q => q.id === sel.id));
   const pane = $('#pane'), st = pane.scrollTop;
   pane.innerHTML = h;
   if (activeTab !== 'props') pane.scrollTop = st;
@@ -936,6 +1024,7 @@ $('#pane').addEventListener('click', e => {
   const [k, id] = [tr.dataset.pick.slice(0, 1), tr.dataset.pick.slice(2)];
   if (k === 's' && P.segs[id]) { const s = P.segs[id]; centerOn((P.nodes[s.a].x + P.nodes[s.b].x) / 2, (P.nodes[s.a].y + P.nodes[s.b].y) / 2); select({ t: 's', id }); }
   else if (k === 'n' && P.nodes[id]) { centerOn(P.nodes[id].x, P.nodes[id].y); select({ t: 'n', id }); }
+  else if (k === 'i') { const q = P.issues.find(z => z.id === id); if (q) { centerOn(q.x, q.y); select({ t: 'i', id }); } }
 });
 const NUMF = new Set(['supply_temp_c', 'return_temp_c', 'v_max', 'r_max', 'min_d_inner_mm', 'snap_mm', 'elbow_90', 'elbow_45', 'tee_through', 'tee_branch', 'x', 'y', 'z', 'demand_w', 'dp_fixed_pa', 'source_dp_pa', 'zeta_extra']);
 function setField(key, el) {
@@ -946,6 +1035,15 @@ function setField(key, el) {
     else if (f === 'opacity') u.opacity = clamp(num(el.value, 0.85), 0.1, 1);
     else if (f === 'unit') rescaleUnderlay(num(el.value, 1));
     uDirty = true; scheduleSave(); render(); return;
+  }
+  if (o === 'pi' || o === 'is') {
+    const tg = o === 'pi' ? P.info : sel && sel.t === 'i' && P.issues.find(q => q.id === sel.id);
+    if (!tg) return;
+    let v = el.value;
+    if (f === 'theta_e') { v = parseNum(v); if (!Number.isFinite(v) || v < -60 || v > 30) { toast(t('bad_number')); updatePanel(); return; } }
+    else if (f === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) { updatePanel(); return; }
+    else if (f !== 'status') v = String(v).slice(0, f === 'desc' ? 2000 : 200);
+    pushUndo(); tg[f] = v; commit(); return;
   }
   const target = o === 'p' ? P : o === 'c' ? P.criteria : o === 'z' ? P.criteria.zeta : o === 'n' ? sel && P.nodes[sel.id] : o === 's' ? sel && P.segs[sel.id] : null;
   if (!target) return;
@@ -971,7 +1069,7 @@ $('#pane').addEventListener('input', e => { const el = e.target.closest('[data-k
 // ---------------- heat load helper (simplified) ----------------
 function heatLoadModal(nid) {
   const n = P.nodes[nid]; if (!n) return;
-  const R = sanitizeRoom(P.rooms[nid] || { comps: [{ name: t('hl_wall'), a: 10, u: 0.24, f: 1 }, { name: t('hl_win'), a: 2.5, u: 1.1, f: 1 }] });
+  const R = sanitizeRoom(P.rooms[nid] || { te: P.info.theta_e, comps: [{ name: t('hl_wall'), a: 10, u: 0.24, f: 1 }, { name: t('hl_win'), a: 2.5, u: 1.1, f: 1 }] });
   const field = (k, label, unit) => `<label class="f"><span>${esc(label)}</span><span class="u"><input type="text" class="num" inputmode="decimal" data-h="${k}" value="${esc(fnum(R[k]))}"><em>${esc(unit)}</em></span></label>`;
   const body = () => {
     let h = `<p class="note">${esc(t('hl_note'))}</p>`;
@@ -1007,7 +1105,7 @@ function heatLoadModal(nid) {
 
 // ---------------- help ----------------
 function showHelp() {
-  const keys = [['V', t('t_select')], ['L', t('t_pipe')], ['H', t('t_term')], ['K', t('t_source')], ['Shift / O', t('key_ortho')], ['0–9 + Enter', t('key_len')],
+  const keys = [['V', t('t_select')], ['L', t('t_pipe')], ['H', t('t_term')], ['K', t('t_source')], ['I', t('t_issue')], ['Shift / O', t('key_ortho')], ['0–9 + Enter', t('key_len')],
     ['Enter / Esc / ' + t('key_dbl'), t('finish')], ['Del', t('delete')], ['F', t('fit')], ['Ctrl+Z / Ctrl+Y', t('undo') + ' / ' + t('redo')], ['Ctrl+S', t('m_save')]];
   let h = `<div class="help"><p>${esc(t('help_intro'))}</p><h3>${esc(t('help_start'))}</h3><ol>`;
   for (let i = 1; i <= 6; i++) h += `<li>${esc(t('help_s' + i))}</li>`;
@@ -1021,7 +1119,7 @@ function showHelp() {
 const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
 let DL = null, DESK = null;
 const DL_EXT = ['json', 'csv', 'html', 'txt', 'md', 'zip', 'svg', 'pdf', 'png'];
-const fileBase = () => (P.name || 'OpenTGA').replace(/[\\/:*?"<>|]+/g, '_').trim().slice(0, 60) || 'OpenTGA';
+const fileBase = () => (P.name || 'OpenTGA').replace(/\s*[\\/:*?"<>|]+\s*/g, ' - ').replace(/^[\s-]+|[\s-]+$/g, '').slice(0, 60) || 'OpenTGA';
 const CRC_T = (() => { const tb = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tb[n] = c >>> 0; } return tb; })();
 function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
 function zipStore(files) {
@@ -1052,23 +1150,109 @@ function exportModal(name, text) {
   ]);
 }
 async function saveFile(name, text) {
+  const isBlob = text instanceof Blob;
   if (!IN_CLAUDE) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' })); a.download = name;
+    a.href = URL.createObjectURL(isBlob ? text : new Blob([text], { type: 'application/octet-stream' })); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast(t('saved', name)); return;
   }
-  if (!DL) { exportModal(name, text); return; }
-  let fname = name, data = text;
+  if (!DL) { if (isBlob) toast(t('save_unavail'), 5000); else exportModal(name, text); return; }
+  let fname = name, data = text, hint = '';
   const ext = name.split('.').pop().toLowerCase();
-  if (!DL_EXT.includes(ext)) { data = zipStore([{ name, data: new TextEncoder().encode(text) }]); fname = name.replace(/\.[^.]+$/, '') + '.zip'; }
-  try { const r = await DL.save({ filename: fname, data }); if (r && r.status === 'saved') toast(t('saved', fname)); }
+  if (!DL_EXT.includes(ext)) {
+    if (isBlob) { fname = name + '.zip'; hint = t('rename_hint', name); }
+    else { data = zipStore([{ name, data: new TextEncoder().encode(text) }]); fname = name.replace(/\.[^.]+$/, '') + '.zip'; }
+  }
+  try { const r = await DL.save({ filename: fname, data }); if (r && r.status === 'saved') toast(hint || t('saved', fname), hint ? 6000 : 2600); }
   catch (e) {
     const c = e && e.code;
     if (c === 'declined') return;
     if (c === 'rate_limited') { toast(t('busy')); return; }
-    exportModal(name, text);
+    if (isBlob) toast(t('save_unavail'), 5000); else exportModal(name, text);
   }
+}
+// Project archive (analogue of an "Archiver"): everything in one ZIP
+function archiveProject() {
+  const b = fileBase(), enc = new TextEncoder();
+  const files = [[`${b}.opentga.json`, JSON.stringify(toFile(true))], [`${b}.dxf`, dxfExport()], [`${b}.csv`, csvExport()], [`${b}_${t('report_file')}.html`, reportDoc()]];
+  saveFile(`${b}_${t('archive_file')}.zip`, zipStore(files.map(([name, str]) => ({ name, data: enc.encode(str) }))));
+}
+// BCF 2.1 export (open buildingSMART issue format)
+async function snapshotPNG(q) {
+  const keepView = { ...view }, keepSel = sel, keepHover = hover;
+  view.cx = q.x; view.cy = q.y; view.scale = Math.max(view.scale, 0.05); sel = { t: 'i', id: q.id }; hover = null;
+  draw();
+  const w = Math.min(W, 900), h = Math.min(H, 600);
+  const c = document.createElement('canvas'); c.width = Math.round(w * DPR); c.height = Math.round(h * DPR);
+  c.getContext('2d').drawImage(cv, Math.round((W - w) / 2 * DPR), Math.round((H - h) / 2 * DPR), c.width, c.height, 0, 0, c.width, c.height);
+  const scale = view.scale;
+  Object.assign(view, keepView); sel = keepSel; hover = keepHover; draw();
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  return { png: new Uint8Array(await blob.arrayBuffer()), heightM: h / scale / 1000 };
+}
+async function exportBCF() {
+  if (!P.issues.length) { toast(t('iss_none')); return; }
+  const enc = new TextEncoder(), files = [], X = esc;
+  const head = '<?xml version="1.0" encoding="UTF-8"?>\n', ns = 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"';
+  files.push({ name: 'bcf.version', data: enc.encode(`${head}<Version VersionId="2.1" ${ns} xsi:noNamespaceSchemaLocation="version.xsd">\n  <DetailedVersion>2.1</DetailedVersion>\n</Version>\n`) });
+  files.push({ name: 'project.bcfp', data: enc.encode(`${head}<ProjectExtension ${ns} xsi:noNamespaceSchemaLocation="project.xsd">\n  <Project ProjectId="${P.info.pid}">\n    <Name>${X(P.name)}</Name>\n  </Project>\n  <ExtensionSchema></ExtensionSchema>\n</ProjectExtension>\n`) });
+  for (const q of P.issues) {
+    const vp = uuid(), snap = await snapshotPNG(q);
+    const cx = ((q.x + P.origin.x) / 1000).toFixed(3), cy = ((q.y + P.origin.y) / 1000).toFixed(3);
+    files.push({ name: `${q.id}/markup.bcf`, data: enc.encode(`${head}<Markup ${ns} xsi:noNamespaceSchemaLocation="markup.xsd">
+  <Topic Guid="${q.id}" TopicType="Issue" TopicStatus="${q.status === 'closed' ? 'Closed' : 'Open'}">
+    <Title>${X(q.title || t('issue'))}</Title>
+    <CreationDate>${X(q.created)}</CreationDate>
+    <CreationAuthor>${X(q.author || P.info.author || 'OpenTGA')}</CreationAuthor>
+    <Description>${X(q.desc)}</Description>
+  </Topic>
+  <Viewpoints Guid="${vp}">
+    <Viewpoint>viewpoint.bcfv</Viewpoint>
+    <Snapshot>snapshot.png</Snapshot>
+  </Viewpoints>
+</Markup>
+`) });
+    files.push({ name: `${q.id}/viewpoint.bcfv`, data: enc.encode(`${head}<VisualizationInfo Guid="${vp}" ${ns} xsi:noNamespaceSchemaLocation="visinfo.xsd">
+  <OrthogonalCamera>
+    <CameraViewPoint><X>${cx}</X><Y>${cy}</Y><Z>10.000</Z></CameraViewPoint>
+    <CameraDirection><X>0</X><Y>0</Y><Z>-1</Z></CameraDirection>
+    <CameraUpVector><X>0</X><Y>1</Y><Z>0</Z></CameraUpVector>
+    <ViewToWorldScale>${snap.heightM.toFixed(3)}</ViewToWorldScale>
+  </OrthogonalCamera>
+</VisualizationInfo>
+`) });
+    files.push({ name: `${q.id}/snapshot.png`, data: snap.png });
+  }
+  saveFile(`${fileBase()}.bcf`, zipStore(files));
+}
+// New project wizard (analogue of a start page / wizard dialog)
+function newProjectWizard() {
+  const presets = [[70, 55], [55, 45], [45, 35], [35, 28]];
+  const tx = (id, label, val = '') => `<label class="f"><span>${esc(label)}</span><input type="text" id="${id}" value="${esc(val)}" maxlength="120"></label>`;
+  let h = `<p class="note">${esc(t('wiz_note'))}</p>`;
+  h += tx('wzName', t('p_name'), t('untitled')) + tx('wzNum', t('pi_number')) + tx('wzClient', t('pi_client')) + tx('wzAddr', t('pi_address')) + tx('wzAuthor', t('pi_author'), P.info.author);
+  h += `<label class="f"><span>${esc(t('wiz_system'))}</span><select id="wzSys">${presets.map(([a, b], i) => `<option value="${i}"${i === 1 ? ' selected' : ''}>${a}/${b} °C · ${esc(t('wiz_sys_' + i))}</option>`).join('')}</select></label>`;
+  h += `<label class="f"><span>${esc(t('p_mat'))}</span><select id="wzMat">${matOptions().map(([v, l]) => `<option value="${v}"${v === P.criteria.default_material ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  h += `<label class="f"><span>${esc(t('pi_te'))}</span><span class="u"><input type="text" class="num" inputmode="decimal" id="wzTe" value="${esc(fnum(P.info.theta_e))}"><em>°C</em></span></label>`;
+  h += `<label class="f"><span>${esc(t('wiz_dxf'))}</span><input type="checkbox" id="wzDxf" style="justify-self:end;width:22px;height:22px"></label>`;
+  openModal(t('m_new'), h, [
+    { label: t('cancel'), fn: closeModal },
+    { label: t('wiz_create'), cls: 'pri', fn: () => {
+      const v = id => $('#' + id).value.trim(), te = parseNum(v('wzTe'));
+      if (!Number.isFinite(te) || te < -60 || te > 30) { toast(t('bad_number')); return; }
+      const [tv, tr] = presets[+v('wzSys')] || presets[1], withDxf = $('#wzDxf').checked;
+      pushUndo(true);
+      P = emptyProject();
+      P.name = v('wzName') || t('untitled'); P.supply_temp_c = tv; P.return_temp_c = tr;
+      P.criteria.default_material = CATALOG[v('wzMat')] ? v('wzMat') : 'copper';
+      Object.assign(P.info, { number: v('wzNum'), client: v('wzClient'), address: v('wzAddr'), author: v('wzAuthor'), theta_e: te });
+      resetSeq(); sel = null; drawStart = null; uPath = null; uDirty = true;
+      closeModal(); updateDrawbar(); commit(); fit();
+      if (withDxf) act('dxfin'); else { setTool('source'); toast(t('wiz_next'), 4000); }
+    } },
+  ]);
+  setTimeout(() => { const el = $('#wzName'); el.focus(); el.select(); }, 30);
 }
 function csvExport() {
   const dec = lang === 'en' ? '.' : ',', N = (x, d) => (Number.isFinite(x) ? x.toFixed(d).replace('.', dec) : ''), q = s => '"' + String(s).replace(/"/g, '""') + '"';
@@ -1133,7 +1317,7 @@ function dxfExport() {
   p(0, 'ENDSEC'); p(0, 'EOF');
   return L.join('\r\n') + '\r\n';
 }
-const REPORT_CSS = '.rep{font:13px/1.45 "IBM Plex Sans",system-ui,sans-serif;color:#111;background:#fff;max-width:1000px;margin:0 auto;padding:16px}.rep h1{font-size:22px;margin:0 0 2px}.rep h2{font-size:15px;margin:22px 0 6px}.rep table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-variant-numeric:tabular-nums}.rep th,.rep td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:right;white-space:nowrap}.rep th{color:#555;font-weight:600}.rep th:first-child,.rep td:first-child{text-align:left}.rep svg{width:100%;height:auto;border:1px solid #ddd;background:#fff}.rep .note{color:#555;font-size:12px}.rep .idx td{font-weight:700}@page{size:A4;margin:14mm}';
+const REPORT_CSS = '.rep{font:13px/1.45 "IBM Plex Sans",system-ui,sans-serif;color:#111;background:#fff;max-width:1000px;margin:0 auto;padding:16px}.rep h1{font-size:22px;margin:0 0 2px}.rep h2{font-size:15px;margin:22px 0 6px}.rep table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-variant-numeric:tabular-nums}.rep th,.rep td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:right;white-space:nowrap}.rep th{color:#555;font-weight:600}.rep th:first-child,.rep td:first-child{text-align:left}.rep svg{width:100%;height:auto;border:1px solid #ddd;background:#fff}.rep .note{color:#555;font-size:12px}.rep .idx td{font-weight:700}.rep table.stamp{width:auto;min-width:50%;margin:8px 0 12px}.rep table.stamp td{text-align:left;padding:3px 14px 3px 0}.rep table.stamp td:first-child{color:#555}@page{size:A4;margin:14mm}';
 function planSVG() {
   const b = bounds(); if (!b) return '';
   const pad = 700, w = b[2] - b[0] + 2 * pad, h = b[3] - b[1] + 2 * pad, k = w / 1000;
@@ -1165,11 +1349,18 @@ function planSVG() {
     else s += `<rect x="${(x - 12 * k).toFixed(0)}" y="${(y - 12 * k).toFixed(0)}" width="${(24 * k).toFixed(0)}" height="${(24 * k).toFixed(0)}" fill="#d42a3c"/>`;
     s += `<text x="${x}" y="${(y + 22 * k).toFixed(0)}" text-anchor="middle" font-weight="600">${esc(n.name || n.id)}</text>`;
   }
+  P.issues.forEach((q, i) => {
+    const x = +X(q.x), y = +Y(q.y);
+    s += `<circle cx="${x}" cy="${(y - 16 * k).toFixed(0)}" r="${(10 * k).toFixed(0)}" fill="${q.status === 'closed' ? '#9aa0aa' : '#b86e00'}"/><text x="${x}" y="${(y - 12.5 * k).toFixed(0)}" text-anchor="middle" fill="#fff" font-weight="700">${i + 1}</text>`;
+  });
   return s + '</g></svg>';
 }
 function reportBody() {
   const d = new Date().toLocaleDateString(LOC[lang]);
   let h = `<h1>${esc(P.name)}</h1><p class="note">${esc(t('r_sub', P.supply_temp_c, P.return_temp_c))} · ${esc(d)} · OpenTGA ${VERSION}</p>`;
+  const I = P.info, rows = [['pi_number', I.number], ['pi_client', I.client], ['pi_address', I.address], ['pi_planner', I.planner], ['pi_author', I.author],
+    ['pi_date', I.date ? new Date(I.date + 'T12:00:00').toLocaleDateString(LOC[lang]) : ''], ['pi_te', `${fmt(I.theta_e, 1)} °C`]].filter(r => r[1]);
+  h += `<table class="stamp"><tbody>${rows.map(([k, v]) => `<tr><td>${esc(t(k))}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
   h += planSVG();
   h += `<h2>${esc(t('r_summary'))}</h2><table><tbody>`;
   const ok = RES.ok && RES.index;
@@ -1188,7 +1379,13 @@ function reportBody() {
   h += `<h2>${esc(t('tab_bom'))}</h2><table><thead><tr><th>${esc(t('s_mat'))}</th><th>${esc(t('c_dim'))}</th><th>${esc(t('c_count'))}</th><th>${esc(t('c_len'))}</th></tr></thead><tbody>`;
   for (const r of b.rows) h += `<tr><td>${esc(matName(r.mat))}</td><td>${esc(r.size)}</td><td>${fmt(r.n)}</td><td>${fmt(r.len, 2)} m</td></tr>`;
   for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) if (b.fit[k]) h += `<tr><td>${esc(t('f_' + k))}</td><td></td><td>${fmt(b.fit[k])}</td><td></td></tr>`;
-  h += `</tbody></table><p class="note">${esc(t('r_disclaimer'))}</p>`;
+  h += '</tbody></table>';
+  if (P.issues.length) {
+    h += `<h2>${esc(t('tab_iss'))}</h2><table><thead><tr><th>#</th><th>${esc(t('is_title'))}</th><th>${esc(t('is_status'))}</th><th>${esc(t('is_author'))}</th></tr></thead><tbody>`;
+    P.issues.forEach((q, i) => { h += `<tr><td>${i + 1}</td><td style="text-align:left;white-space:normal">${esc(q.title)}${q.desc ? `<br><span class="note">${esc(q.desc)}</span>` : ''}</td><td>${esc(t(q.status === 'open' ? 'is_open' : 'is_closed'))}</td><td>${esc(q.author)}</td></tr>`; });
+    h += '</tbody></table>';
+  }
+  h += `<p class="note">${esc(t('r_disclaimer'))}</p>`;
   return h;
 }
 const reportDoc = () => `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(P.name)} – OpenTGA</title><style>body{margin:0;background:#fff}${REPORT_CSS}</style></head><body><div class="rep">${reportBody()}</div></body></html>`;
@@ -1346,7 +1543,10 @@ stage.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransf
 function act(a) {
   hideMenu();
   switch (a) {
-    case 'new': pushUndo(true); P = emptyProject(); resetSeq(); sel = null; drawStart = null; uPath = null; uDirty = true; updateDrawbar(); commit(); fit(); toast(t('new_done')); break;
+    case 'new': newProjectWizard(); break;
+    case 'archive': archiveProject(); break;
+    case 'bcf': exportBCF(); break;
+    case 'issuetool': setTool('issue'); if (isNarrow()) $('#app').classList.remove('sheet'); toast(t('iss_place'), 3000); break;
     case 'demo': pushUndo(true); P = demoProject(); resetSeq(); sel = null; drawStart = null; uPath = null; uDirty = true; updateDrawbar(); commit(); fit(); break;
     case 'open': $('#fileIn').accept = '.json,application/json'; $('#fileIn').click(); break;
     case 'dxfin': $('#fileIn').accept = '.dxf'; $('#fileIn').click(); break;
