@@ -1,0 +1,11 @@
+.git
+.env
+data
+web
+OpenTGA.html
+tests
+docs
+**/__pycache__
+.pytest_cache
+.venv
+venv

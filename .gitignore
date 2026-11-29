@@ -12,3 +12,12 @@ node_modules/
 Thumbs.db
 .vscode/
 .idea/
+
+# API server / knowledge base (local data, licensed norms, secrets)
+.env
+data/*.db
+data/*.db-*
+data/vectordb/
+data/quellen/raw/*
+!data/quellen/raw/.gitkeep
+data/quellen/parsed/

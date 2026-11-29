@@ -122,7 +122,10 @@ OpenTGA.html          fertige App (wird aus web/src gebaut)
 web/src/              App-Quellen: head.html, calc.js, i18n.js, app.js
 web/build.py          baut OpenTGA.html
 web/test/             Node-Tests des Rechenkerns der App
-src/opentga/          Python-Kern: Modell, Hydraulik, Katalog, DXF/JSON
+src/opentga/          Python-Kern: Modell, Hydraulik, Katalog, DXF/JSON; api/ = Schemas + Services
+server.py             HTTP-API (FastAPI) – Vertrag: API_CONTRACT.md
+ingestion/            Wissensbasis: Normen, Kataloge, Modelle → Markdown / SQLite / JSON + Suche
+data/quellen/raw/     Originale (nicht im Git)
 tests/                pytest, inkl. Vergleich App (JS) ↔ Python
 docs/                 Architektur, Entscheidungen, Roadmap
 ```
@@ -132,7 +135,14 @@ python web/build.py                       # App bauen
 node --test web/test/calc.test.js         # Tests der App
 pip install -e . && python -m pytest      # Python-Kern + Paritätstest JS ↔ Python
 python -m opentga calc projekt.opentga.json   # Projektdatei der App mit Python rechnen
+
+pip install -r requirements.txt && cp .env.example .env   # OPENTGA_API_KEY eintragen
+uvicorn server:app --host 127.0.0.1 --port 8000           # HTTP-API, Doku unter /docs
+python -m ingestion index                                  # data/quellen/raw indexieren
+python -m ingestion search "Mindestfließdruck Waschtisch"
 ```
+
+Die HTTP-API und die Wissensbasis arbeiten nur lokal: keine kostenpflichtigen oder Cloud-Dienste (ADR-12).
 
 Projektdateien der App und des Python-Kerns haben dasselbe Format. Ein Test stellt sicher, dass beide exakt dieselben Ergebnisse liefern.
 

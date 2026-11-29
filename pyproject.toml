@@ -13,7 +13,8 @@ dependencies = []            # the core has zero runtime dependencies on purpose
 dxf = ["ezdxf"]              # richer DXF export (planned)
 ifc = ["ifcopenshell"]       # IFC import/export (planned)
 fluids = ["CoolProp"]        # glycol mixtures, refrigerants (planned)
-dev = ["pytest"]
+api = ["fastapi>=0.110", "uvicorn[standard]>=0.29", "pydantic>=2.6,<3", "python-dotenv>=1.0"]
+dev = ["pytest", "httpx"]   # HTTP API + ingestion: see requirements*.txt
 
 [project.scripts]
 opentga = "opentga.__main__:main"
@@ -22,5 +23,5 @@ opentga = "opentga.__main__:main"
 where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]

@@ -30,6 +30,11 @@ web/ (OpenTGA.html)          интерфейс: черчение, панели,
 
 src/opentga/                 Python-ядро
    io / sim  →  calc  →  catalog, core
+   api (schemas, service)  →  calc, catalog, core      строгие Pydantic-схемы
+
+server.py                    FastAPI: /api/v1/health, /calc/*, /knowledge/*, /tables/*
+   ├── opentga.api.service   расчёты
+   └── ingestion/            база знаний: loader → parsers → passport → SQLite (FTS5, таблицы) + векторы
 ```
 
 Импорты идут только вниз. Python-ядро не зависит ни от чего, кроме стандартной библиотеки.
@@ -43,6 +48,8 @@ src/opentga/                 Python-ядро
 | catalog | `src/opentga/catalog` | медь EN 1057, сталь EN 10255, металлопласт; ζ; JSON-каталоги | данные общие, не производителей |
 | calc | `src/opentga/calc` | то же, что JS-расчёт, плюс пакетный режим | v0.2 |
 | io | `src/opentga/io` | JSON-проект, DXF (R12), отчёт, демо | v0.2 |
+| api | `src/opentga/api`, `server.py` | HTTP-API, `x-api-key`, строгие схемы; контракт `API_CONTRACT.md` | v0.9 |
+| ingestion | `ingestion/` | PDF (+OCR), DOCX, HTML, MD, TXT → Markdown; XLSX/CSV → SQLite; IFC/JSON → JSON; поиск full-text + вектор | v0.9 |
 | sim | `src/opentga/sim` | адаптеры EnergyPlus, Modelica, EPANET | не начато |
 
 **Почему два ядра.** Приложение должно работать без установки и без сервера, поэтому расчёт есть в JS. Python-ядро нужно для пакетных расчётов, скриптов и будущих симуляций. Формат файлов у них общий, а `tests/test_web_parity.py` проверяет, что результаты совпадают.

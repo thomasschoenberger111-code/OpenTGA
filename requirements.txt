@@ -1,0 +1,22 @@
+# OpenTGA HTTP API + ingestion (all free, local; no paid API).
+# The calculation core in src/opentga itself needs nothing beyond Python >= 3.10.
+
+# --- server
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.6,<3
+python-dotenv>=1.0
+
+# --- parsers
+pdfplumber>=0.11          # PDF text + tables (brings pypdfium2 for page rendering)
+pypdf>=4.0                # PDF fallback + metadata
+python-docx>=1.1          # .docx
+openpyxl>=3.1             # .xlsx
+beautifulsoup4>=4.12      # .html
+lxml>=5.0
+markdownify>=0.12
+pytesseract>=0.3.10       # OCR for scanned pages; needs the tesseract binary + language data:
+Pillow>=10.0              #   apt install tesseract-ocr tesseract-ocr-deu  (macOS: brew install tesseract tesseract-lang)
+
+# --- local vector store (file mode, telemetry off)
+chromadb>=0.5
