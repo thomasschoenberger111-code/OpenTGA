@@ -169,7 +169,8 @@ test('quantities: concrete and reinforcement are plausible', () => {
 
 // ---------------- building services ----------------
 const Site = require('../src/site.js');
-Object.assign(global, C, Bm, Site);
+const Pl = require('../src/planning.js');
+Object.assign(global, C, Bm, Site, Pl);
 const S = require('../src/systems.js');
 const NETN = { hk: 'HK', src: 'WE', hallEG: 'Flur EG', hallOG: 'Flur OG', wc: 'WC', kitchen: 'Küche', living: 'Wohnen', office: 'Arbeiten', sleep: 'Schlafen', kid1: 'Kind 1', kid2: 'Kind 2', bath: 'Bad' };
 function demoHouse() {
@@ -341,4 +342,51 @@ test('objects of the sample house are not in each other\'s way; a conflict is fo
   const B = JSON.parse(JSON.stringify(H.B)); B.fixtures.push({ id: 'X', type: 'wm', room: 'R4', x: 4500, y: 7000, rot: 0 });
   const ov = S.overlapCheck(B, S.storeys(B), { equip: [] }, B.fixtures);
   assert.ok(ov.some(o => (o.a.t === 'fx' && o.b.t === 'stair') || (o.b.t === 'fx' && o.a.t === 'stair')), 'washing machine on the stair');
+});
+
+// ---------------- 0.10: planning helpers ----------------
+test('smoke detectors: 60 m² per alarm, corridor 15 m / 7.5 m, grid within the distance', () => {
+  const one = Pl.detectorLayout({ x0: 0, y0: 0, x1: 7000, y1: 8000 });           // 56 m²
+  assert.equal(one.pts.length, 1); assert.ok(one.ok);
+  const big = Pl.detectorLayout({ x0: 0, y0: 0, x1: 11000, y1: 8000 });          // 88 m² -> 2
+  assert.equal(big.pts.length, 2); assert.ok(big.area_each <= 60e6 && big.ok);
+  const cor = Pl.detectorLayout({ x0: 0, y0: 0, x1: 22000, y1: 2500 });          // corridor 22 m
+  assert.ok(cor.corridor && cor.pts.length === 2);
+  assert.ok(cor.pts[0].x <= 7500 && 22000 - cor.pts[1].x <= 7500 && cor.pts[1].x - cor.pts[0].x <= 15000);
+  const bma = Pl.detectorLayout({ x0: 0, y0: 0, x1: 15400, y1: 9600 }, Object.assign({}, Pl.DETECTOR_RULES.bma, { amax: 60e6, dh: 5000 }));
+  assert.ok(bma.pts.length >= 3 && bma.reach <= 5000 && bma.area_each <= 60e6);
+  // every alarm of the sample house lies in its room, off walls and lamps; large rooms get more than one
+  const F = Site.fireSafety(H.B, H.G, H.WL, H.out);
+  assert.ok(F.detRooms.length && F.detRooms.every(d => d.ok && d.n === F.smoke.filter(s => s.room === d.room).length));
+});
+
+test('room from a DXF plan: closed area around the click, door openings bridged', () => {
+  const w = (x0, y0, x1, y1) => [x0, y0, x1, y1];
+  const polys = [[0, 0, 8000, 0, 8000, 3000, 0, 3000, 0, 0], w(4000, 0, 4000, 1000), w(4000, 1900, 4000, 3000), w(4175, 0, 4175, 1000), w(4175, 1900, 4175, 3000)];
+  const a = Pl.captureRegion(polys, 2000, 1500), b = Pl.captureRegion(polys, 6000, 1500);
+  assert.deepEqual([a.x0, a.y0, a.x1, a.y1], [0, 0, 4000, 3000]);
+  assert.deepEqual([b.x0, b.y0, b.x1, b.y1], [4175, 0, 8000, 3000]);
+  assert.equal(Pl.captureRegion([[0, 0, 5000, 0, 5000, 4000]], 2000, 1500).reason, 'open');
+  assert.deepEqual(Pl.roomFromTexts([[2000, 1500, 250, 'Kind 2'], [2000, 1200, 200, 'NGF 12,3 m²']], a), { name: 'Kind 2', use: 'kid' });
+});
+
+test('distribution board: RCD groups of six, phases balanced, same RCD count as the BOM', () => {
+  const E = H.out.el, pp = Pl.phasePlan(E.circuits);
+  assert.equal(pp.groups.length, E.rcd);
+  assert.ok(pp.groups.every(g => g.rows.length <= 6));
+  assert.ok(pp.groups.some(g => g.rows.length === 1 && g.rows[0].type === 'heatpump'));
+  assert.ok(pp.rows.every(r => ['L1', 'L2', 'L3', 'L1-L3'].includes(r.phase) && r.ib > 0 && r.ib <= r.In));
+  assert.ok(pp.unbalance < 0.15, String(pp.unbalance));
+});
+
+test('tracking lines and GAEB X83', () => {
+  const s = Pl.alignSnap(1004, 5000, [{ x: 1000, y: 0 }, { x: 6000, y: 4997 }], 20);
+  assert.deepEqual([s.x, s.y], [1000, 4997]);
+  const x = Pl.gaebX83({ name: 'Haus <A>', date: '2026-12-06' }, [{ title: 'Heizung', items: [{ short: 'Kupferrohr 15x1', long: 'Kupferrohr 15x1\nliefern & montieren', qty: 12.34, unit: 'm' }] }, { title: 'leer', items: [] }]);
+  assert.ok(x.includes('<DP>83</DP>') && x.includes('<Qty>12.340</Qty>') && x.includes('Haus &lt;A&gt;') && x.includes('liefern &amp; montieren'));
+  assert.equal((x.match(/<BoQCtgy /g) || []).length, 1);
+  // balanced tags
+  const tags = x.replace(/<\?xml[^>]*\?>/, '').match(/<\/?[A-Za-z][^>]*>/g), st = [];
+  for (const tg of tags) { if (tg.endsWith('/>')) continue; if (tg[1] === '/') assert.equal(st.pop(), tg.slice(2, -1)); else st.push(tg.slice(1).split(/[\s>]/)[0]); }
+  assert.equal(st.length, 0);
 });

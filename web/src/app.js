@@ -6,7 +6,7 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -42,7 +42,8 @@ let BG = null, AIR = null, HLR = null;    // building geometry, air flows, room 
 let WL = null, QTY = null;                // wall solids per floor, quantities
 let SYS = null;                           // generated building services (water, drainage, ventilation, plant)
 let FS = null, GREASE = null, SITEC = null;  // fire safety, grease separator check, site checks
-let roomStart = null;
+let EPLAN = null;                          // distribution board: RCD groups, phases, design currents (phasePlan)
+let roomStart = null, secStart = null;         // first corner of a room / first point of a section line
 let SIM = null, simOn = false, simT = 0, simPlay = false, simSpeed = 3600, simDirty = true;
 const simOpt = { scenario: 'winter', days: 1 };
 try { Object.assign(simOpt, JSON.parse(LS.get('otga_sim') || '{}')); } catch (e) { /* ignore */ }
@@ -105,6 +106,14 @@ function sanitizeBuilding(b) {
     return { id: String(q.id || uuid()).slice(0, 20), floor: q.floor, type: q.type === 'I' ? 'I' : 'U', x0: Math.min(x0, x1), y0: Math.min(y0, y1), x1: Math.max(x0, x1), y1: Math.max(y0, y1),
       open: SIDES_ALL.includes(q.open) ? q.open : 'S', first: q.first === 'R' ? 'R' : 'L', w: clamp(num(q.w, 900), 500, 3000), going: clamp(num(q.going, 260), 150, 450), ...(Number.isFinite(+q.n) && +q.n > 0 ? { n: clamp(Math.round(+q.n), 3, 40) } : {}) };
   }).filter(q => q.x1 - q.x0 >= 600 && q.y1 - q.y0 >= 600);
+  // fire detection: home smoke alarms (DIN 14676-1) or a fire alarm system with the project's area and distance
+  const fi = b.fire && typeof b.fire === 'object' ? b.fire : {};
+  D.fire = { det: fi.det === 'bma' ? 'bma' : 'rwm', amax: clamp(num(fi.amax, 80), 10, 200), dh: clamp(num(fi.dh, 6.7), 2, 15) };
+  // section lines (A-A, B-B ...): from a to b, looking to the left of a->b unless flipped, depth in mm
+  D.sections = (Array.isArray(b.sections) ? b.sections : []).filter(q => q && Array.isArray(q.a) && Array.isArray(q.b)).slice(0, 26).map((q, i) => ({
+    id: String(q.id || 'SEC' + (i + 1)).slice(0, 20), name: String(q.name || String.fromCharCode(65 + i)).slice(0, 4), floor: fids.has(q.floor) ? q.floor : D.floors[0].id,
+    a: [num(q.a[0]), num(q.a[1])], b: [num(q.b[0]), num(q.b[1])], depth: clamp(num(q.depth, 3000), 200, 50000), flip: !!q.flip }))
+    .filter(q => Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) >= 500);
   const e = b.equip && typeof b.equip === 'object' ? b.equip : {};
   D.equip = { persons: clamp(Math.round(num(e.persons, 4)), 1, 50), gen: e.gen === 'gas' ? 'gas' : 'hp' };
   for (const k of EQUIP_KEYS) if (e[k] && Number.isFinite(+e[k].x) && Number.isFinite(+e[k].y)) D.equip[k] = { x: +e[k].x, y: +e[k].y };
@@ -337,6 +346,7 @@ function recalc(light) {
   if (!light) {
     SYS = P.building.rooms.length && BG ? buildSystems(P, P.building, BG, WL, RES) : null;
     FS = SYS ? fireSafety(P.building, BG, WL, SYS) : null;
+    EPLAN = SYS && SYS.el && SYS.el.circuits.length ? phasePlan(SYS.el.circuits) : null;
     // site: drain points below the backflow level, grease separator
     if (SYS) {
       const L = siteLayout(P.building, WL), f0 = floors()[0], kitchenQ = (P.building.fixtures || []).filter(f => ['sp', 'gs'].includes(f.type)).reduce((a, f) => a + FIXTURES[f.type].du, 0);
@@ -628,12 +638,14 @@ const LAYERS = [
   ['aw', '#8a6a3f', ['d_pipe', 'd_ground', 'd_rain']],
   ['lu', '#3fa0e8', ['l_duct', 'l_term', 'l_unit']],
   ['el', '#d4a017', ['e_cable', 'e_dev', 'e_board', 'e_earth']],
-  ['bs', '#d93b30', ['b_route', 'b_rwm', 'b_fw']],
+  ['bs', '#d93b30', ['b_route', 'b_rwm', 'b_rwmc', 'b_fw']],
   ['site', '#6e8b3d', ['s_plot', 's_sewer', 's_util']],
   ['gen', '#7d8590', ['g_fit', 'g_sup', 'g_text']],
 ];
 const LGROUP = {}; for (const [g, , subs] of LAYERS) for (const k of subs) LGROUP[k] = g;
-const layerOn = k => { const g = LGROUP[k] || k; if (opts.layers && opts.layers[g] === false) return false; return !LGROUP[k] || !opts.ly || opts.ly[k] !== false; };
+const LAYER_OFF = new Set(['b_rwmc']); // sub-layers that start switched off (monitored areas of the detectors)
+const subOn = k => (LAYER_OFF.has(k) ? !!(opts.ly && opts.ly[k] === true) : !opts.ly || opts.ly[k] !== false);
+const layerOn = k => { const g = LGROUP[k] || k; if (opts.layers && opts.layers[g] === false) return false; return !LGROUP[k] || subOn(k); };
 const segLayer = s => (s.sys === 'vl' || s.sys === 'rl' ? 'h_pipe' : s.sys === 'ww' ? (s.under ? 'd_ground' : 'd_pipe') : s.sys === 'rw' ? 'd_rain' : s.sys === 'el' ? 'e_cable' : s.sys === 'pe' ? 'e_earth' : LAYER_OF[s.sys] === 'lu' ? 'l_duct' : 't_pipe');
 const eqLayer = k => ({ unit: 'l_unit', zul: 'l_term', abl: 'l_term', grille: 'l_term', vshaft: 'l_duct', gen: 'h_plant', buffer: 'h_plant', mag: 'h_plant', outdoor: 'h_plant', rad: 'h_rad', store: 't_plant', meter: 't_plant', entry: 't_plant', shaft: 't_pipe', board: 'e_board', pit: 'd_ground', exit: 'd_ground' })[k] || 'h_plant';
 let lyOpen = null;
@@ -647,7 +659,7 @@ function renderSysSw() {
   for (const [g, c, subs] of LAYERS) {
     const on = layerOn(g), open = lyOpen === g;
     h += `<div class="lyg"><button data-lg="${g}" class="${on ? 'on' : ''}" title="${esc(t('ly_' + g))}"><i style="color:${c};background:${on ? c : 'transparent'}"></i><span>${esc(t('ly_' + g))}</span></button><button class="lyx" data-lx="${g}" aria-label="${esc(t('ly_sub'))}">${open ? '▾' : '▸'}</button></div>`;
-    if (open) for (const k of subs) { const so = !opts.ly || opts.ly[k] !== false; h += `<button class="lys ${so ? 'on' : ''}" data-ly="${k}"><i style="color:${c};background:${so ? c : 'transparent'}"></i><span>${esc(t('ly_' + k))}</span></button>`; }
+    if (open) for (const k of subs) { const so = subOn(k); h += `<button class="lys ${so ? 'on' : ''}" data-ly="${k}"><i style="color:${c};background:${so ? c : 'transparent'}"></i><span>${esc(t('ly_' + k))}</span></button>`; }
   }
   el.innerHTML = h;
 }
@@ -658,7 +670,7 @@ $('#sysSw').addEventListener('click', e => {
   if (b.dataset.lx) { lyOpen = lyOpen === b.dataset.lx ? null : b.dataset.lx; renderSysSw(); return; }
   if (b.dataset.lall) { const v = b.dataset.lall === '1'; for (const [g, , subs] of LAYERS) { opts.layers[g] = v; for (const k of subs) opts.ly[k] = true; } }
   else if (b.dataset.lg) opts.layers[b.dataset.lg] = !layerOn(b.dataset.lg);
-  else if (b.dataset.ly) { const k = b.dataset.ly; opts.ly[k] = opts.ly[k] === false; if (opts.ly[k]) opts.layers[LGROUP[k]] = true; }
+  else if (b.dataset.ly) { const k = b.dataset.ly; opts.ly[k] = !subOn(k); if (opts.ly[k]) opts.layers[LGROUP[k]] = true; }
   renderSysSw(); saveLayers();
 });
 
@@ -890,6 +902,15 @@ function drawFire() {
     TPRIO = 1;
   }
   // smoke alarms
+  // monitored area of every detector (circle of the horizontal distance, corridor: along the axis)
+  if (layerOn('b_rwm') && layerOn('b_rwmc')) for (const s of FS.smoke) {
+    if (s.floor !== fl.id) continue;
+    const r = P.building.rooms.find(q => q.id === s.room); if (!r) continue;
+    const [ax, ay] = w2s(r.x0, r.y1), [bx, by] = w2s(r.x1, r.y0), [x, y] = w2s(s.x, s.y);
+    ctx.save(); ctx.beginPath(); ctx.rect(ax, ay, bx - ax, by - ay); ctx.clip();
+    ctx.beginPath(); ctx.arc(x, y, s.cover * sc, 0, 7); ctx.fillStyle = 'rgba(217,59,48,0.07)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(217,59,48,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+  }
   if (layerOn('b_rwm')) for (const s of FS.smoke) {
     if (s.floor !== fl.id) continue;
     const [x, y] = w2s(s.x, s.y), r = Math.max(6, 110 * sc);
@@ -1138,7 +1159,7 @@ function drawSystems(F) {
         ctx.beginPath(); ctx.arc(cx2, cy2, 5.5, an - Math.PI / 2, an + Math.PI / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(cx2 + nx * 8 - ny * 5, cy2 + ny * 8 + nx * 5); ctx.lineTo(cx2 + nx * 8 + ny * 5, cy2 + ny * 8 - nx * 5); ctx.stroke();
       } else { ctx.fillStyle = elc; ctx.fillRect(x - 4 + nx * 4, y - 4 + ny * 4, 8, 8); }
-      if (opts.labels && layerOn('g_text') && !F) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; htext(p.circ, x + nx * 12 + 4, y + ny * 12, elc, `600 9.5px ${FONT}`); }
+      if (opts.labels && layerOn('g_text') && !F) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; const er = EPLAN && EPLAN.rows.find(q => q.id === p.circ); htext(er ? `${p.circ}·${er.phase === 'L1-L3' ? '3~' : er.phase}` : p.circ, x + nx * 12 + 4, y + ny * 12, elc, `600 9.5px ${FONT}`); }
     }
     const b = SYS.el.board;
     if (b && fl === f0 && layerOn('e_board')) { const [x0, y0] = w2s(b.box[0], b.box[4]), [x1, y1] = w2s(b.box[3], b.box[1]); ctx.fillStyle = '#7a8691'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.fillStyle = COL['cv-bg']; ctx.fillRect(x0, y0, (x1 - x0) / 2, y1 - y0); ctx.strokeStyle = COL.ink; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.textAlign = 'left'; htext('UV / ZS', x1 + 4, (y0 + y1) / 2, COL.ink, `700 10.5px ${FONT}`); }
@@ -1418,6 +1439,18 @@ function draw() {
     ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
     htext(`${fmt(Math.abs(cursorSnap.x - roomStart.x) / 1000, 2)} × ${fmt(Math.abs(cursorSnap.y - roomStart.y) / 1000, 2)} m`, Math.max(p0, p1) + 8, Math.min(q0, q1) - 4, COL.sel, `600 12px ${FONT}`, 'ui');
   }
+  drawSections();
+  if (tool === 'section' && secStart && cursorSnap) {
+    const [p0, q0] = w2s(secStart.x, secStart.y), [p1, q1] = w2s(cursorSnap.x, cursorSnap.y);
+    ctx.setLineDash([14, 4, 2, 4]); ctx.strokeStyle = COL.sel; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p0, q0); ctx.lineTo(p1, q1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; htext(`${fmt(Math.hypot(cursorSnap.x - secStart.x, cursorSnap.y - secStart.y) / 1000, 2)} m`, p1 + 8, q1 - 4, COL.sel, `600 12px ${FONT}`, 'ui');
+  }
+  if (cursorSnap && (cursorSnap.gx || cursorSnap.gy)) {   // tracking lines to the reference points
+    const [cx2, cy2] = w2s(cursorSnap.x, cursorSnap.y);
+    ctx.setLineDash([2, 4]); ctx.strokeStyle = COL.sel; ctx.lineWidth = 1;
+    for (const q of [cursorSnap.gx, cursorSnap.gy]) if (q) { const [rx, ry] = w2s(q.x, q.y); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(cx2, cy2); ctx.stroke(); ctx.beginPath(); ctx.arc(rx, ry, 3.5, 0, 7); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
   // issue markers (BCF topics)
   P.issues.forEach((q, i) => {
     const [x, y] = w2s(q.x, q.y);
@@ -1544,7 +1577,17 @@ function snapAt(sx, sy, forDraw) {
     return { x, y, z, kind: 'ortho' };
   }
   if (g) { x = Math.round(x / g) * g; y = Math.round(y / g) * g; }
+  // tracking lines: line up with distant points (nodes, room corners, the start point) within 8 px
+  if (TRACK_TOOLS.has(tool)) { const a = alignSnap(x, y, trackRefs(z), 8 / view.scale); if (a.gx || a.gy) return { x: a.x, y: a.y, z, kind: 'track', gx: a.gx, gy: a.gy }; }
   return { x, y, z, kind: g ? 'grid' : 'free' };
+}
+const TRACK_TOOLS = new Set(['pipe', 'room', 'section', 'term', 'source']);
+function trackRefs(z) {
+  const refs = [], fl = activeFloor();
+  for (const n of Object.values(P.nodes)) if (onFloor(n.z || 0, fl) || Math.abs((n.z || 0) - z) < 1500) refs.push({ x: n.x, y: n.y });
+  for (const r of floorRooms(fl)) refs.push({ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 });
+  for (const q of [drawStart, roomStart, secStart]) if (q) refs.push({ x: q.x, y: q.y });
+  return refs;
 }
 
 // ---------------- tools ----------------
@@ -1553,7 +1596,7 @@ function setTool(tl) {
   tool = tl;
   $$('.tool[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === tl));
   cv.className = tl === 'select' ? '' : 'c-draw';
-  cursorSnap = null; hover = null; roomStart = null;
+  cursorSnap = null; hover = null; roomStart = null; secStart = null;
   updateDrawbar(); render();
 }
 function updateDrawbar() {
@@ -1666,6 +1709,80 @@ function placeRoomPoint(sn) {
   balanceSupply(B);
   commit(); select({ t: 'r', id });
 }
+// ---------------- sections ----------------
+const secDir = q => { const dx = q.b[0] - q.a[0], dy = q.b[1] - q.a[1], L = Math.hypot(dx, dy) || 1, k = q.flip ? -1 : 1; return { ux: dx / L, uy: dy / L, nx: -dy / L * k, ny: dx / L * k, L }; };
+function placeSectionPoint(sn) {
+  if (!secStart) { secStart = { x: sn.x, y: sn.y }; cursorSnap = sn; render(); return; }
+  const a = [secStart.x, secStart.y], b = [sn.x, sn.y]; secStart = null;
+  if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 500) { toast(t('sec_short')); render(); return; }
+  pushUndo();
+  const B = P.building; B.sections = B.sections || [];
+  let k = 0; while (B.sections.some(q => q.name === String.fromCharCode(65 + k)) && k < 25) k++;
+  let n = 1; while (B.sections.some(q => q.id === 'SEC' + n)) n++;
+  B.sections.push({ id: 'SEC' + n, name: String.fromCharCode(65 + k), floor: activeFloor().id, a, b, depth: 3000, flip: false });
+  commit(); select({ t: 'sec', id: 'SEC' + n }); toast(t('sec_made'), 3500);
+}
+function drawSections() {
+  const L = P.building.sections || []; if (!L.length || !layerOn('a_dim')) return;
+  for (const q of L) {
+    const d = secDir(q), isSel = sel && sel.t === 'sec' && sel.id === q.id, col = isSel ? COL.sel : '#1f4fbf';
+    const [ax, ay] = w2s(q.a[0], q.a[1]), [bx, by] = w2s(q.b[0], q.b[1]);
+    ctx.strokeStyle = col; ctx.lineWidth = isSel ? 2.4 : 1.6; ctx.setLineDash([16, 4, 3, 4]); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+    const nxs = d.nx, nys = -d.ny;                    // screen: y flipped
+    for (const [x, y] of [[ax, ay], [bx, by]]) {
+      ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(x - d.ux * 10, y + d.uy * 10); ctx.lineTo(x + d.ux * 10, y - d.uy * 10); ctx.stroke();
+      const tx = x + nxs * 16, ty = y + nys * 16;      // arrow in the viewing direction
+      ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(tx + nxs * 5, ty + nys * 5); ctx.lineTo(tx - nys * 4, ty + nxs * 4); ctx.lineTo(tx + nys * 4, ty - nxs * 4); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; htext(q.name, x - nxs * 14 - d.ux * 16 * (x === ax ? 1 : -1), y - nys * 14 + d.uy * 16 * (x === ax ? 1 : -1), col, `800 15px ${FONT}`, 'ui');
+    }
+    if (isSel) {                                      // depth of the view
+      const far = [[q.a[0] + d.nx * q.depth, q.a[1] + d.ny * q.depth], [q.b[0] + d.nx * q.depth, q.b[1] + d.ny * q.depth]].map(v => w2s(v[0], v[1]));
+      ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(far[0][0], far[0][1]); ctx.lineTo(far[1][0], far[1][1]); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+}
+function hitSection(sx, sy) {
+  let best = null, bd = 8;
+  for (const q of P.building.sections || []) {
+    const [ax, ay] = w2s(q.a[0], q.a[1]), [bx, by] = w2s(q.b[0], q.b[1]), dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+    const u = clamp(((sx - ax) * dx + (sy - ay) * dy) / L2, 0, 1), d = Math.hypot(sx - ax - u * dx, sy - ay - u * dy);
+    if (d < bd) { bd = d; best = q; }
+  }
+  return best;
+}
+function paneSection(q) {
+  if (!q) return paneProject();
+  const d = secDir(q);
+  return `<h3>${esc(t('sec_title'))} ${esc(q.name)}–${esc(q.name)}</h3>` + fTxt(t('sec_name'), 'sec.name', q.name)
+    + fIn(t('sec_depth'), 'sec.depth', q.depth, 'mm') + `<label class="f"><span>${esc(t('sec_flip'))}</span><input type="checkbox" data-k="sec.flip"${q.flip ? ' checked' : ''} style="justify-self:end;width:22px;height:22px"></label>`
+    + ro(t('sec_len'), `${fmt(d.L / 1000, 2)} m`)
+    + `<div class="btnrow"><button class="btn pri" data-act="secview">${esc(t('sec_view'))}</button><button class="btn danger" data-act="delete">${esc(t('delete'))}</button></div><p class="note">${esc(t('sec_note'))}</p>`;
+}
+function showSection(q) {
+  if (!q) return;
+  if (viewMode === '2d') setView(isNarrow() ? '3d' : 'split');
+  const go = () => { if (!V3) return; V3.section({ a: q.a, b: q.b, depth: q.depth, flip: q.flip }); toast(t('sec_on', q.name), 4000); };
+  requestAnimationFrame(() => requestAnimationFrame(go));
+}
+function endSection() { if (V3 && V3.section) V3.section(null); }
+// ---------------- room from the DXF plan ----------------
+function captureRoom(sx, sy) {
+  const u = P.underlay; if (!u || !u.polys.length) { toast(t('cap_nodxf'), 4000); return; }
+  const [x, y] = s2w(sx, sy), res = captureRegion(u.polys, x, y);
+  if (!res.ok) { toast(t('cap_' + res.reason), 4500); return; }
+  if (res.x1 - res.x0 < 800 || res.y1 - res.y0 < 800) { toast(t('room_small')); return; }
+  const B = P.building, fl = activeFloor();
+  if (B.rooms.some(r => r.floor === fl.id && r.x0 < res.x1 - 100 && r.x1 > res.x0 + 100 && r.y0 < res.y1 - 100 && r.y1 > res.y0 + 100)) { toast(t('cap_exists'), 4000); return; }
+  const tx = roomFromTexts(u.texts, res);
+  pushUndo();
+  let k = B.rooms.length + 1, id; do { id = 'R' + k++; } while (B.rooms.some(r => r.id === id));
+  const room = { id, floor: fl.id, name: tx.name || `${t('room')} ${B.rooms.length + 1}`, x0: res.x0, y0: res.y0, x1: res.x1, y1: res.y1, ti: 20, role: 'supply', sup: 0, ext: 0 };
+  if (tx.use) { room.use = tx.use; if (['bath', 'wc', 'kitchen'].includes(tx.use)) room.role = 'extract'; else if (tx.use === 'hall') room.role = 'hall'; else if (['tech', 'store'].includes(tx.use)) room.role = 'none'; if (tx.use === 'bath') room.ti = 24; }
+  B.rooms.push(room); balanceSupply(B);
+  commit(); select({ t: 'r', id });
+  toast(t(res.rect ? 'cap_ok' : 'cap_notrect', room.name, fmt((res.x1 - res.x0) / 1000, 2), fmt((res.y1 - res.y0) / 1000, 2)), 4500);
+}
 function openingClash(r, side, c, w) {
   return openingsOf(P.building, BG, r).some(o => o.side === side && Math.abs(o.c - c) < (o.w + w) / 2 + 100);
 }
@@ -1714,6 +1831,7 @@ function deleteSel() {
   else if (sel.t === 'eq') { undoStack.pop(); updateUndo(); toast(t('eq_drag'), 4000); return; }
   else if (sel.t === 'fx') P.building.fixtures = P.building.fixtures.filter(f => f.id !== sel.id);
   else if (sel.t === 'st') P.building.stairs = P.building.stairs.filter(q => q.id !== sel.id);
+  else if (sel.t === 'sec') P.building.sections = (P.building.sections || []).filter(q => q.id !== sel.id);
   else if (sel.t === 'r') { P.building.rooms = P.building.rooms.filter(r => r.id !== sel.id); P.building.windows = P.building.windows.filter(w => w.room !== sel.id); P.building.doors = P.building.doors.filter(d => d.room !== sel.id); P.building.fixtures = P.building.fixtures.filter(f => f.room !== sel.id); balanceSupply(P.building); }
   else if (sel.t === 'n') {
     for (const sid of Object.keys(P.segs)) { const s = P.segs[sid]; if (s.a === sel.id || s.b === sel.id) delete P.segs[sid]; }
@@ -1739,6 +1857,8 @@ function onTap(sx, sy) {
     if (wl) { select(wl); return; }
     const stp = hitStair(sx, sy);
     if (stp) { select({ t: 'st', id: stp.id }); return; }
+    const sc0 = hitSection(sx, sy);
+    if (sc0) { select({ t: 'sec', id: sc0.id }); return; }
     const rm = hitRoom(sx, sy);
     if (rm) { select({ t: 'r', id: rm.id }); return; }
     if (sel) select(null);
@@ -1748,6 +1868,8 @@ function onTap(sx, sy) {
   if (tool === 'pipe') { const sn = snapAt(sx, sy, true); placePipePoint(sn); cursorSnap = sn; render(); return; }
   if (tool === 'issue') { placeIssue(sx, sy); return; }
   if (tool === 'room') { placeRoomPoint(snapAt(sx, sy, false)); return; }
+  if (tool === 'section') { placeSectionPoint(snapAt(sx, sy, false)); return; }
+  if (tool === 'capture') { captureRoom(sx, sy); return; }
   if (tool === 'window') { placeWindow(sx, sy); return; }
   if (tool === 'door') { placeDoor(sx, sy); return; }
   if (tool === 'fixture') { placeFixture(sx, sy); return; }
@@ -1888,10 +2010,12 @@ window.addEventListener('keydown', e => {
     case 'w': setTool('window'); break;
     case 'd': setTool('door'); break;
     case 's': setTool('fixture'); break;
+    case 'e': setTool('capture'); break;
+    case 'a': setTool('section'); break;
     case 'f': fit(); break;
     case 'o': toggleOrtho(); break;
     case 'enter': finishDraw(); break;
-    case 'escape': if (roomStart) { roomStart = null; render(); } else if (drawStart) finishDraw(); else if (tool !== 'select') setTool('select'); else if (sel) select(null); break;
+    case 'escape': if (V3 && V3.sectionOn && V3.sectionOn()) { endSection(); } else if (secStart) { secStart = null; render(); } else if (roomStart) { roomStart = null; render(); } else if (drawStart) finishDraw(); else if (tool !== 'select') setTool('select'); else if (sel) select(null); break;
     case 'delete': case 'backspace': e.preventDefault(); deleteSel(); break;
     case '?': showHelp(); break;
     default: return;
@@ -2479,6 +2603,41 @@ function sysSummary() {
   cl.rows.push([t('ov_count'), ovl.length ? t('ov_n', ovl.length) : t('ov_none'), ovl.length ? 'w' : '']);
   return out;
 }
+// smoke detectors: rule (homes / fire alarm system) and the result per room
+function detectorPane() {
+  if (!FS || !FS.detRooms) return '';
+  const B = P.building, fd = B.fire || { det: 'rwm', amax: 80, dh: 6.7 };
+  let h = `<h3>${esc(t('fd_title'))}</h3>` + fSel(t('fd_mode'), 'fd.det', fd.det, [['rwm', t('fd_rwm')], ['bma', t('fd_bma')]]);
+  if (fd.det === 'bma') h += fIn(t('fd_amax'), 'fd.amax', fd.amax, 'm²') + fIn(t('fd_dh'), 'fd.dh', fd.dh, 'm');
+  h += `<div class="scroll"><table class="t"><thead><tr><th style="text-align:left">${esc(t('room'))}</th><th>A m²</th><th>n</th><th>nx×ny</th><th>dx / dy m</th></tr></thead><tbody>`;
+  for (const d of FS.detRooms) {
+    const r = B.rooms.find(q => q.id === d.room); if (!r) continue;
+    h += `<tr data-pick="r:${esc(r.id)}"><td style="text-align:left">${esc(r.name || r.id)}${d.corridor ? ` · ${esc(t('fd_corr'))}` : ''}${d.req ? '' : ' (' + esc(t('fd_rec')) + ')'}</td><td>${fmt(d.A, 1)}</td><td class="${d.ok ? '' : 'w'}">${d.n}</td><td>${d.nx}×${d.ny}</td><td>${fmt(d.dx / 1000, 2)} / ${fmt(d.dy / 1000, 2)}</td></tr>`;
+  }
+  h += `</tbody></table></div><p class="note">${esc(t(fd.det === 'bma' ? 'fd_note_bma' : 'fd_note_rwm'))}</p>`;
+  return h;
+}
+// system navigator of the electrical installation: board -> RCD -> circuit -> outlets, phases L1/L2/L3
+function elNavigator() {
+  if (!SYS || !SYS.el || !EPLAN) return '';
+  const B = P.building, E2 = SYS.el, nm = id => { const r = B.rooms.find(q => q.id === id); return r ? r.name || r.id : ''; };
+  const kinds = cc => { const c = {}; for (const p of cc.points) c[p.kind] = (c[p.kind] || 0) + 1; return Object.entries(c).map(([k, n]) => `${n}× ${t('ek_' + k)}`).join(', '); };
+  const ph = EPLAN.phases;
+  let h = `<h3>${esc(t('nav_title'))}</h3>`;
+  h += ro(t('nav_phases'), `L1 ${fmt(ph.L1, 1)} A · L2 ${fmt(ph.L2, 1)} A · L3 ${fmt(ph.L3, 1)} A`, EPLAN.unbalance > 0.3 ? 'w' : '');
+  h += `<div class="nav"><details open><summary><b>${esc(t('nav_board'))}</b> · ${esc(t('el_main'))} · ${E2.circuits.length} ${esc(t('nav_circs'))}</summary>`;
+  for (const g of EPLAN.groups) {
+    h += `<details open class="nv1"><summary><b>${esc(g.id)}</b> ${esc(g.kind)}</summary>`;
+    for (const r of g.rows) {
+      const cc = E2.circuits.find(q => q.id === r.id), rooms = [...new Set(cc.points.map(q => q.room).filter(Boolean))].map(nm).join(', ');
+      h += `<details class="nv2"><summary><span class="nvid">${esc(r.id)}</span> ${esc(t('ec_' + r.type))} · <b>${esc(r.phase)}</b> · ${esc(r.mcb)} · Ib ${fmt(r.ib, 2)} A · <span class="${(r.du || 0) > 3 ? 'w' : ''}">ΔU ${fmt(r.du || 0, 2)} %</span></summary>`
+        + `<div class="nvb">${esc(r.cable)}${r.A ? ` (${fmt(r.A, 1)} mm²)` : ''} · L ${fmt(r.L, 1)} m · ${fmt(r.p_va, 0)} VA<br>${esc(kinds(cc))}${rooms ? '<br>' + esc(rooms) : ''}</div></details>`;
+    }
+    h += '</details>';
+  }
+  h += `</details></div><p class="note">${esc(t('nav_note'))}</p>`;
+  return h;
+}
 function paneSystems() {
   const B = P.building;
   if (!B.rooms.length || !SYS) return `<p class="note">${esc(t('no_results'))}</p>`;
@@ -2488,14 +2647,11 @@ function paneSystems() {
     if (sec.key === 'h_plant') h += fSel(t('gen_type'), 'eq.gen', B.equip.gen, [['hp', t('gen_hp')], ['gas', t('gen_gas')]]);
     if (sec.key === 'h_water') h += fIn(t('persons'), 'eq.persons', B.equip.persons, '');
     for (const [l, v, c] of sec.rows) if (l !== t('gen_type')) h += ro(l, v, c || '');
+    if (sec.key === 'h_fire') h += detectorPane();
     if (!sec.rows.length) h += `<p class="note">${esc(t(sec.key === 'h_plant' ? 'hp_none' : sec.key === 'h_vent' ? 'v_none' : 'n_fixtures', 0))}</p>`;
     if (sec.key === 'h_water' && sec.rows.length) h += `<p class="note">${esc(t('w_conn'))}</p>`;
   }
-  if (SYS.el && SYS.el.circuits.length) {
-    h += `<h3>${esc(t('el_table'))}</h3><div class="scroll"><table class="t"><thead><tr><th style="text-align:left">${esc(t('el_circ'))}</th><th>${esc(t('el_mcb_s'))}</th><th style="text-align:left">${esc(t('el_cable'))}</th><th>L m</th><th>ΔU %</th></tr></thead><tbody>`;
-    for (const c of SYS.el.circuits) h += `<tr><td style="text-align:left">${esc(c.id)} · ${esc(t('ec_' + c.type))}</td><td>${esc(c.mcb)}</td><td style="text-align:left">${esc(c.cable)}</td><td>${fmt(c.L, 1)}</td><td class="${c.du > 3 ? 'w' : ''}">${fmt(c.du, 2)}</td></tr>`;
-    h += `</tbody></table></div><p class="note">${esc(t('el_note'))}</p>`;
-  }
+  h += elNavigator();
   const fx = B.fixtures || [];
   h += `<h3>${esc(t('h_fixtures'))}</h3>`;
   if (fx.length) {
@@ -2607,11 +2763,11 @@ function paneBom() {
     for (const c of sb.comps) h += `<tr><td style="text-align:left">${esc(t('ly_' + c.sys))}</td><td style="text-align:left;white-space:normal">${esc(c.txt)}</td><td>${fmt(c.n)}</td></tr>`;
     h += `</tbody></table></div>`;
   }
-  h += `<p class="note">${esc(t('bom_note'))}</p><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button></div>`;
+  h += `<p class="note">${esc(t('bom_note'))}</p><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button><button class="btn" data-act="gaeb">${esc(t('m_gaeb'))}</button></div>`;
   return h;
 }
 const findOpening = id => P.building.windows.find(w => w.id === id) || P.building.doors.find(d => d.id === id);
-const selExists = s => (s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
+const selExists = s => (s.t === 'sec' ? (P.building.sections || []).some(q => q.id === s.id) : s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
 function updatePanel() {
   if (sel && !selExists(sel)) sel = null;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
@@ -2621,7 +2777,7 @@ function updatePanel() {
   else if (activeTab === 'iss') h = paneIssues();
   else if (activeTab === 'sim') h = paneSim();
   else if (activeTab === 'sys') h = paneSystems();
-  else h = !sel ? paneProject() : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
+  else h = !sel ? paneProject() : sel.t === 'sec' ? paneSection((P.building.sections || []).find(q => q.id === sel.id)) : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
   const pane = $('#pane'), st = pane.scrollTop;
   pane.innerHTML = h;
   if (activeTab !== 'props') pane.scrollTop = st;
@@ -2694,6 +2850,19 @@ function setField(key, el) {
     if (f === 'type') st.type = el.value === 'I' ? 'I' : 'U'; else if (f === 'open') st.open = SIDES_ALL.includes(el.value) ? el.value : 'S'; else if (f === 'first') st.first = el.value === 'R' ? 'R' : 'L';
     else if (f === 'n') st.n = clamp(Math.round(nv), 3, 40); else if (f === 'going') st.going = clamp(Math.round(nv), 150, 450); else if (f === 'w') st.w = clamp(Math.round(nv), 500, 3000);
     else if (['x0', 'x1', 'y0', 'y1'].includes(f)) { st[f] = Math.round(nv); const [a, b] = f[0] === 'x' ? ['x0', 'x1'] : ['y0', 'y1']; if (st[a] > st[b]) [st[a], st[b]] = [st[b], st[a]]; if (st[b] - st[a] < 600) st[b] = st[a] + 600; }
+    commit(); return;
+  }
+  if (o === 'fd') {
+    const B = P.building; B.fire = B.fire || { det: 'rwm', amax: 80, dh: 6.7 };
+    if (f === 'det') { pushUndo(); B.fire.det = el.value === 'bma' ? 'bma' : 'rwm'; commit(); return; }
+    const nv = parseNum(el.value); if (!Number.isFinite(nv)) { toast(t('bad_number')); updatePanel(); return; }
+    pushUndo(); if (f === 'amax') B.fire.amax = clamp(nv, 10, 200); else if (f === 'dh') B.fire.dh = clamp(nv, 2, 15); commit(); return;
+  }
+  if (o === 'sec') {
+    const q = (P.building.sections || []).find(z => z.id === (sel && sel.id)); if (!q) return;
+    pushUndo();
+    if (f === 'name') q.name = String(el.value).slice(0, 4) || q.name; else if (f === 'flip') q.flip = el.checked;
+    else if (f === 'depth') { const nv = parseNum(el.value); if (Number.isFinite(nv)) q.depth = clamp(Math.round(nv), 200, 50000); }
     commit(); return;
   }
   if (o === 'si') {
@@ -2813,7 +2982,7 @@ function heatLoadModal(nid) {
 
 // ---------------- help ----------------
 function showHelp() {
-  const keys = [['V', t('t_select')], ['L', t('t_pipe')], ['H', t('t_term')], ['K', t('t_source')], ['S', t('t_fixture')], ['I', t('t_issue')], ['Shift / O', t('key_ortho')], ['0–9 + Enter', t('key_len')],
+  const keys = [['V', t('t_select')], ['L', t('t_pipe')], ['H', t('t_term')], ['K', t('t_source')], ['S', t('t_fixture')], ['R', t('t_room')], ['E', t('t_capture')], ['A', t('t_section')], ['I', t('t_issue')], ['Shift / O', t('key_ortho')], ['0–9 + Enter', t('key_len')],
     ['Enter / Esc / ' + t('key_dbl'), t('finish')], ['Del', t('delete')], ['F', t('fit')], ['Ctrl+Z / Ctrl+Y', t('undo') + ' / ' + t('redo')], ['Ctrl+S', t('m_save')]];
   let h = `<div class="help"><p>${esc(t('help_intro'))}</p><h3>${esc(t('help_start'))}</h3><ol>`;
   for (let i = 1; i <= 6; i++) h += `<li>${esc(t('help_s' + i))}</li>`;
@@ -2961,6 +3130,18 @@ function newProjectWizard() {
     } },
   ]);
   setTimeout(() => { const el = $('#wzName'); el.focus(); el.select(); }, 30);
+}
+// bill of quantities as GAEB DA XML 3.3 (X83): one lot per trade, items with short and long text
+function gaebExport() {
+  const sb = sysBom(), lots = {}, order = ['hzg', 'tw', 'aw', 'lu', 'el', 'bs', 'fix', 'site', 'arch'];
+  const lot = g => (lots[g] = lots[g] || { title: t('ly_' + g), items: [] });
+  for (const l of sb.lines) {
+    const g = l.sys === 'rl' || l.sys === 'vl' ? 'hzg' : (LAYER_OF[l.sys] || 'hzg'), short = `${t('sy_' + l.sys)} ${l.label}`;
+    lot(g).items.push({ short, long: `${short}\n${t('gx_pipe')}`, qty: Math.ceil(l.len * 10) / 10, unit: 'm' });
+  }
+  for (const c of sb.comps) lot(order.includes(c.sys) ? c.sys : 'gen').items.push({ short: c.txt, long: `${c.txt}\n${t('gx_comp')}\n${t('gx_make')}`, qty: c.n, unit: t('gx_pcs') });
+  const now = new Date(), keys = Object.keys(lots).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+  return gaebX83({ name: P.name, label: P.info.number ? `${P.info.number} ${P.name}` : P.name, date: today(), time: now.toTimeString().slice(0, 8), prog: 'OpenTGA ' + VERSION }, keys.map(k => lots[k]));
 }
 function csvExport() {
   const dec = lang === 'en' ? '.' : ',', N = (x, d) => (Number.isFinite(x) ? x.toFixed(d).replace('.', dec) : ''), q = s => '"' + String(s).replace(/"/g, '""') + '"';
@@ -3365,13 +3546,17 @@ function act(a, el) {
       sel = { t: 'st', id: 'T' + k }; commit(); break;
     }
     case 'heatload': if (sel && sel.t === 'n') heatLoadModal(sel.id); break;
+    case 'secview': if (sel && sel.t === 'sec') showSection((P.building.sections || []).find(q => q.id === sel.id)); break;
+    case 'secoff': endSection(); break;
+    case 'captool': setTool('capture'); toast(t('cap_hint'), 4000); break;
+    case 'gaeb': saveFile(`${fileBase()}.X83`, gaebExport()); break;
     case 'uremove': P.underlay = null; uPath = null; uDirty = true; commit(); break;
     default: break;
   }
 }
 
 // ---------------- wiring ----------------
-$$('.tool[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+$$('.tool[data-tool]').forEach(b => b.addEventListener('click', () => { setTool(b.dataset.tool); if (b.dataset.tool === 'capture') toast(t('cap_hint'), 4000); if (b.dataset.tool === 'section') toast(t('sec_hint'), 4000); }));
 $('#delBtn').onclick = deleteSel;
 $('#fitBtn').onclick = fit;
 $('#sheetBtn').onclick = () => $('#app').classList.toggle('sheet');
@@ -3539,6 +3724,7 @@ function setView(m) {
     if (!V3) { toast(t('gl_fail'), 5000); viewMode = '2d'; stage.classList.remove('v3d', 'vsplit'); return; }
     requestAnimationFrame(() => V3.fit());
   }
+  if (m === '2d') endSection();
   requestAnimationFrame(() => { resize(); if (V3) V3.render(); });
 }
 $$('#viewSw button[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
@@ -3605,7 +3791,7 @@ function init() {
   setView(viewMode);
   requestAnimationFrame(() => { resize(); fit(); });
   if (first) { scheduleSave(); setTimeout(() => toast(t('welcome'), 5200), 400); }
-  window.__otga = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
+  window.__otga = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }
 init();
 }

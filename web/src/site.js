@@ -253,24 +253,32 @@ function fireSafety(B, G, WL, SYS) {
   const needHall = new Set();
   for (const rt of routes) if (SLEEP_USES.includes(rid[rt.room].use)) for (const id of rt.rooms || []) if (rid[id] && rid[id].use === 'hall') needHall.add(id);
   const lights = SYS && SYS.el ? SYS.el.points.filter(p => p.kind === 'light') : [];
-  const smoke = [];
+  // detectors per room: number and grid from the monitored area and distance (detectorLayout), each one
+  // moved within its own cell away from lamps and the stair opening, always >= 0.5 m from the walls
+  const fd = B.fire || { det: 'rwm' }, bma = fd.det === 'bma';
+  const rule = typeof detectorLayout === 'function' ? (bma ? Object.assign({}, DETECTOR_RULES.bma, { amax: (fd.amax || 80) * 1e6, dh: (fd.dh || 6.7) * 1000 }) : DETECTOR_RULES.rwm) : null;
+  const smoke = [], detRooms = [];
   for (const r of rooms) {
-    const req = SLEEP_USES.includes(r.use) || needHall.has(r.id), rec = !req && ['living', 'office', 'kitchen'].includes(r.use);
+    const req = bma || SLEEP_USES.includes(r.use) || needHall.has(r.id), rec = !req && ['living', 'office', 'kitchen'].includes(r.use);
     if (!req && !rec) continue;
     const st = fl.find(f => f.id === r.floor) || f0, next = fl[fl.indexOf(st) + 1];
     const zC = (next ? next.elev - consThickness(B.cons.ceiling) : st.elev + st.height - 300);
     const ls = lights.filter(p => p.room === r.id), m = SITE_LIM.rwmWall;
-    let best = null;
-    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
-      const x = r.x0 + m + (r.x1 - r.x0 - 2 * m) * i / 8, y = r.y0 + m + (r.y1 - r.y0 - 2 * m) * j / 8;
-      const voidHit = stairs.some(g => g.up && g.up.id === r.floor && x > g.voidR[0] - m && x < g.voidR[2] + m && y > g.voidR[1] - m && y < g.voidR[3] + m);
-      if (voidHit) continue;
-      const dl = ls.length ? Math.min(...ls.map(p => Math.hypot(p.x - x, p.y - y))) : Infinity;
-      const dc = Math.hypot(x - (r.x0 + r.x1) / 2, y - (r.y0 + r.y1) / 2);
-      const score = (dl >= m + 100 ? 0 : 10000) + dc;
-      if (!best || score < best.s) best = { s: score, x, y, dl };
-    }
-    if (best) smoke.push({ room: r.id, floor: r.floor, x: best.x, y: best.y, z: zC, req, lampDist: best.dl });
+    const lay = rule ? detectorLayout(r, rule) : { pts: [{ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 }], nx: 1, ny: 1, dx: r.x1 - r.x0, dy: r.y1 - r.y0, corridor: false, A: (r.x1 - r.x0) * (r.y1 - r.y0), ok: true, reach: 0 };
+    lay.pts.forEach((c, k) => {
+      const cx0 = Math.max(r.x0 + m, c.x - lay.dx / 2), cx1 = Math.min(r.x1 - m, c.x + lay.dx / 2), cy0 = Math.max(r.y0 + m, c.y - lay.dy / 2), cy1 = Math.min(r.y1 - m, c.y + lay.dy / 2);
+      let best = null;
+      for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+        const x = cx0 + (cx1 - cx0) * i / 8, y = cy0 + (cy1 - cy0) * j / 8;
+        const voidHit = stairs.some(g => g.up && g.up.id === r.floor && x > g.voidR[0] - m && x < g.voidR[2] + m && y > g.voidR[1] - m && y < g.voidR[3] + m);
+        if (voidHit) continue;
+        const dl = ls.length ? Math.min(...ls.map(p => Math.hypot(p.x - x, p.y - y))) : Infinity;
+        const score = (dl >= m + 100 ? 0 : 10000) + Math.hypot(x - c.x, y - c.y);
+        if (!best || score < best.s) best = { s: score, x, y, dl };
+      }
+      if (best) smoke.push({ room: r.id, floor: r.floor, x: best.x, y: best.y, z: zC, req, lampDist: best.dl, k: k + 1, n: lay.pts.length, cover: lay.corridor ? (rule ? rule.corridorStep / 2 : 7500) : (rule ? rule.dh : 7500) });
+    });
+    detRooms.push({ room: r.id, floor: r.floor, req, A: lay.A / 1e6, n: lay.pts.length, nx: lay.nx, ny: lay.ny, dx: lay.dx, dy: lay.dy, corridor: lay.corridor, ok: lay.ok, reach: lay.reach });
   }
   // fire brigade: straight access from the street to the ladder positions (on the side away from the services)
   const access = [];
@@ -294,8 +302,8 @@ function fireSafety(B, G, WL, SYS) {
   for (const g of stairs) checks.push({ k: 'fs_stair', ok: g.ok, a: [g.n, g.rise.toFixed(1), g.a, g.sm.toFixed(0), g.w] });
   for (const w of win.filter(q => LIVING_USES.includes((rid[q.room] || {}).use || 'other'))) checks.push({ k: 'fs_win', ok: w.ok, a: [w.room, Math.round(w.clear.w), Math.round(w.clear.h), w.sill], room: w.room });
   for (const l of ladders) checks.push({ k: 'fs_ladder', ok: l.ok, a: [l.room, (l.sillAbove / 1000).toFixed(2)] });
-  checks.push({ k: 'fs_rwm', ok: smoke.filter(s => s.req).every(s => s.lampDist >= SITE_LIM.rwmWall), a: [smoke.filter(s => s.req).length, smoke.filter(s => !s.req).length] });
-  return { bc, routes, exits, front, win, ladders, smoke, access, stairs, floors: floorsChk, checks, L };
+  checks.push({ k: 'fs_rwm', ok: smoke.filter(s => s.req).every(s => s.lampDist >= SITE_LIM.rwmWall) && detRooms.every(d => d.ok), a: [smoke.filter(s => s.req).length, smoke.filter(s => !s.req).length] });
+  return { bc, routes, exits, front, win, ladders, smoke, detRooms, detRule: rule, access, stairs, floors: floorsChk, checks, L };
 }
 
 if (typeof module !== 'undefined') {

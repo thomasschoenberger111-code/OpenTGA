@@ -20,9 +20,11 @@ function View3D(canvas, host) {
   };
 
   // ---------- shader: per-vertex colour, two-sided lambert + hemisphere ----------
-  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;uniform mat4 uVP;varying vec3 vN;varying vec3 vC;void main(){vN=aN;vC=aC;gl_Position=uVP*vec4(aP,1.0);}';
-  const FS = 'precision mediump float;uniform vec3 uL;uniform float uA;uniform float uFlat;uniform vec3 uEye;varying vec3 vN;varying vec3 vC;' +
-    'void main(){vec3 n=normalize(vN);float d=abs(dot(n,uL));float h=0.5+0.5*n.z;vec3 c=vC*(0.42+0.18*h+0.5*d);gl_FragColor=vec4(mix(c,vC,uFlat),uA);}';
+  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;uniform mat4 uVP;varying vec3 vN;varying vec3 vC;varying vec3 vW;void main(){vN=aN;vC=aC;vW=aP;gl_Position=uVP*vec4(aP,1.0);}';
+  // section mode: two clip planes (keep dot(c.xyz,p)+c.w >= 0), the cut plane and the end of the view depth
+  const FS = 'precision mediump float;uniform vec3 uL;uniform float uA;uniform float uFlat;uniform vec3 uEye;uniform vec4 uC1;uniform vec4 uC2;uniform vec4 uVD;varying vec3 vN;varying vec3 vC;varying vec3 vW;' +
+    // in a section the cut solids show their inside (faces turned away from the viewer): fill them dark like a hatch
+    'void main(){if(dot(uC1.xyz,vW)+uC1.w<0.0||dot(uC2.xyz,vW)+uC2.w<0.0)discard;if(uVD.w>0.5&&dot(normalize(vN),uVD.xyz)>0.05){gl_FragColor=vec4(0.22,0.22,0.24,1.0);return;}vec3 n=normalize(vN);float d=abs(dot(n,uL));float h=0.5+0.5*n.z;vec3 c=vC*(0.42+0.18*h+0.5*d);gl_FragColor=vec4(mix(c,vC,uFlat),uA);}';
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
   const pr = gl.createProgram();
   gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
@@ -30,7 +32,7 @@ function View3D(canvas, host) {
   gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
   gl.useProgram(pr);
-  const U = {}; ['uVP', 'uL', 'uA', 'uFlat', 'uEye'].forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
+  const U = {}; ['uVP', 'uL', 'uA', 'uFlat', 'uEye', 'uC1', 'uC2', 'uVD'].forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
   const L = [0.35, -0.45, 0.82], ll = Math.hypot(...L); gl.uniform3f(U.uL, L[0] / ll, L[1] / ll, L[2] / ll);
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
@@ -40,6 +42,7 @@ function View3D(canvas, host) {
   let center = [0, 0, 0], radius = 10, dirty = true;
   const cam = { tx: 0, ty: 0, tz: 0, dist: 20, yaw: -0.9, pitch: 0.62 };
   let VP = null, W = 1, H = 1, DPR = 1;
+  let SEC = null; // section view: { a, b, depth, flip, cx, cz, hw } (mm, model metres for cx/cz/hw)
   const hex = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return [0.6, 0.6, 0.6]; const n = parseInt(m[1], 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
   const upload = (arr) => { if (!arr.length) return null; const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { b, n: arr.length / 9 }; };
 
@@ -49,12 +52,12 @@ function View3D(canvas, host) {
     const m = host.model(), P = m.P, R = m.RES, C = m.COL, sel = m.sel, warnSegs = m.warnSegs || new Set();
     const B = P.building, rgbOf = str => str.match(/[\d.]+/g).slice(0, 3).map(v => v / 255), F = m.F;
     const flSorted = [...B.floors].sort((a, b) => a.elev - b.elev), act = flSorted.find(f => f.id === m.floorId) || flSorted[0];
-    const zCut = act === flSorted[flSorted.length - 1] ? Infinity : act.elev + act.height - 1; // cut-away above the active floor
+    const zCut = SEC || act === flSorted[flSorted.length - 1] ? Infinity : act.elev + act.height - 1; // cut-away above the active floor (not in a section)
     const roomFloor = r => B.floors.find(f => f.id === r.floor) || flSorted[0];
     const tri = [], wall = [], line = [];
     // services in the floor build-up of the storey above belong to that storey: cut at the ceiling of the active floor
     const ceilT = (B.cons.ceiling.layers || []).reduce((q, l) => q + l[1], 0), nextF = flSorted[flSorted.indexOf(act) + 1];
-    const zSvc = nextF ? nextF.elev - ceilT : Infinity;
+    const zSvc = nextF && !SEC ? nextF.elev - ceilT : Infinity;
     const lay = k => (m.lay ? m.lay(k) : true), voids = typeof slabVoids === 'function' ? slabVoids(B) : {};
     const clipZ = (a, b, zm) => { if (Math.min(a[2], b[2]) > zm) return null; if (Math.max(a[2], b[2]) <= zm) return [a, b]; const u = (zm - a[2]) / (b[2] - a[2]), q = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, zm]; return a[2] < b[2] ? [a, q] : [q, b]; };
     const minus2 = (R, holes) => { let parts = [R]; for (const h of holes || []) { const nx = []; for (const p of parts) { if (h[0] >= p[2] || h[2] <= p[0] || h[1] >= p[3] || h[3] <= p[1]) { nx.push(p); continue; } const x0 = Math.max(p[0], h[0]), x1 = Math.min(p[2], h[2]); if (h[0] > p[0]) nx.push([p[0], p[1], h[0], p[3]]); if (h[2] < p[2]) nx.push([h[2], p[1], p[2], p[3]]); if (h[1] > p[1]) nx.push([x0, p[1], x1, h[1]]); if (h[3] < p[3]) nx.push([x0, h[3], x1, p[3]]); } parts = nx; } return parts; };
@@ -113,6 +116,22 @@ function View3D(canvas, host) {
       const c4 = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], Bq = c4.map(([x, y]) => V(x, y, z0)), Tq = c4.map(([x, y]) => V(x, y, z1));
       quad(arr, Bq[3], Bq[2], Bq[1], Bq[0], col); quad(arr, Tq[0], Tq[1], Tq[2], Tq[3], col);
       for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(arr, Bq[i], Bq[j], Tq[j], Tq[i], col); }
+      if (SEC) cutFace(bb, col);
+    };
+    // section: face of a box on the cut plane, in the darkened colour of its material (layers stay readable)
+    const cutFace = (bb, col) => {
+      const [x0, y0, z0, x1, y1, z1] = bb, ax = SEC.a[0], ay = SEC.a[1], dx = SEC.b[0] - ax, dy = SEC.b[1] - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+      let t0 = -Infinity, t1 = Infinity;
+      for (const [o, d, lo, hi] of [[ax, ux, x0, x1], [ay, uy, y0, y1]]) {
+        if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) return; continue; }
+        let a1 = (lo - o) / d, b1 = (hi - o) / d; if (a1 > b1) [a1, b1] = [b1, a1]; t0 = Math.max(t0, a1); t1 = Math.min(t1, b1);
+      }
+      if (!(t1 - t0 > 1)) return;
+      const k = SEC.flip ? -1 : 1, nx = -uy * k, ny = ux * k, off = 2;
+      let P0 = [ax + ux * t0 + nx * off, ay + uy * t0 + ny * off], P1 = [ax + ux * t1 + nx * off, ay + uy * t1 + ny * off];
+      if (uy * nx - ux * ny > 0) [P0, P1] = [P1, P0];   // normal (P1-P0) x z must face the viewer (-n)
+      const cc = col.map(c => c * 0.62);
+      quad(tri, V(P0[0], P0[1], z0), V(P1[0], P1[1], z0), V(P1[0], P1[1], z1), V(P0[0], P0[1], z1), cc);
     };
     const pipeC = hex(C.pipe), selC = hex(C.sel), subC = hex(C.sub), warnC = hex(C.warn);
     const adj = {};
@@ -485,6 +504,23 @@ function View3D(canvas, host) {
     const cp = Math.cos(cam.pitch);
     return [cam.tx + cam.dist * cp * Math.cos(cam.yaw), cam.ty + cam.dist * cp * Math.sin(cam.yaw), cam.tz + cam.dist * Math.sin(cam.pitch)];
   }
+  // section frame in model coordinates: normal (viewing direction), midpoint, plane offset w (n.p + w >= 0 behind the cut)
+  function secFrame() {
+    const dx = SEC.b[0] - SEC.a[0], dy = SEC.b[1] - SEC.a[1], L = Math.hypot(dx, dy) || 1, k = SEC.flip ? -1 : 1;
+    const nx = -dy / L * k, ny = dx / L * k, ax = SEC.a[0] / 1000 - center[0], ay = SEC.a[1] / 1000 - center[1];
+    return { nx, ny, ux: dx / L, uy: dy / L, L: L / 1000, mx: (SEC.a[0] + SEC.b[0]) / 2000 - center[0], my: (SEC.a[1] + SEC.b[1]) / 2000 - center[1], w: -(nx * ax + ny * ay) };
+  }
+  function section(q) {
+    if (!q) { SEC = null; dirty = true; render(); return; }
+    if (dirty) build();
+    SEC = { a: q.a, b: q.b, depth: q.depth, flip: q.flip, cx: 0, cz: 0, hw: 10 };
+    dirty = true; build();
+    const d = secFrame();
+    // the eye stands right behind the midpoint of a-b: horizontal centre 0, a -> b runs left to right
+    SEC.cx = 0;
+    SEC.cz = 0; SEC.hw = Math.max(d.L / 2 + 1.5, radius * 0.9 * W / Math.max(H, 1));
+    render();
+  }
   let raf = 0;
   function draw() {
     raf = 0;
@@ -497,13 +533,25 @@ function View3D(canvas, host) {
     gl.viewport(0, 0, pw, ph);
     const bg = hex(host.model().COL['cv-bg']);
     gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const e = eye();
-    VP = mul(persp(0.75, W / H, Math.max(0.05, cam.dist / 200), cam.dist * 8 + radius * 4), look(e, [cam.tx, cam.ty, cam.tz], [0, 0, 1]));
+    let e = eye();
+    if (SEC) {
+      // orthographic view along the section normal; cut plane through a-b, depth behind it
+      const d = secFrame(), hh = SEC.hw * H / W, far = radius * 6 + SEC.depth / 1000 + 10;
+      e = [d.mx - d.nx * radius * 3, d.my - d.ny * radius * 3, SEC.cz];
+      const lk = look(e, [e[0] + d.nx, e[1] + d.ny, SEC.cz], [0, 0, 1]);
+      const l = SEC.cx - SEC.hw, r = SEC.cx + SEC.hw, b = -hh, t = hh, n = 0.01;
+      const O = new Float32Array([2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (far - n), 0, -(r + l) / (r - l), -(t + b) / (t - b), -(far + n) / (far - n), 1]);
+      VP = mul(O, lk);
+      gl.uniform4f(U.uC1, d.nx, d.ny, 0, d.w); gl.uniform4f(U.uC2, -d.nx, -d.ny, 0, SEC.depth / 1000 - d.w); gl.uniform4f(U.uVD, d.nx, d.ny, 0, 1);
+    } else {
+      VP = mul(persp(0.75, W / H, Math.max(0.05, cam.dist / 200), cam.dist * 8 + radius * 4), look(e, [cam.tx, cam.ty, cam.tz], [0, 0, 1]));
+      gl.uniform4f(U.uC1, 0, 0, 0, 1); gl.uniform4f(U.uC2, 0, 0, 0, 1); gl.uniform4f(U.uVD, 0, 0, 0, 0);
+    }
     gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform3f(U.uEye, e[0], e[1], e[2]);
     gl.depthMask(true);
     if (bufs.tri) { bind(bufs.tri); gl.uniform1f(U.uA, 1); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.tri.n); }
     if (bufs.line) { bind(bufs.line); gl.uniform1f(U.uA, 0.9); gl.uniform1f(U.uFlat, 1); gl.drawArrays(gl.LINES, 0, bufs.line.n); }
-    if (bufs.wall) { bind(bufs.wall); gl.depthMask(false); gl.uniform1f(U.uA, host.model().xray ? 0.16 : 0.35); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.wall.n); gl.depthMask(true); }
+    if (bufs.wall) { bind(bufs.wall); gl.depthMask(!!SEC); gl.uniform1f(U.uA, SEC ? 1 : host.model().xray ? 0.16 : 0.35); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.wall.n); gl.depthMask(true); }
     if (host.overlay) host.overlay(project, W, H, DPR);
   }
   const render = () => { if (!raf) raf = requestAnimationFrame(draw); };
@@ -564,6 +612,7 @@ function View3D(canvas, host) {
     }
     if (Math.hypot(p[0] - g.sx, p[1] - g.sy) > 5) g.moved = true;
     if (!g.moved) return;
+    if (SEC) { const k = 2 * SEC.hw / W; SEC.cx -= (p[0] - g.x) * k; SEC.cz += (p[1] - g.y) * k; g.x = p[0]; g.y = p[1]; render(); return; }
     if (g.t === 'orbit') { cam.yaw -= (p[0] - g.x) * 0.008; cam.pitch = Math.max(0.05, Math.min(1.53, cam.pitch + (p[1] - g.y) * 0.006)); g.x = p[0]; g.y = p[1]; }
     else panBy(p[0] - g.sx, p[1] - g.sy, g.c0);
     render();
@@ -577,7 +626,7 @@ function View3D(canvas, host) {
   };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(0.5, Math.min(radius * 12, cam.dist * Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0012)))); render(); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); if (SEC) { SEC.hw = Math.max(0.5, Math.min(radius * 6, SEC.hw * Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0012)))); render(); return; } cam.dist = Math.max(0.5, Math.min(radius * 12, cam.dist * Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0012)))); render(); }, { passive: false });
 
   function fit() {
     if (dirty) build();
@@ -587,5 +636,5 @@ function View3D(canvas, host) {
   const stats = () => ({ tri: bufs.tri ? bufs.tri.n : 0, wall: bufs.wall ? bufs.wall.n : 0, line: bufs.line ? bufs.line.n : 0, lost: gl.isContextLost(), center, radius });
   // look at a point of the model (mm) from a distance (m)
   const focus = (x, y, z, dist, yaw, pitch) => { if (dirty) build(); cam.tx = x / 1000 - center[0]; cam.ty = y / 1000 - center[1]; cam.tz = z / 1000 - center[2]; cam.dist = dist; if (yaw != null) cam.yaw = yaw; if (pitch != null) cam.pitch = pitch; render(); };
-  return { stats, focus, invalidate() { dirty = true; render(); }, render, fit, pick, project };
+  return { stats, focus, invalidate() { dirty = true; render(); }, render, fit, pick, project, section, sectionOn: () => !!SEC };
 }

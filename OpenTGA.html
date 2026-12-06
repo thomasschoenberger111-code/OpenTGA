@@ -150,6 +150,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .ro.lng{grid-template-columns:1fr;gap:1px}.ro.lng>b{white-space:normal;text-align:left;font-weight:500}
 .ro.hl>b{color:var(--accent)}
 .note{font-size:12px;color:var(--sub);margin:8px 0}
+.nav{font-size:12.5px;line-height:1.5;margin:4px 0 2px}.nav details{margin:1px 0}.nav details.nv1,.nav details.nv2{margin-left:12px}.nav summary{cursor:pointer;padding:1px 0}
+.nav .nvid{display:inline-block;min-width:30px;font-weight:700}.nav .nvb{margin:1px 0 6px 20px;color:var(--sub)}.nav .w{color:var(--warn);font-weight:600}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .btn{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
 .btn:hover{border-color:var(--sub)}
@@ -248,6 +250,8 @@ table.t td.w{color:var(--warn)}
   <button class="tool" data-tool="window" data-i18n-title="t_window"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4M17 12h4"/><rect x="7" y="9.5" width="10" height="5"/><path d="M7 12h10"/></svg><span class="k">W</span></button>
   <button class="tool" data-tool="door" data-i18n-title="t_door"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4V6"/><path d="M8 6a12 12 0 0 1 12 12" stroke-dasharray="2 2.4"/><path d="M8 20h12"/></svg><span class="k">D</span></button>
   <button class="tool" data-tool="fixture" data-i18n-title="t_fixture"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="5" rx="1"/><path d="M7 8h10v2a5 5 0 0 1-5 5 5 5 0 0 1-5-5zM10 15l-1 6h6l-1-6"/></svg><span class="k">S</span></button>
+  <button class="tool" data-tool="capture" data-i18n-title="t_capture"><svg class="i" viewBox="0 0 24 24"><path d="M3 4h7M14 4h7v7M21 14v6h-7M10 20H3v-7M3 10V4"/><path d="M9 15l6-6M12.5 9H15v2.5"/></svg><span class="k">E</span></button>
+  <button class="tool" data-tool="section" data-i18n-title="t_section"><svg class="i" viewBox="0 0 24 24"><path d="M4 20L20 4" stroke-dasharray="5 2 1.5 2"/><path d="M4 20l-1-4M4 20l4-1M20 4l1 4M20 4l-4 1"/><path d="M7.5 9.5L4 6M16.5 18.5L20 15"/></svg><span class="k">A</span></button>
   <button class="tool" data-tool="issue" data-i18n-title="t_issue"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-10.2A6 6 0 0 1 18 10.8C18 15.4 12 21 12 21z"/><path d="M12 8v3.2M12 13.6v.01"/></svg><span class="k">I</span></button>
   <hr>
   <button class="tool" id="delBtn" data-i18n-title="delete"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/></svg><span class="k">Del</span></button>
@@ -322,6 +326,7 @@ table.t td.w{color:var(--warn)}
  <hr>
  <button data-act="dxf"><span data-i18n="m_dxf"></span></button>
  <button data-act="csv"><span data-i18n="m_csv"></span></button>
+ <button data-act="gaeb"><span data-i18n="m_gaeb"></span></button>
  <button data-act="report"><span data-i18n="m_report"></span></button>
  <button data-act="print" id="printItem"><span data-i18n="m_print"></span></button>
  <hr>
@@ -688,6 +693,244 @@ if (typeof module !== 'undefined') {
   module.exports = { CATALOG, catalogSizes, DEFAULT_CRITERIA, waterAt, frictionFactor, pipeDp,
     solveNetwork, countFittings, segLenMM, adjacency, otherEnd, heatLoadSimple,
     insulationGEG, segSegClosest, clearanceCheck, pipeOuterRadius, floorBuildUps, inFloorLayer };
+}
+// ===================================================================
+// OpenTGA planning helpers (pure functions, no DOM, node-testable)
+//   * detectorLayout  - smoke detectors per room by monitored area and distance
+//                       (DIN 14676-1 for homes; area/distance editable for fire alarm
+//                       systems), corridor rule 15 m / 7.5 m
+//   * captureRegion   - room from an imported DXF plan: the closed area around a click,
+//                       door openings bridged up to a given width
+//   * phasePlan       - distribution board: RCD groups, phase L1/L2/L3 per circuit,
+//                       design current and phase balance
+//   * alignSnap       - tracking lines: align a point with distant reference points
+//   * gaebX83         - bill of quantities as GAEB DA XML 3.3, phase 83 (invitation to tender)
+// ===================================================================
+
+// ---------------- smoke detectors ----------------
+const DETECTOR_RULES = {
+  // homes: one alarm watches up to 60 m² (DIN 14676-1), a corridor alarm covers 7.5 m to each side
+  rwm: { amax: 60e6, dh: 7500, corridorW: 3000, corridorStep: 15000, wall: 500 },
+  // fire alarm system: values of the project (default = common table values, check against DIN VDE 0833-2)
+  bma: { amax: 80e6, dh: 6700, corridorW: 3000, corridorStep: 15000, wall: 500 },
+};
+
+/** Detector positions for a rectangular room r = {x0,y0,x1,y1} (mm).
+ *  Corridors (width <= corridorW and long) get detectors on the axis at most corridorStep
+ *  apart and corridorStep/2 from the ends; rooms a grid with n >= A/amax and every point
+ *  of the ceiling within dh of a detector (cell half-diagonal <= dh). */
+function detectorLayout(r, rule) {
+  const R = Object.assign({}, DETECTOR_RULES.rwm, rule || {});
+  const Lx = r.x1 - r.x0, Ly = r.y1 - r.y0, A = Lx * Ly, W = Math.min(Lx, Ly), L = Math.max(Lx, Ly);
+  const corridor = W <= R.corridorW && L > 2 * W && L > R.corridorStep / 2;
+  let nx, ny;
+  if (corridor) {
+    const n = Math.max(1, Math.ceil(L / R.corridorStep));
+    nx = Lx >= Ly ? n : 1; ny = Lx >= Ly ? 1 : n;
+  } else {
+    const s = R.dh * Math.SQRT2;              // square cell inscribed in the circle of radius dh
+    nx = Math.max(1, Math.ceil(Lx / s)); ny = Math.max(1, Math.ceil(Ly / s));
+    const need = Math.max(1, Math.ceil(A / R.amax - 1e-9));
+    while (nx * ny < need) { if (Lx / nx >= Ly / ny) nx++; else ny++; }
+  }
+  const dx = Lx / nx, dy = Ly / ny, pts = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) pts.push({ x: r.x0 + dx * (i + 0.5), y: r.y0 + dy * (j + 0.5) });
+  // farthest ceiling point from its detector (corner of a cell); corridors are checked along the axis
+  const reach = corridor ? Math.max(dx, dy) / 2 : Math.hypot(dx / 2, dy / 2);
+  const ok = corridor ? reach <= R.corridorStep / 2 + 1 && W <= R.corridorW : reach <= R.dh + 1 && A / (nx * ny) <= R.amax + 1;
+  return { pts, nx, ny, dx, dy, corridor, A, area_each: A / (nx * ny), reach, ok, rule: R };
+}
+
+// ---------------- room capture from a DXF plan ----------------
+/** polys: underlay polylines [[x,y,x,y,...],...] in mm. Returns the axis-parallel rectangle of the
+ *  closed area around (px,py). Gaps (door openings) up to 2*gap mm are bridged: the area is filled
+ *  only where the distance to the nearest line is > gap, then grown back by gap. */
+function captureRegion(polys, px, py, opts) {
+  const o = Object.assign({ cell: 50, gap: 550, win: 24000, maxWin: 60000 }, opts || {});
+  for (let win = o.win; win <= o.maxWin; win *= 2) {
+    const res = fillWindow(polys, px, py, win, o);
+    if (res.reason !== 'open') return res;
+  }
+  return { ok: false, reason: 'open' };
+}
+function fillWindow(polys, px, py, win, o) {
+  const c = o.cell, n = Math.ceil(win / c), x0 = px - (n * c) / 2, y0 = py - (n * c) / 2, N = n * n;
+  const wall = new Uint8Array(N);
+  const cellOf = (x, y) => [Math.floor((x - x0) / c), Math.floor((y - y0) / c)];
+  // rasterise every line piece that touches the window (sampled at a quarter cell: no gaps)
+  for (const a of polys) for (let k = 2; k < a.length; k += 2) {
+    const ax = a[k - 2], ay = a[k - 1], bx = a[k], by = a[k + 1];
+    if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x0 + n * c || Math.max(ay, by) < y0 || Math.min(ay, by) > y0 + n * c) continue;
+    const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (c / 4)));
+    for (let s = 0; s <= steps; s++) {
+      const [i, j] = cellOf(ax + (bx - ax) * s / steps, ay + (by - ay) * s / steps);
+      if (i >= 0 && j >= 0 && i < n && j < n) wall[j * n + i] = 1;
+    }
+  }
+  const [ci, cj] = cellOf(px, py);
+  if (wall[cj * n + ci]) return { ok: false, reason: 'onwall' };
+  // chamfer distance to the nearest line (3-4 metric, in cells * 3)
+  const INF = 1e9, d = new Float64Array(N).fill(INF);
+  for (let k = 0; k < N; k++) if (wall[k]) d[k] = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i; let v = d[k];
+    if (i > 0) v = Math.min(v, d[k - 1] + 3);
+    if (j > 0) { v = Math.min(v, d[k - n] + 3); if (i > 0) v = Math.min(v, d[k - n - 1] + 4); if (i < n - 1) v = Math.min(v, d[k - n + 1] + 4); }
+    d[k] = v;
+  }
+  for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) {
+    const k = j * n + i; let v = d[k];
+    if (i < n - 1) v = Math.min(v, d[k + 1] + 3);
+    if (j < n - 1) { v = Math.min(v, d[k + n] + 3); if (i < n - 1) v = Math.min(v, d[k + n + 1] + 4); if (i > 0) v = Math.min(v, d[k + n - 1] + 4); }
+    d[k] = v;
+  }
+  const g = (o.gap / c) * 3;                  // gap in chamfer units
+  if (d[cj * n + ci] <= g) return { ok: false, reason: 'narrow' };
+  // flood fill of the core (farther than gap from every line)
+  const core = new Uint8Array(N), st = [cj * n + ci]; core[st[0]] = 1;
+  let touches = false;
+  while (st.length) {
+    const k = st.pop(), i = k % n, j = (k - i) / n;
+    if (i === 0 || j === 0 || i === n - 1 || j === n - 1) { touches = true; break; }
+    for (const q of [k - 1, k + 1, k - n, k + n]) if (!core[q] && d[q] > g) { core[q] = 1; st.push(q); }
+  }
+  if (touches) return { ok: false, reason: 'open' };
+  // grow back by gap inside the lines: cells within gap of the core that are not lines
+  const dc = new Float64Array(N).fill(INF);
+  for (let k = 0; k < N; k++) if (core[k]) dc[k] = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i; if (wall[k]) continue; let v = dc[k];
+    if (i > 0 && !wall[k - 1]) v = Math.min(v, dc[k - 1] + 3);
+    if (j > 0 && !wall[k - n]) v = Math.min(v, dc[k - n] + 3);
+    dc[k] = v;
+  }
+  for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) {
+    const k = j * n + i; if (wall[k]) continue; let v = dc[k];
+    if (i < n - 1 && !wall[k + 1]) v = Math.min(v, dc[k + 1] + 3);
+    if (j < n - 1 && !wall[k + n]) v = Math.min(v, dc[k + n] + 3);
+    dc[k] = v;
+  }
+  const inR = new Uint8Array(N), colN = new Int32Array(n), rowN = new Int32Array(n);
+  for (let k = 0; k < N; k++) if (!wall[k] && dc[k] <= g + 3) { inR[k] = 1; colN[k % n]++; rowN[(k - (k % n)) / n]++; }
+  // columns/rows that hold less than half of the fullest one are door openings or niches: cut them off
+  const cmax = Math.max(...colN), rmax = Math.max(...rowN);
+  let bi0 = 0, bi1 = n - 1, bj0 = 0, bj1 = n - 1;
+  while (bi0 < n && colN[bi0] < cmax / 2) bi0++;
+  while (bi1 > 0 && colN[bi1] < cmax / 2) bi1--;
+  while (bj0 < n && rowN[bj0] < rmax / 2) bj0++;
+  while (bj1 > 0 && rowN[bj1] < rmax / 2) bj1--;
+  if (bi1 < bi0 || bj1 < bj0) return { ok: false, reason: 'narrow' };
+  let cnt = 0;
+  for (let j = bj0; j <= bj1; j++) for (let i = bi0; i <= bi1; i++) cnt += inR[j * n + i];
+  const rect = { x0: x0 + bi0 * c, y0: y0 + bj0 * c, x1: x0 + (bi1 + 1) * c, y1: y0 + (bj1 + 1) * c };
+  // move every edge onto the plan line next to it (the raster is only 50 mm fine)
+  const near = (vert, v, lo, hi, out) => {
+    let best = null;
+    for (const a of polys) for (let k = 2; k < a.length; k += 2) {
+      const ax = a[k - 2], ay = a[k - 1], bx = a[k], by = a[k + 1];
+      if (vert ? Math.abs(ax - bx) > 1 : Math.abs(ay - by) > 1) continue;
+      const pos = vert ? ax : ay, s0 = Math.min(vert ? ay : ax, vert ? by : bx), s1 = Math.max(vert ? ay : ax, vert ? by : bx);
+      if (s1 < lo || s0 > hi) continue;
+      const dd = (pos - v) * out;              // >= -c: the line lies at or just beyond the raster edge
+      if (dd >= -c * 0.6 && dd <= c * 1.6 && (best == null || Math.abs(pos - v) < Math.abs(best - v))) best = pos;
+    }
+    return best == null ? v : best;
+  };
+  const r0 = { ...rect };
+  rect.x0 = near(true, r0.x0, r0.y0, r0.y1, -1); rect.x1 = near(true, r0.x1, r0.y0, r0.y1, 1);
+  rect.y0 = near(false, r0.y0, r0.x0, r0.x1, -1); rect.y1 = near(false, r0.y1, r0.x0, r0.x1, 1);
+  const snap = v => Math.round(v / 5) * 5;
+  for (const k of ['x0', 'y0', 'x1', 'y1']) rect[k] = snap(rect[k]);
+  const fill = cnt / ((bi1 - bi0 + 1) * (bj1 - bj0 + 1));
+  return { ok: true, ...rect, fill, rect: fill >= 0.85, reason: fill >= 0.85 ? '' : 'notrect' };
+}
+
+/** Name and use of a captured room from the plan texts inside it ("Bad", "Schlafen 1.04", "NGF 12,3 m²"). */
+const USE_WORDS = [
+  ['sleep', /schlaf|sleep|bedroom|спальн/i], ['kid', /kind|child|kids|детск/i], ['bath', /bad\b|bath|dusch|ванн/i],
+  ['wc', /\bwc\b|toilet|gäste|туалет/i], ['kitchen', /küche|kueche|kitchen|кухн/i], ['hall', /flur|diele|corridor|hall|treppe|коридор|прихож/i],
+  ['living', /wohn|living|гостин/i], ['office', /büro|buero|arbeit|office|кабинет/i], ['tech', /technik|hwr|heiz|hausanschl|tech|котельн/i],
+  ['store', /abstell|lager|vorrat|store|кладов/i],
+];
+function roomFromTexts(texts, r) {
+  const inside = (texts || []).filter(q => q[0] > r.x0 && q[0] < r.x1 && q[1] > r.y0 && q[1] < r.y1).map(q => String(q[3]).trim());
+  const words = inside.filter(s => /[A-Za-zÄÖÜäöüА-Яа-я]{2}/.test(s) && !/^(ngf|bgf|nrf|bf|u|lh|f|h)\b|m²|m2\b|^\d/i.test(s));
+  const name = words[0] || '';
+  const use = (USE_WORDS.find(([, rx]) => rx.test(name)) || [null])[0];
+  return { name, use };
+}
+
+// ---------------- distribution board: RCD groups and phases ----------------
+// design load per circuit type: sockets 200 VA per outlet, lighting 60 W per outlet, fixed appliances
+const CIRCUIT_LOAD = { socket: 200, light: 60, outdoor: 200, appliance: 2300, boiler: 150, cooker: 8000, heatpump: 4500 };
+/** circuits: [{id,type,mcb,phases,points,L,A,du}] -> { groups, rows, phases, imax } */
+function phasePlan(circuits) {
+  const rows = circuits.map(c => {
+    const n = (c.points || []).length;
+    const per = CIRCUIT_LOAD[c.type] ?? 200;
+    const kva = ['socket', 'light', 'outdoor'].includes(c.type) ? per * Math.max(1, n) : c.type === 'appliance' && /KWL/.test(c.id) ? 150 : per;
+    const In = parseInt(String(c.mcb).replace(/^\d+x/, '').replace(/\D/g, ''), 10) || 16;
+    const ib = c.phases === 3 ? kva / (Math.sqrt(3) * 400) : kva / 230;
+    return { id: c.id, type: c.type, mcb: c.mcb, In, phases: c.phases, p_va: kva, ib: Math.min(ib, In), n, L: c.L || 0, A: c.A, du: c.du, cable: c.cable, room: c.room, floor: c.floor };
+  });
+  // RCDs: the heat pump on its own, all other circuits in groups of at most six (DIN 18015-1, VDE 0100-410)
+  const groups = [], one = rows.filter(r => r.type !== 'heatpump'), hp = rows.filter(r => r.type === 'heatpump');
+  for (let i = 0; i < one.length; i += 6) groups.push({ id: 'FI' + (groups.length + 1), kind: '40 A / 30 mA, Typ A', rows: one.slice(i, i + 6) });
+  for (const r of hp) groups.push({ id: 'FI' + (groups.length + 1), kind: '40 A / 30 mA, Typ B', rows: [r] });
+  // phases: three-phase circuits on L1-L3, single-phase ones on the least loaded phase (largest first)
+  const ph = { L1: 0, L2: 0, L3: 0 };
+  for (const r of rows.filter(q => q.phases === 3)) { r.phase = 'L1-L3'; ph.L1 += r.ib; ph.L2 += r.ib; ph.L3 += r.ib; }
+  for (const r of rows.filter(q => q.phases !== 3).sort((a, b) => b.ib - a.ib || a.id.localeCompare(b.id))) {
+    const k = Object.keys(ph).sort((a, b) => ph[a] - ph[b] || a.localeCompare(b))[0]; r.phase = k; ph[k] += r.ib;
+  }
+  const vals = Object.values(ph), imax = Math.max(...vals), imin = Math.min(...vals);
+  return { groups, rows, phases: ph, imax, unbalance: imax > 0 ? (imax - imin) / imax : 0 };
+}
+
+// ---------------- tracking lines ----------------
+/** Snap (x,y) to the x of a reference point vertically above/below it and/or the y of one
+ *  beside it, if within tol (mm). refs: [{x,y}]. Returns {x,y,gx,gy} with the guide sources. */
+function alignSnap(x, y, refs, tol) {
+  let bx = null, by = null, dxb = tol, dyb = tol;
+  for (const p of refs) {
+    const dx = Math.abs(p.x - x), dy = Math.abs(p.y - y);
+    if (dx < dxb && dy > tol) { dxb = dx; bx = p; }
+    if (dy < dyb && dx > tol) { dyb = dy; by = p; }
+  }
+  return { x: bx ? bx.x : x, y: by ? by.y : y, gx: bx, gy: by };
+}
+
+// ---------------- GAEB DA XML 3.3, X83 ----------------
+const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const gaebTxt = s => `<p><span>${xmlEsc(s)}</span></p>`;
+/** lots: [{title, items:[{short, long, qty, unit}]}]; info: {name, label, date, time, prog} */
+function gaebX83(info, lots) {
+  const ns = 'http://www.gaeb.de/GAEB_DA_XML/DA83/3.3';
+  let id = 0; const nid = p => `${p}${++id}`;
+  const q3 = v => (Math.round(v * 1000) / 1000).toFixed(3);
+  const out = [];
+  out.push('<?xml version="1.0" encoding="UTF-8"?>');
+  out.push(`<GAEB xmlns="${ns}">`);
+  out.push(`<GAEBInfo><Version>3.3</Version><VersDate>2021-05</VersDate><Date>${xmlEsc(info.date)}</Date><Time>${xmlEsc(info.time || '00:00:00')}</Time><ProgSystem>OpenTGA</ProgSystem><ProgName>${xmlEsc(info.prog || 'OpenTGA')}</ProgName></GAEBInfo>`);
+  out.push(`<PrjInfo><NamePrj>${xmlEsc(info.name)}</NamePrj><LblPrj>${xmlEsc(info.label || info.name)}</LblPrj><Cur>EUR</Cur><CurLbl>Euro</CurLbl></PrjInfo>`);
+  out.push('<Award><DP>83</DP><AwardInfo><Cur>EUR</Cur><CurLbl>Euro</CurLbl></AwardInfo>');
+  out.push(`<BoQ ID="${nid('BOQ')}"><BoQInfo><Name>${xmlEsc((info.label || info.name).slice(0, 20))}</Name><LblTx>${gaebTxt(info.label || info.name)}</LblTx>`
+    + '<BoQBkdn><Type>BoQLevel</Type><Length>2</Length><Num>Yes</Num></BoQBkdn><BoQBkdn><Type>Item</Type><Length>4</Length><Num>Yes</Num></BoQBkdn></BoQInfo><BoQBody>');
+  lots.filter(l => l.items.length).forEach((l, li) => {
+    out.push(`<BoQCtgy ID="${nid('C')}" RNoPart="${String(li + 1).padStart(2, '0')}"><LblTx>${gaebTxt(l.title)}</LblTx><BoQBody><Itemlist>`);
+    l.items.forEach((it, ii) => {
+      out.push(`<Item ID="${nid('I')}" RNoPart="${String((ii + 1) * 10).padStart(4, '0')}"><Qty>${q3(it.qty)}</Qty><QU>${xmlEsc(it.unit)}</QU>`
+        + `<Description><CompleteText><DetailTxt><Text>${(it.long || it.short).split('\n').map(gaebTxt).join('')}</Text></DetailTxt>`
+        + `<OutlineText><OutlTxt><TextOutlTxt>${gaebTxt(it.short.slice(0, 70))}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>`);
+    });
+    out.push('</Itemlist></BoQBody></BoQCtgy>');
+  });
+  out.push('</BoQBody></BoQ></Award></GAEB>');
+  return out.join('\n') + '\n';
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { DETECTOR_RULES, detectorLayout, captureRegion, roomFromTexts, CIRCUIT_LOAD, phasePlan, alignSnap, gaebX83 };
 }
 // ===================================================================
 // OpenTGA building model and physics (pure functions, no DOM)
@@ -1596,24 +1839,32 @@ function fireSafety(B, G, WL, SYS) {
   const needHall = new Set();
   for (const rt of routes) if (SLEEP_USES.includes(rid[rt.room].use)) for (const id of rt.rooms || []) if (rid[id] && rid[id].use === 'hall') needHall.add(id);
   const lights = SYS && SYS.el ? SYS.el.points.filter(p => p.kind === 'light') : [];
-  const smoke = [];
+  // detectors per room: number and grid from the monitored area and distance (detectorLayout), each one
+  // moved within its own cell away from lamps and the stair opening, always >= 0.5 m from the walls
+  const fd = B.fire || { det: 'rwm' }, bma = fd.det === 'bma';
+  const rule = typeof detectorLayout === 'function' ? (bma ? Object.assign({}, DETECTOR_RULES.bma, { amax: (fd.amax || 80) * 1e6, dh: (fd.dh || 6.7) * 1000 }) : DETECTOR_RULES.rwm) : null;
+  const smoke = [], detRooms = [];
   for (const r of rooms) {
-    const req = SLEEP_USES.includes(r.use) || needHall.has(r.id), rec = !req && ['living', 'office', 'kitchen'].includes(r.use);
+    const req = bma || SLEEP_USES.includes(r.use) || needHall.has(r.id), rec = !req && ['living', 'office', 'kitchen'].includes(r.use);
     if (!req && !rec) continue;
     const st = fl.find(f => f.id === r.floor) || f0, next = fl[fl.indexOf(st) + 1];
     const zC = (next ? next.elev - consThickness(B.cons.ceiling) : st.elev + st.height - 300);
     const ls = lights.filter(p => p.room === r.id), m = SITE_LIM.rwmWall;
-    let best = null;
-    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
-      const x = r.x0 + m + (r.x1 - r.x0 - 2 * m) * i / 8, y = r.y0 + m + (r.y1 - r.y0 - 2 * m) * j / 8;
-      const voidHit = stairs.some(g => g.up && g.up.id === r.floor && x > g.voidR[0] - m && x < g.voidR[2] + m && y > g.voidR[1] - m && y < g.voidR[3] + m);
-      if (voidHit) continue;
-      const dl = ls.length ? Math.min(...ls.map(p => Math.hypot(p.x - x, p.y - y))) : Infinity;
-      const dc = Math.hypot(x - (r.x0 + r.x1) / 2, y - (r.y0 + r.y1) / 2);
-      const score = (dl >= m + 100 ? 0 : 10000) + dc;
-      if (!best || score < best.s) best = { s: score, x, y, dl };
-    }
-    if (best) smoke.push({ room: r.id, floor: r.floor, x: best.x, y: best.y, z: zC, req, lampDist: best.dl });
+    const lay = rule ? detectorLayout(r, rule) : { pts: [{ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 }], nx: 1, ny: 1, dx: r.x1 - r.x0, dy: r.y1 - r.y0, corridor: false, A: (r.x1 - r.x0) * (r.y1 - r.y0), ok: true, reach: 0 };
+    lay.pts.forEach((c, k) => {
+      const cx0 = Math.max(r.x0 + m, c.x - lay.dx / 2), cx1 = Math.min(r.x1 - m, c.x + lay.dx / 2), cy0 = Math.max(r.y0 + m, c.y - lay.dy / 2), cy1 = Math.min(r.y1 - m, c.y + lay.dy / 2);
+      let best = null;
+      for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+        const x = cx0 + (cx1 - cx0) * i / 8, y = cy0 + (cy1 - cy0) * j / 8;
+        const voidHit = stairs.some(g => g.up && g.up.id === r.floor && x > g.voidR[0] - m && x < g.voidR[2] + m && y > g.voidR[1] - m && y < g.voidR[3] + m);
+        if (voidHit) continue;
+        const dl = ls.length ? Math.min(...ls.map(p => Math.hypot(p.x - x, p.y - y))) : Infinity;
+        const score = (dl >= m + 100 ? 0 : 10000) + Math.hypot(x - c.x, y - c.y);
+        if (!best || score < best.s) best = { s: score, x, y, dl };
+      }
+      if (best) smoke.push({ room: r.id, floor: r.floor, x: best.x, y: best.y, z: zC, req, lampDist: best.dl, k: k + 1, n: lay.pts.length, cover: lay.corridor ? (rule ? rule.corridorStep / 2 : 7500) : (rule ? rule.dh : 7500) });
+    });
+    detRooms.push({ room: r.id, floor: r.floor, req, A: lay.A / 1e6, n: lay.pts.length, nx: lay.nx, ny: lay.ny, dx: lay.dx, dy: lay.dy, corridor: lay.corridor, ok: lay.ok, reach: lay.reach });
   }
   // fire brigade: straight access from the street to the ladder positions (on the side away from the services)
   const access = [];
@@ -1637,8 +1888,8 @@ function fireSafety(B, G, WL, SYS) {
   for (const g of stairs) checks.push({ k: 'fs_stair', ok: g.ok, a: [g.n, g.rise.toFixed(1), g.a, g.sm.toFixed(0), g.w] });
   for (const w of win.filter(q => LIVING_USES.includes((rid[q.room] || {}).use || 'other'))) checks.push({ k: 'fs_win', ok: w.ok, a: [w.room, Math.round(w.clear.w), Math.round(w.clear.h), w.sill], room: w.room });
   for (const l of ladders) checks.push({ k: 'fs_ladder', ok: l.ok, a: [l.room, (l.sillAbove / 1000).toFixed(2)] });
-  checks.push({ k: 'fs_rwm', ok: smoke.filter(s => s.req).every(s => s.lampDist >= SITE_LIM.rwmWall), a: [smoke.filter(s => s.req).length, smoke.filter(s => !s.req).length] });
-  return { bc, routes, exits, front, win, ladders, smoke, access, stairs, floors: floorsChk, checks, L };
+  checks.push({ k: 'fs_rwm', ok: smoke.filter(s => s.req).every(s => s.lampDist >= SITE_LIM.rwmWall) && detRooms.every(d => d.ok), a: [smoke.filter(s => s.req).length, smoke.filter(s => !s.req).length] });
+  return { bc, routes, exits, front, win, ladders, smoke, detRooms, detRule: rule, access, stairs, floors: floorsChk, checks, L };
 }
 
 if (typeof module !== 'undefined') {
@@ -3070,7 +3321,7 @@ function buildElectrical(B, ST, E, fixtures, WL, out) {
     cc.A = A; cc.du = du(A);
     if (A !== (parseFloat(cc.cable.split('x').pop().replace(',', '.')) || 1.5)) cc.cable = cc.cable.replace(/x[\d,]+$/, 'x' + String(A).replace('.', ','));
   }
-  el.rcd = Math.ceil(el.circuits.filter(c => c.phases === 1).length / 6) + (el.circuits.some(c => c.type === 'heatpump') ? 1 : 0);
+  el.rcd = Math.ceil(el.circuits.filter(c => c.type !== 'heatpump').length / 6) + (el.circuits.some(c => c.type === 'heatpump') ? 1 : 0); // groups of at most 6 circuits, heat pump on its own (same rule as phasePlan)
   const modules = el.circuits.reduce((s, c) => s + (c.phases === 3 ? 3 : 1), 0) + 4 * el.rcd + 4 + 4;
   el.rows = Math.max(3, Math.ceil(modules / 12) + 1);
   // foundation earth electrode: ring in the strip foundation, connection lug to the main earthing bar at the board
@@ -3754,6 +4005,41 @@ const I18N = {
   cp_rwm: ['Rauchwarnmelder DIN EN 14604 (Pflicht)', 'Дымовой извещатель DIN EN 14604 (обязательно)', 'Smoke alarm DIN EN 14604 (required)'], cp_rwm_rec: ['Rauchwarnmelder DIN EN 14604 (empfohlen)', 'Дымовой извещатель (рекомендуется)', 'Smoke alarm (recommended)'],
   cp_fl: ['Feuerlöscher 6 kg ABC (empfohlen, im Flur EG)', 'Огнетушитель 6 кг ABC (рекомендуется)', 'Fire extinguisher 6 kg ABC (recommended)'], cp_stair: ['Treppe {0} Stg. {1}/{2} mm, Laufbreite {3} mm', 'Лестница {0} ст. {1}/{2} мм, ширина {3} мм', 'Stair {0} risers {1}/{2} mm, width {3} mm'],
   ft_hblock: ['Hahnblock (Anschlussarmatur Ventilheizkörper)', 'Узел подключения радиатора', 'Valve block (radiator connection)'], sy_rw: ['Regenwasser', 'Ливневая вода', 'Rainwater'],
+  // 0.10: detectors by area, system navigator, sections, room capture, GAEB, tracking lines
+  ly_b_rwmc: ['Überwachungsbereiche der Melder', 'Зоны контроля извещателей', 'Monitored areas of detectors'],
+  fd_title: ['Melderberechnung je Raum', 'Расчёт извещателей по помещениям', 'Detectors per room'],
+  fd_mode: ['Regel', 'Правило', 'Rule'], fd_rwm: ['Rauchwarnmelder Wohnung (DIN 14676-1)', 'Дымовые извещатели в жилье (DIN 14676-1)', 'Home smoke alarms (DIN 14676-1)'],
+  fd_bma: ['Brandmeldeanlage (Werte des Projekts)', 'Пожарная сигнализация (значения проекта)', 'Fire alarm system (project values)'],
+  fd_amax: ['Max. Überwachungsfläche je Melder', 'Макс. площадь на извещатель', 'Max. area per detector'], fd_dh: ['Max. Abstand zum Deckenpunkt (D_H)', 'Макс. расстояние до точки потолка (D_H)', 'Max. distance to a ceiling point (D_H)'],
+  fd_corr: ['Flur', 'коридор', 'corridor'], fd_rec: ['empfohlen', 'рекомендуется', 'recommended'],
+  fd_note_rwm: ['Je Melder höchstens 60 m²; Flure bis 3 m Breite: Abstand der Melder ≤ 15 m, zur Stirnseite ≤ 7,5 m; mindestens 0,5 m von Wänden und Leuchten (DIN 14676-1). Ebene Decken ohne Unterzüge angenommen.', 'Не более 60 м² на извещатель; коридоры шириной до 3 м: шаг ≤ 15 м, до торца ≤ 7,5 м; не ближе 0,5 м к стенам и светильникам (DIN 14676-1). Потолки считаются ровными, без балок.', 'At most 60 m² per alarm; corridors up to 3 m wide: spacing ≤ 15 m, ≤ 7.5 m from the end walls; at least 0.5 m from walls and lamps (DIN 14676-1). Flat ceilings without beams assumed.'],
+  fd_note_bma: ['Raster so, dass jeder Deckenpunkt höchstens D_H vom nächsten Melder entfernt ist und je Melder höchstens A_max überwacht wird. A_max und D_H hängen von Raumfläche, Raumhöhe, Dachneigung und Meldertyp ab: Werte nach DIN VDE 0833-2 bzw. Herstellerangabe eintragen und prüfen.', 'Сетка такая, что любая точка потолка не дальше D_H от извещателя и на один извещатель не больше A_max. A_max и D_H зависят от площади, высоты, уклона потолка и типа извещателя: введите и проверьте значения по DIN VDE 0833-2 или данным производителя.', 'Grid such that every ceiling point is within D_H of a detector and each detector watches at most A_max. A_max and D_H depend on room area, height, roof pitch and detector type: enter and check the values from DIN VDE 0833-2 or the manufacturer.'],
+  ek_socket: ['Steckdose', 'розетка', 'socket'], ek_switch: ['Schalter', 'выключатель', 'switch'], ek_light: ['Deckenauslass', 'потолочный вывод', 'ceiling outlet'], ek_wall_light: ['Wandauslass', 'настенный вывод', 'wall outlet'], ek_cooker: ['Herdanschlussdose', 'коробка плиты', 'cooker outlet'], ek_box: ['Geräteanschlussdose', 'коробка прибора', 'appliance outlet'],
+  nav_title: ['Systemnavigator Elektro', 'Навигатор систем: электрика', 'System navigator: electrical'],
+  nav_phases: ['Belastung der Außenleiter (Ib)', 'Нагрузка фаз (Ib)', 'Phase loads (Ib)'], nav_board: ['Zählerschrank / Verteiler UV', 'Щит / распределитель', 'Meter cabinet / board'], nav_circs: ['Stromkreise', 'цепей', 'circuits'],
+  nav_note: ['Ib aus Bemessungsleistungen (Steckdose 200 VA, Deckenauslass 60 W, Geräte nach Typ), ohne Gleichzeitigkeit; Außenleiter so verteilt, dass die Ströme möglichst gleich sind; FI-Gruppen mit höchstens 6 Stromkreisen, Wärmepumpe mit eigenem FI. Richtwerte für die Planung, kein Ersatz für die Berechnung nach VDE 0100.', 'Ib из расчётных мощностей (розетка 200 ВА, потолочный вывод 60 Вт, приборы по типу), без одновременности; фазы распределены для равной нагрузки; группы УЗО не более 6 цепей, тепловой насос на отдельном УЗО. Ориентировочные значения, не заменяют расчёт по VDE 0100.', 'Ib from rated loads (socket 200 VA, ceiling outlet 60 W, appliances by type), without diversity; phases assigned for equal currents; RCD groups of at most 6 circuits, heat pump on its own RCD. Planning values, not a substitute for the VDE 0100 calculation.'],
+  t_section: ['Schnitt legen (A)', 'Разрез (A)', 'Section line (A)'], t_capture: ['Raum aus DXF erfassen (E)', 'Помещение из DXF (E)', 'Room from DXF (E)'],
+  sec_hint: ['Schnittlinie: Anfangs- und Endpunkt klicken. Blickrichtung nach links, umkehrbar.', 'Линия разреза: щёлкните начало и конец. Взгляд влево, можно развернуть.', 'Section line: click start and end point. Looks to the left, can be flipped.'],
+  sec_short: ['Schnittlinie zu kurz (mind. 0,5 m)', 'Линия разреза слишком коротка (мин. 0,5 м)', 'Section line too short (min. 0.5 m)'],
+  sec_made: ['Schnitt angelegt – „Schnitt anzeigen“ öffnet die Ansicht', 'Разрез создан – «Показать разрез» открывает вид', 'Section created – “Show section” opens the view'],
+  sec_title: ['Schnitt', 'Разрез', 'Section'], sec_name: ['Bezeichnung', 'Обозначение', 'Name'], sec_depth: ['Schnitttiefe', 'Глубина разреза', 'Depth of view'],
+  sec_flip: ['Blickrichtung umkehren', 'Развернуть направление взгляда', 'Flip viewing direction'], sec_len: ['Länge der Schnittlinie', 'Длина линии разреза', 'Length of the section line'],
+  sec_view: ['Schnitt anzeigen', 'Показать разрез', 'Show section'],
+  sec_note: ['Die Ansicht zeigt alles zwischen der Schnittlinie und der Schnitttiefe in Blickrichtung, über alle Geschosse: Wände, Decken, Leitungen, Kanäle, Geräte und Befestigungen. Ziehen verschiebt, Mausrad zoomt, Esc beendet.', 'Вид показывает всё между линией разреза и глубиной в направлении взгляда, по всем этажам: стены, перекрытия, трубы, каналы, оборудование, крепления. Перетаскивание сдвигает, колесо масштабирует, Esc завершает.', 'The view shows everything between the section line and the depth in the viewing direction, over all storeys: walls, slabs, pipes, ducts, equipment and fixings. Drag pans, wheel zooms, Esc ends.'],
+  sec_on: ['Schnitt {0}–{0} · Esc beendet', 'Разрез {0}–{0} · Esc завершает', 'Section {0}–{0} · Esc ends'],
+  cap_hint: ['In einen Raum des DXF-Grundrisses klicken: der geschlossene Bereich wird als Raum übernommen (Türöffnungen bis 1,1 m werden überbrückt).', 'Щёлкните внутри помещения на плане DXF: замкнутая область станет помещением (дверные проёмы до 1,1 м перекрываются).', 'Click inside a room of the DXF plan: the closed area becomes a room (door openings up to 1.1 m are bridged).'],
+  cap_nodxf: ['Erst einen DXF-Grundriss importieren (Datei → Grundriss importieren)', 'Сначала импортируйте план DXF (Файл → Импорт плана)', 'Import a DXF plan first (File → Import plan)'],
+  cap_onwall: ['Auf eine Linie geklickt – bitte in den Raum klicken', 'Щелчок на линии – щёлкните внутри помещения', 'Clicked on a line – click inside the room'],
+  cap_narrow: ['Bereich zu schmal zum Erfassen (unter 1,1 m)', 'Область слишком узкая (менее 1,1 м)', 'Area too narrow to capture (below 1.1 m)'],
+  cap_open: ['Kein geschlossener Bereich gefunden (Öffnung breiter als 1,1 m?) – Raum bitte mit dem Raum-Werkzeug zeichnen', 'Замкнутая область не найдена (проём шире 1,1 м?) – нарисуйте помещение инструментом «Помещение»', 'No closed area found (opening wider than 1.1 m?) – draw the room with the room tool'],
+  cap_exists: ['Hier liegt schon ein Raum', 'Здесь уже есть помещение', 'There is already a room here'],
+  cap_ok: ['Raum „{0}“ erfasst: {1} × {2} m', 'Помещение «{0}» создано: {1} × {2} м', 'Room “{0}” captured: {1} × {2} m'],
+  cap_notrect: ['Raum „{0}“ erfasst ({1} × {2} m) – der Bereich ist nicht rechteckig, bitte Maße prüfen', 'Помещение «{0}» создано ({1} × {2} м) – область не прямоугольная, проверьте размеры', 'Room “{0}” captured ({1} × {2} m) – the area is not rectangular, please check the size'],
+  m_gaeb: ['Leistungsverzeichnis GAEB (X83)', 'Спецификация GAEB (X83)', 'Bill of quantities GAEB (X83)'],
+  gx_pipe: ['liefern und fachgerecht montieren, einschließlich Befestigung sowie Form- und Verbindungsstücke, soweit nicht gesondert ausgeschrieben. Abrechnung nach Länge in der Rohrachse.', 'поставка и монтаж, включая крепления, фасонные и соединительные части, если они не выделены отдельно. Учёт по длине по оси трубы.', 'supply and install, including fixings, fittings and joints unless listed separately. Measured along the pipe axis.'],
+  gx_comp: ['liefern, montieren, anschließen und betriebsbereit übergeben.', 'поставка, монтаж, подключение и сдача в работу.', 'supply, install, connect and hand over ready for operation.'],
+  gx_make: ['Angebotenes Fabrikat/Typ: ............ (vom Bieter einzutragen)', 'Предлагаемый производитель/тип: ............ (заполняет участник)', 'Offered make/type: ............ (to be filled in by the bidder)'],
+  gx_pcs: ['Stk', 'шт', 'pcs'],
 };
 // ===================================================================
 // OpenTGA 3D view (WebGL 1, no libraries). The 3D model is derived from the
@@ -3777,9 +4063,11 @@ function View3D(canvas, host) {
   };
 
   // ---------- shader: per-vertex colour, two-sided lambert + hemisphere ----------
-  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;uniform mat4 uVP;varying vec3 vN;varying vec3 vC;void main(){vN=aN;vC=aC;gl_Position=uVP*vec4(aP,1.0);}';
-  const FS = 'precision mediump float;uniform vec3 uL;uniform float uA;uniform float uFlat;uniform vec3 uEye;varying vec3 vN;varying vec3 vC;' +
-    'void main(){vec3 n=normalize(vN);float d=abs(dot(n,uL));float h=0.5+0.5*n.z;vec3 c=vC*(0.42+0.18*h+0.5*d);gl_FragColor=vec4(mix(c,vC,uFlat),uA);}';
+  const VS = 'attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;uniform mat4 uVP;varying vec3 vN;varying vec3 vC;varying vec3 vW;void main(){vN=aN;vC=aC;vW=aP;gl_Position=uVP*vec4(aP,1.0);}';
+  // section mode: two clip planes (keep dot(c.xyz,p)+c.w >= 0), the cut plane and the end of the view depth
+  const FS = 'precision mediump float;uniform vec3 uL;uniform float uA;uniform float uFlat;uniform vec3 uEye;uniform vec4 uC1;uniform vec4 uC2;uniform vec4 uVD;varying vec3 vN;varying vec3 vC;varying vec3 vW;' +
+    // in a section the cut solids show their inside (faces turned away from the viewer): fill them dark like a hatch
+    'void main(){if(dot(uC1.xyz,vW)+uC1.w<0.0||dot(uC2.xyz,vW)+uC2.w<0.0)discard;if(uVD.w>0.5&&dot(normalize(vN),uVD.xyz)>0.05){gl_FragColor=vec4(0.22,0.22,0.24,1.0);return;}vec3 n=normalize(vN);float d=abs(dot(n,uL));float h=0.5+0.5*n.z;vec3 c=vC*(0.42+0.18*h+0.5*d);gl_FragColor=vec4(mix(c,vC,uFlat),uA);}';
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
   const pr = gl.createProgram();
   gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
@@ -3787,7 +4075,7 @@ function View3D(canvas, host) {
   gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
   gl.useProgram(pr);
-  const U = {}; ['uVP', 'uL', 'uA', 'uFlat', 'uEye'].forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
+  const U = {}; ['uVP', 'uL', 'uA', 'uFlat', 'uEye', 'uC1', 'uC2', 'uVD'].forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
   const L = [0.35, -0.45, 0.82], ll = Math.hypot(...L); gl.uniform3f(U.uL, L[0] / ll, L[1] / ll, L[2] / ll);
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
@@ -3797,6 +4085,7 @@ function View3D(canvas, host) {
   let center = [0, 0, 0], radius = 10, dirty = true;
   const cam = { tx: 0, ty: 0, tz: 0, dist: 20, yaw: -0.9, pitch: 0.62 };
   let VP = null, W = 1, H = 1, DPR = 1;
+  let SEC = null; // section view: { a, b, depth, flip, cx, cz, hw } (mm, model metres for cx/cz/hw)
   const hex = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return [0.6, 0.6, 0.6]; const n = parseInt(m[1], 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
   const upload = (arr) => { if (!arr.length) return null; const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { b, n: arr.length / 9 }; };
 
@@ -3806,12 +4095,12 @@ function View3D(canvas, host) {
     const m = host.model(), P = m.P, R = m.RES, C = m.COL, sel = m.sel, warnSegs = m.warnSegs || new Set();
     const B = P.building, rgbOf = str => str.match(/[\d.]+/g).slice(0, 3).map(v => v / 255), F = m.F;
     const flSorted = [...B.floors].sort((a, b) => a.elev - b.elev), act = flSorted.find(f => f.id === m.floorId) || flSorted[0];
-    const zCut = act === flSorted[flSorted.length - 1] ? Infinity : act.elev + act.height - 1; // cut-away above the active floor
+    const zCut = SEC || act === flSorted[flSorted.length - 1] ? Infinity : act.elev + act.height - 1; // cut-away above the active floor (not in a section)
     const roomFloor = r => B.floors.find(f => f.id === r.floor) || flSorted[0];
     const tri = [], wall = [], line = [];
     // services in the floor build-up of the storey above belong to that storey: cut at the ceiling of the active floor
     const ceilT = (B.cons.ceiling.layers || []).reduce((q, l) => q + l[1], 0), nextF = flSorted[flSorted.indexOf(act) + 1];
-    const zSvc = nextF ? nextF.elev - ceilT : Infinity;
+    const zSvc = nextF && !SEC ? nextF.elev - ceilT : Infinity;
     const lay = k => (m.lay ? m.lay(k) : true), voids = typeof slabVoids === 'function' ? slabVoids(B) : {};
     const clipZ = (a, b, zm) => { if (Math.min(a[2], b[2]) > zm) return null; if (Math.max(a[2], b[2]) <= zm) return [a, b]; const u = (zm - a[2]) / (b[2] - a[2]), q = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, zm]; return a[2] < b[2] ? [a, q] : [q, b]; };
     const minus2 = (R, holes) => { let parts = [R]; for (const h of holes || []) { const nx = []; for (const p of parts) { if (h[0] >= p[2] || h[2] <= p[0] || h[1] >= p[3] || h[3] <= p[1]) { nx.push(p); continue; } const x0 = Math.max(p[0], h[0]), x1 = Math.min(p[2], h[2]); if (h[0] > p[0]) nx.push([p[0], p[1], h[0], p[3]]); if (h[2] < p[2]) nx.push([h[2], p[1], p[2], p[3]]); if (h[1] > p[1]) nx.push([x0, p[1], x1, h[1]]); if (h[3] < p[3]) nx.push([x0, h[3], x1, p[3]]); } parts = nx; } return parts; };
@@ -3870,6 +4159,22 @@ function View3D(canvas, host) {
       const c4 = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], Bq = c4.map(([x, y]) => V(x, y, z0)), Tq = c4.map(([x, y]) => V(x, y, z1));
       quad(arr, Bq[3], Bq[2], Bq[1], Bq[0], col); quad(arr, Tq[0], Tq[1], Tq[2], Tq[3], col);
       for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(arr, Bq[i], Bq[j], Tq[j], Tq[i], col); }
+      if (SEC) cutFace(bb, col);
+    };
+    // section: face of a box on the cut plane, in the darkened colour of its material (layers stay readable)
+    const cutFace = (bb, col) => {
+      const [x0, y0, z0, x1, y1, z1] = bb, ax = SEC.a[0], ay = SEC.a[1], dx = SEC.b[0] - ax, dy = SEC.b[1] - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+      let t0 = -Infinity, t1 = Infinity;
+      for (const [o, d, lo, hi] of [[ax, ux, x0, x1], [ay, uy, y0, y1]]) {
+        if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) return; continue; }
+        let a1 = (lo - o) / d, b1 = (hi - o) / d; if (a1 > b1) [a1, b1] = [b1, a1]; t0 = Math.max(t0, a1); t1 = Math.min(t1, b1);
+      }
+      if (!(t1 - t0 > 1)) return;
+      const k = SEC.flip ? -1 : 1, nx = -uy * k, ny = ux * k, off = 2;
+      let P0 = [ax + ux * t0 + nx * off, ay + uy * t0 + ny * off], P1 = [ax + ux * t1 + nx * off, ay + uy * t1 + ny * off];
+      if (uy * nx - ux * ny > 0) [P0, P1] = [P1, P0];   // normal (P1-P0) x z must face the viewer (-n)
+      const cc = col.map(c => c * 0.62);
+      quad(tri, V(P0[0], P0[1], z0), V(P1[0], P1[1], z0), V(P1[0], P1[1], z1), V(P0[0], P0[1], z1), cc);
     };
     const pipeC = hex(C.pipe), selC = hex(C.sel), subC = hex(C.sub), warnC = hex(C.warn);
     const adj = {};
@@ -4242,6 +4547,23 @@ function View3D(canvas, host) {
     const cp = Math.cos(cam.pitch);
     return [cam.tx + cam.dist * cp * Math.cos(cam.yaw), cam.ty + cam.dist * cp * Math.sin(cam.yaw), cam.tz + cam.dist * Math.sin(cam.pitch)];
   }
+  // section frame in model coordinates: normal (viewing direction), midpoint, plane offset w (n.p + w >= 0 behind the cut)
+  function secFrame() {
+    const dx = SEC.b[0] - SEC.a[0], dy = SEC.b[1] - SEC.a[1], L = Math.hypot(dx, dy) || 1, k = SEC.flip ? -1 : 1;
+    const nx = -dy / L * k, ny = dx / L * k, ax = SEC.a[0] / 1000 - center[0], ay = SEC.a[1] / 1000 - center[1];
+    return { nx, ny, ux: dx / L, uy: dy / L, L: L / 1000, mx: (SEC.a[0] + SEC.b[0]) / 2000 - center[0], my: (SEC.a[1] + SEC.b[1]) / 2000 - center[1], w: -(nx * ax + ny * ay) };
+  }
+  function section(q) {
+    if (!q) { SEC = null; dirty = true; render(); return; }
+    if (dirty) build();
+    SEC = { a: q.a, b: q.b, depth: q.depth, flip: q.flip, cx: 0, cz: 0, hw: 10 };
+    dirty = true; build();
+    const d = secFrame();
+    // the eye stands right behind the midpoint of a-b: horizontal centre 0, a -> b runs left to right
+    SEC.cx = 0;
+    SEC.cz = 0; SEC.hw = Math.max(d.L / 2 + 1.5, radius * 0.9 * W / Math.max(H, 1));
+    render();
+  }
   let raf = 0;
   function draw() {
     raf = 0;
@@ -4254,13 +4576,25 @@ function View3D(canvas, host) {
     gl.viewport(0, 0, pw, ph);
     const bg = hex(host.model().COL['cv-bg']);
     gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const e = eye();
-    VP = mul(persp(0.75, W / H, Math.max(0.05, cam.dist / 200), cam.dist * 8 + radius * 4), look(e, [cam.tx, cam.ty, cam.tz], [0, 0, 1]));
+    let e = eye();
+    if (SEC) {
+      // orthographic view along the section normal; cut plane through a-b, depth behind it
+      const d = secFrame(), hh = SEC.hw * H / W, far = radius * 6 + SEC.depth / 1000 + 10;
+      e = [d.mx - d.nx * radius * 3, d.my - d.ny * radius * 3, SEC.cz];
+      const lk = look(e, [e[0] + d.nx, e[1] + d.ny, SEC.cz], [0, 0, 1]);
+      const l = SEC.cx - SEC.hw, r = SEC.cx + SEC.hw, b = -hh, t = hh, n = 0.01;
+      const O = new Float32Array([2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (far - n), 0, -(r + l) / (r - l), -(t + b) / (t - b), -(far + n) / (far - n), 1]);
+      VP = mul(O, lk);
+      gl.uniform4f(U.uC1, d.nx, d.ny, 0, d.w); gl.uniform4f(U.uC2, -d.nx, -d.ny, 0, SEC.depth / 1000 - d.w); gl.uniform4f(U.uVD, d.nx, d.ny, 0, 1);
+    } else {
+      VP = mul(persp(0.75, W / H, Math.max(0.05, cam.dist / 200), cam.dist * 8 + radius * 4), look(e, [cam.tx, cam.ty, cam.tz], [0, 0, 1]));
+      gl.uniform4f(U.uC1, 0, 0, 0, 1); gl.uniform4f(U.uC2, 0, 0, 0, 1); gl.uniform4f(U.uVD, 0, 0, 0, 0);
+    }
     gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform3f(U.uEye, e[0], e[1], e[2]);
     gl.depthMask(true);
     if (bufs.tri) { bind(bufs.tri); gl.uniform1f(U.uA, 1); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.tri.n); }
     if (bufs.line) { bind(bufs.line); gl.uniform1f(U.uA, 0.9); gl.uniform1f(U.uFlat, 1); gl.drawArrays(gl.LINES, 0, bufs.line.n); }
-    if (bufs.wall) { bind(bufs.wall); gl.depthMask(false); gl.uniform1f(U.uA, host.model().xray ? 0.16 : 0.35); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.wall.n); gl.depthMask(true); }
+    if (bufs.wall) { bind(bufs.wall); gl.depthMask(!!SEC); gl.uniform1f(U.uA, SEC ? 1 : host.model().xray ? 0.16 : 0.35); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.wall.n); gl.depthMask(true); }
     if (host.overlay) host.overlay(project, W, H, DPR);
   }
   const render = () => { if (!raf) raf = requestAnimationFrame(draw); };
@@ -4321,6 +4655,7 @@ function View3D(canvas, host) {
     }
     if (Math.hypot(p[0] - g.sx, p[1] - g.sy) > 5) g.moved = true;
     if (!g.moved) return;
+    if (SEC) { const k = 2 * SEC.hw / W; SEC.cx -= (p[0] - g.x) * k; SEC.cz += (p[1] - g.y) * k; g.x = p[0]; g.y = p[1]; render(); return; }
     if (g.t === 'orbit') { cam.yaw -= (p[0] - g.x) * 0.008; cam.pitch = Math.max(0.05, Math.min(1.53, cam.pitch + (p[1] - g.y) * 0.006)); g.x = p[0]; g.y = p[1]; }
     else panBy(p[0] - g.sx, p[1] - g.sy, g.c0);
     render();
@@ -4334,7 +4669,7 @@ function View3D(canvas, host) {
   };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(0.5, Math.min(radius * 12, cam.dist * Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0012)))); render(); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); if (SEC) { SEC.hw = Math.max(0.5, Math.min(radius * 6, SEC.hw * Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0012)))); render(); return; } cam.dist = Math.max(0.5, Math.min(radius * 12, cam.dist * Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0012)))); render(); }, { passive: false });
 
   function fit() {
     if (dirty) build();
@@ -4344,7 +4679,7 @@ function View3D(canvas, host) {
   const stats = () => ({ tri: bufs.tri ? bufs.tri.n : 0, wall: bufs.wall ? bufs.wall.n : 0, line: bufs.line ? bufs.line.n : 0, lost: gl.isContextLost(), center, radius });
   // look at a point of the model (mm) from a distance (m)
   const focus = (x, y, z, dist, yaw, pitch) => { if (dirty) build(); cam.tx = x / 1000 - center[0]; cam.ty = y / 1000 - center[1]; cam.tz = z / 1000 - center[2]; cam.dist = dist; if (yaw != null) cam.yaw = yaw; if (pitch != null) cam.pitch = pitch; render(); };
-  return { stats, focus, invalidate() { dirty = true; render(); }, render, fit, pick, project };
+  return { stats, focus, invalidate() { dirty = true; render(); }, render, fit, pick, project, section, sectionOn: () => !!SEC };
 }
 // ===================================================================
 // OpenTGA web app: editor, panels, files. Depends on calc.js + i18n.js
@@ -4354,7 +4689,7 @@ function View3D(canvas, host) {
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -4390,7 +4725,8 @@ let BG = null, AIR = null, HLR = null;    // building geometry, air flows, room 
 let WL = null, QTY = null;                // wall solids per floor, quantities
 let SYS = null;                           // generated building services (water, drainage, ventilation, plant)
 let FS = null, GREASE = null, SITEC = null;  // fire safety, grease separator check, site checks
-let roomStart = null;
+let EPLAN = null;                          // distribution board: RCD groups, phases, design currents (phasePlan)
+let roomStart = null, secStart = null;         // first corner of a room / first point of a section line
 let SIM = null, simOn = false, simT = 0, simPlay = false, simSpeed = 3600, simDirty = true;
 const simOpt = { scenario: 'winter', days: 1 };
 try { Object.assign(simOpt, JSON.parse(LS.get('otga_sim') || '{}')); } catch (e) { /* ignore */ }
@@ -4453,6 +4789,14 @@ function sanitizeBuilding(b) {
     return { id: String(q.id || uuid()).slice(0, 20), floor: q.floor, type: q.type === 'I' ? 'I' : 'U', x0: Math.min(x0, x1), y0: Math.min(y0, y1), x1: Math.max(x0, x1), y1: Math.max(y0, y1),
       open: SIDES_ALL.includes(q.open) ? q.open : 'S', first: q.first === 'R' ? 'R' : 'L', w: clamp(num(q.w, 900), 500, 3000), going: clamp(num(q.going, 260), 150, 450), ...(Number.isFinite(+q.n) && +q.n > 0 ? { n: clamp(Math.round(+q.n), 3, 40) } : {}) };
   }).filter(q => q.x1 - q.x0 >= 600 && q.y1 - q.y0 >= 600);
+  // fire detection: home smoke alarms (DIN 14676-1) or a fire alarm system with the project's area and distance
+  const fi = b.fire && typeof b.fire === 'object' ? b.fire : {};
+  D.fire = { det: fi.det === 'bma' ? 'bma' : 'rwm', amax: clamp(num(fi.amax, 80), 10, 200), dh: clamp(num(fi.dh, 6.7), 2, 15) };
+  // section lines (A-A, B-B ...): from a to b, looking to the left of a->b unless flipped, depth in mm
+  D.sections = (Array.isArray(b.sections) ? b.sections : []).filter(q => q && Array.isArray(q.a) && Array.isArray(q.b)).slice(0, 26).map((q, i) => ({
+    id: String(q.id || 'SEC' + (i + 1)).slice(0, 20), name: String(q.name || String.fromCharCode(65 + i)).slice(0, 4), floor: fids.has(q.floor) ? q.floor : D.floors[0].id,
+    a: [num(q.a[0]), num(q.a[1])], b: [num(q.b[0]), num(q.b[1])], depth: clamp(num(q.depth, 3000), 200, 50000), flip: !!q.flip }))
+    .filter(q => Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) >= 500);
   const e = b.equip && typeof b.equip === 'object' ? b.equip : {};
   D.equip = { persons: clamp(Math.round(num(e.persons, 4)), 1, 50), gen: e.gen === 'gas' ? 'gas' : 'hp' };
   for (const k of EQUIP_KEYS) if (e[k] && Number.isFinite(+e[k].x) && Number.isFinite(+e[k].y)) D.equip[k] = { x: +e[k].x, y: +e[k].y };
@@ -4685,6 +5029,7 @@ function recalc(light) {
   if (!light) {
     SYS = P.building.rooms.length && BG ? buildSystems(P, P.building, BG, WL, RES) : null;
     FS = SYS ? fireSafety(P.building, BG, WL, SYS) : null;
+    EPLAN = SYS && SYS.el && SYS.el.circuits.length ? phasePlan(SYS.el.circuits) : null;
     // site: drain points below the backflow level, grease separator
     if (SYS) {
       const L = siteLayout(P.building, WL), f0 = floors()[0], kitchenQ = (P.building.fixtures || []).filter(f => ['sp', 'gs'].includes(f.type)).reduce((a, f) => a + FIXTURES[f.type].du, 0);
@@ -4976,12 +5321,14 @@ const LAYERS = [
   ['aw', '#8a6a3f', ['d_pipe', 'd_ground', 'd_rain']],
   ['lu', '#3fa0e8', ['l_duct', 'l_term', 'l_unit']],
   ['el', '#d4a017', ['e_cable', 'e_dev', 'e_board', 'e_earth']],
-  ['bs', '#d93b30', ['b_route', 'b_rwm', 'b_fw']],
+  ['bs', '#d93b30', ['b_route', 'b_rwm', 'b_rwmc', 'b_fw']],
   ['site', '#6e8b3d', ['s_plot', 's_sewer', 's_util']],
   ['gen', '#7d8590', ['g_fit', 'g_sup', 'g_text']],
 ];
 const LGROUP = {}; for (const [g, , subs] of LAYERS) for (const k of subs) LGROUP[k] = g;
-const layerOn = k => { const g = LGROUP[k] || k; if (opts.layers && opts.layers[g] === false) return false; return !LGROUP[k] || !opts.ly || opts.ly[k] !== false; };
+const LAYER_OFF = new Set(['b_rwmc']); // sub-layers that start switched off (monitored areas of the detectors)
+const subOn = k => (LAYER_OFF.has(k) ? !!(opts.ly && opts.ly[k] === true) : !opts.ly || opts.ly[k] !== false);
+const layerOn = k => { const g = LGROUP[k] || k; if (opts.layers && opts.layers[g] === false) return false; return !LGROUP[k] || subOn(k); };
 const segLayer = s => (s.sys === 'vl' || s.sys === 'rl' ? 'h_pipe' : s.sys === 'ww' ? (s.under ? 'd_ground' : 'd_pipe') : s.sys === 'rw' ? 'd_rain' : s.sys === 'el' ? 'e_cable' : s.sys === 'pe' ? 'e_earth' : LAYER_OF[s.sys] === 'lu' ? 'l_duct' : 't_pipe');
 const eqLayer = k => ({ unit: 'l_unit', zul: 'l_term', abl: 'l_term', grille: 'l_term', vshaft: 'l_duct', gen: 'h_plant', buffer: 'h_plant', mag: 'h_plant', outdoor: 'h_plant', rad: 'h_rad', store: 't_plant', meter: 't_plant', entry: 't_plant', shaft: 't_pipe', board: 'e_board', pit: 'd_ground', exit: 'd_ground' })[k] || 'h_plant';
 let lyOpen = null;
@@ -4995,7 +5342,7 @@ function renderSysSw() {
   for (const [g, c, subs] of LAYERS) {
     const on = layerOn(g), open = lyOpen === g;
     h += `<div class="lyg"><button data-lg="${g}" class="${on ? 'on' : ''}" title="${esc(t('ly_' + g))}"><i style="color:${c};background:${on ? c : 'transparent'}"></i><span>${esc(t('ly_' + g))}</span></button><button class="lyx" data-lx="${g}" aria-label="${esc(t('ly_sub'))}">${open ? '▾' : '▸'}</button></div>`;
-    if (open) for (const k of subs) { const so = !opts.ly || opts.ly[k] !== false; h += `<button class="lys ${so ? 'on' : ''}" data-ly="${k}"><i style="color:${c};background:${so ? c : 'transparent'}"></i><span>${esc(t('ly_' + k))}</span></button>`; }
+    if (open) for (const k of subs) { const so = subOn(k); h += `<button class="lys ${so ? 'on' : ''}" data-ly="${k}"><i style="color:${c};background:${so ? c : 'transparent'}"></i><span>${esc(t('ly_' + k))}</span></button>`; }
   }
   el.innerHTML = h;
 }
@@ -5006,7 +5353,7 @@ $('#sysSw').addEventListener('click', e => {
   if (b.dataset.lx) { lyOpen = lyOpen === b.dataset.lx ? null : b.dataset.lx; renderSysSw(); return; }
   if (b.dataset.lall) { const v = b.dataset.lall === '1'; for (const [g, , subs] of LAYERS) { opts.layers[g] = v; for (const k of subs) opts.ly[k] = true; } }
   else if (b.dataset.lg) opts.layers[b.dataset.lg] = !layerOn(b.dataset.lg);
-  else if (b.dataset.ly) { const k = b.dataset.ly; opts.ly[k] = opts.ly[k] === false; if (opts.ly[k]) opts.layers[LGROUP[k]] = true; }
+  else if (b.dataset.ly) { const k = b.dataset.ly; opts.ly[k] = !subOn(k); if (opts.ly[k]) opts.layers[LGROUP[k]] = true; }
   renderSysSw(); saveLayers();
 });
 
@@ -5238,6 +5585,15 @@ function drawFire() {
     TPRIO = 1;
   }
   // smoke alarms
+  // monitored area of every detector (circle of the horizontal distance, corridor: along the axis)
+  if (layerOn('b_rwm') && layerOn('b_rwmc')) for (const s of FS.smoke) {
+    if (s.floor !== fl.id) continue;
+    const r = P.building.rooms.find(q => q.id === s.room); if (!r) continue;
+    const [ax, ay] = w2s(r.x0, r.y1), [bx, by] = w2s(r.x1, r.y0), [x, y] = w2s(s.x, s.y);
+    ctx.save(); ctx.beginPath(); ctx.rect(ax, ay, bx - ax, by - ay); ctx.clip();
+    ctx.beginPath(); ctx.arc(x, y, s.cover * sc, 0, 7); ctx.fillStyle = 'rgba(217,59,48,0.07)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(217,59,48,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+  }
   if (layerOn('b_rwm')) for (const s of FS.smoke) {
     if (s.floor !== fl.id) continue;
     const [x, y] = w2s(s.x, s.y), r = Math.max(6, 110 * sc);
@@ -5486,7 +5842,7 @@ function drawSystems(F) {
         ctx.beginPath(); ctx.arc(cx2, cy2, 5.5, an - Math.PI / 2, an + Math.PI / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(cx2 + nx * 8 - ny * 5, cy2 + ny * 8 + nx * 5); ctx.lineTo(cx2 + nx * 8 + ny * 5, cy2 + ny * 8 - nx * 5); ctx.stroke();
       } else { ctx.fillStyle = elc; ctx.fillRect(x - 4 + nx * 4, y - 4 + ny * 4, 8, 8); }
-      if (opts.labels && layerOn('g_text') && !F) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; htext(p.circ, x + nx * 12 + 4, y + ny * 12, elc, `600 9.5px ${FONT}`); }
+      if (opts.labels && layerOn('g_text') && !F) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; const er = EPLAN && EPLAN.rows.find(q => q.id === p.circ); htext(er ? `${p.circ}·${er.phase === 'L1-L3' ? '3~' : er.phase}` : p.circ, x + nx * 12 + 4, y + ny * 12, elc, `600 9.5px ${FONT}`); }
     }
     const b = SYS.el.board;
     if (b && fl === f0 && layerOn('e_board')) { const [x0, y0] = w2s(b.box[0], b.box[4]), [x1, y1] = w2s(b.box[3], b.box[1]); ctx.fillStyle = '#7a8691'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.fillStyle = COL['cv-bg']; ctx.fillRect(x0, y0, (x1 - x0) / 2, y1 - y0); ctx.strokeStyle = COL.ink; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.textAlign = 'left'; htext('UV / ZS', x1 + 4, (y0 + y1) / 2, COL.ink, `700 10.5px ${FONT}`); }
@@ -5766,6 +6122,18 @@ function draw() {
     ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
     htext(`${fmt(Math.abs(cursorSnap.x - roomStart.x) / 1000, 2)} × ${fmt(Math.abs(cursorSnap.y - roomStart.y) / 1000, 2)} m`, Math.max(p0, p1) + 8, Math.min(q0, q1) - 4, COL.sel, `600 12px ${FONT}`, 'ui');
   }
+  drawSections();
+  if (tool === 'section' && secStart && cursorSnap) {
+    const [p0, q0] = w2s(secStart.x, secStart.y), [p1, q1] = w2s(cursorSnap.x, cursorSnap.y);
+    ctx.setLineDash([14, 4, 2, 4]); ctx.strokeStyle = COL.sel; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p0, q0); ctx.lineTo(p1, q1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; htext(`${fmt(Math.hypot(cursorSnap.x - secStart.x, cursorSnap.y - secStart.y) / 1000, 2)} m`, p1 + 8, q1 - 4, COL.sel, `600 12px ${FONT}`, 'ui');
+  }
+  if (cursorSnap && (cursorSnap.gx || cursorSnap.gy)) {   // tracking lines to the reference points
+    const [cx2, cy2] = w2s(cursorSnap.x, cursorSnap.y);
+    ctx.setLineDash([2, 4]); ctx.strokeStyle = COL.sel; ctx.lineWidth = 1;
+    for (const q of [cursorSnap.gx, cursorSnap.gy]) if (q) { const [rx, ry] = w2s(q.x, q.y); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(cx2, cy2); ctx.stroke(); ctx.beginPath(); ctx.arc(rx, ry, 3.5, 0, 7); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
   // issue markers (BCF topics)
   P.issues.forEach((q, i) => {
     const [x, y] = w2s(q.x, q.y);
@@ -5892,7 +6260,17 @@ function snapAt(sx, sy, forDraw) {
     return { x, y, z, kind: 'ortho' };
   }
   if (g) { x = Math.round(x / g) * g; y = Math.round(y / g) * g; }
+  // tracking lines: line up with distant points (nodes, room corners, the start point) within 8 px
+  if (TRACK_TOOLS.has(tool)) { const a = alignSnap(x, y, trackRefs(z), 8 / view.scale); if (a.gx || a.gy) return { x: a.x, y: a.y, z, kind: 'track', gx: a.gx, gy: a.gy }; }
   return { x, y, z, kind: g ? 'grid' : 'free' };
+}
+const TRACK_TOOLS = new Set(['pipe', 'room', 'section', 'term', 'source']);
+function trackRefs(z) {
+  const refs = [], fl = activeFloor();
+  for (const n of Object.values(P.nodes)) if (onFloor(n.z || 0, fl) || Math.abs((n.z || 0) - z) < 1500) refs.push({ x: n.x, y: n.y });
+  for (const r of floorRooms(fl)) refs.push({ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 });
+  for (const q of [drawStart, roomStart, secStart]) if (q) refs.push({ x: q.x, y: q.y });
+  return refs;
 }
 
 // ---------------- tools ----------------
@@ -5901,7 +6279,7 @@ function setTool(tl) {
   tool = tl;
   $$('.tool[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === tl));
   cv.className = tl === 'select' ? '' : 'c-draw';
-  cursorSnap = null; hover = null; roomStart = null;
+  cursorSnap = null; hover = null; roomStart = null; secStart = null;
   updateDrawbar(); render();
 }
 function updateDrawbar() {
@@ -6014,6 +6392,80 @@ function placeRoomPoint(sn) {
   balanceSupply(B);
   commit(); select({ t: 'r', id });
 }
+// ---------------- sections ----------------
+const secDir = q => { const dx = q.b[0] - q.a[0], dy = q.b[1] - q.a[1], L = Math.hypot(dx, dy) || 1, k = q.flip ? -1 : 1; return { ux: dx / L, uy: dy / L, nx: -dy / L * k, ny: dx / L * k, L }; };
+function placeSectionPoint(sn) {
+  if (!secStart) { secStart = { x: sn.x, y: sn.y }; cursorSnap = sn; render(); return; }
+  const a = [secStart.x, secStart.y], b = [sn.x, sn.y]; secStart = null;
+  if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 500) { toast(t('sec_short')); render(); return; }
+  pushUndo();
+  const B = P.building; B.sections = B.sections || [];
+  let k = 0; while (B.sections.some(q => q.name === String.fromCharCode(65 + k)) && k < 25) k++;
+  let n = 1; while (B.sections.some(q => q.id === 'SEC' + n)) n++;
+  B.sections.push({ id: 'SEC' + n, name: String.fromCharCode(65 + k), floor: activeFloor().id, a, b, depth: 3000, flip: false });
+  commit(); select({ t: 'sec', id: 'SEC' + n }); toast(t('sec_made'), 3500);
+}
+function drawSections() {
+  const L = P.building.sections || []; if (!L.length || !layerOn('a_dim')) return;
+  for (const q of L) {
+    const d = secDir(q), isSel = sel && sel.t === 'sec' && sel.id === q.id, col = isSel ? COL.sel : '#1f4fbf';
+    const [ax, ay] = w2s(q.a[0], q.a[1]), [bx, by] = w2s(q.b[0], q.b[1]);
+    ctx.strokeStyle = col; ctx.lineWidth = isSel ? 2.4 : 1.6; ctx.setLineDash([16, 4, 3, 4]); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+    const nxs = d.nx, nys = -d.ny;                    // screen: y flipped
+    for (const [x, y] of [[ax, ay], [bx, by]]) {
+      ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(x - d.ux * 10, y + d.uy * 10); ctx.lineTo(x + d.ux * 10, y - d.uy * 10); ctx.stroke();
+      const tx = x + nxs * 16, ty = y + nys * 16;      // arrow in the viewing direction
+      ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(tx + nxs * 5, ty + nys * 5); ctx.lineTo(tx - nys * 4, ty + nxs * 4); ctx.lineTo(tx + nys * 4, ty - nxs * 4); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; htext(q.name, x - nxs * 14 - d.ux * 16 * (x === ax ? 1 : -1), y - nys * 14 + d.uy * 16 * (x === ax ? 1 : -1), col, `800 15px ${FONT}`, 'ui');
+    }
+    if (isSel) {                                      // depth of the view
+      const far = [[q.a[0] + d.nx * q.depth, q.a[1] + d.ny * q.depth], [q.b[0] + d.nx * q.depth, q.b[1] + d.ny * q.depth]].map(v => w2s(v[0], v[1]));
+      ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(far[0][0], far[0][1]); ctx.lineTo(far[1][0], far[1][1]); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+}
+function hitSection(sx, sy) {
+  let best = null, bd = 8;
+  for (const q of P.building.sections || []) {
+    const [ax, ay] = w2s(q.a[0], q.a[1]), [bx, by] = w2s(q.b[0], q.b[1]), dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+    const u = clamp(((sx - ax) * dx + (sy - ay) * dy) / L2, 0, 1), d = Math.hypot(sx - ax - u * dx, sy - ay - u * dy);
+    if (d < bd) { bd = d; best = q; }
+  }
+  return best;
+}
+function paneSection(q) {
+  if (!q) return paneProject();
+  const d = secDir(q);
+  return `<h3>${esc(t('sec_title'))} ${esc(q.name)}–${esc(q.name)}</h3>` + fTxt(t('sec_name'), 'sec.name', q.name)
+    + fIn(t('sec_depth'), 'sec.depth', q.depth, 'mm') + `<label class="f"><span>${esc(t('sec_flip'))}</span><input type="checkbox" data-k="sec.flip"${q.flip ? ' checked' : ''} style="justify-self:end;width:22px;height:22px"></label>`
+    + ro(t('sec_len'), `${fmt(d.L / 1000, 2)} m`)
+    + `<div class="btnrow"><button class="btn pri" data-act="secview">${esc(t('sec_view'))}</button><button class="btn danger" data-act="delete">${esc(t('delete'))}</button></div><p class="note">${esc(t('sec_note'))}</p>`;
+}
+function showSection(q) {
+  if (!q) return;
+  if (viewMode === '2d') setView(isNarrow() ? '3d' : 'split');
+  const go = () => { if (!V3) return; V3.section({ a: q.a, b: q.b, depth: q.depth, flip: q.flip }); toast(t('sec_on', q.name), 4000); };
+  requestAnimationFrame(() => requestAnimationFrame(go));
+}
+function endSection() { if (V3 && V3.section) V3.section(null); }
+// ---------------- room from the DXF plan ----------------
+function captureRoom(sx, sy) {
+  const u = P.underlay; if (!u || !u.polys.length) { toast(t('cap_nodxf'), 4000); return; }
+  const [x, y] = s2w(sx, sy), res = captureRegion(u.polys, x, y);
+  if (!res.ok) { toast(t('cap_' + res.reason), 4500); return; }
+  if (res.x1 - res.x0 < 800 || res.y1 - res.y0 < 800) { toast(t('room_small')); return; }
+  const B = P.building, fl = activeFloor();
+  if (B.rooms.some(r => r.floor === fl.id && r.x0 < res.x1 - 100 && r.x1 > res.x0 + 100 && r.y0 < res.y1 - 100 && r.y1 > res.y0 + 100)) { toast(t('cap_exists'), 4000); return; }
+  const tx = roomFromTexts(u.texts, res);
+  pushUndo();
+  let k = B.rooms.length + 1, id; do { id = 'R' + k++; } while (B.rooms.some(r => r.id === id));
+  const room = { id, floor: fl.id, name: tx.name || `${t('room')} ${B.rooms.length + 1}`, x0: res.x0, y0: res.y0, x1: res.x1, y1: res.y1, ti: 20, role: 'supply', sup: 0, ext: 0 };
+  if (tx.use) { room.use = tx.use; if (['bath', 'wc', 'kitchen'].includes(tx.use)) room.role = 'extract'; else if (tx.use === 'hall') room.role = 'hall'; else if (['tech', 'store'].includes(tx.use)) room.role = 'none'; if (tx.use === 'bath') room.ti = 24; }
+  B.rooms.push(room); balanceSupply(B);
+  commit(); select({ t: 'r', id });
+  toast(t(res.rect ? 'cap_ok' : 'cap_notrect', room.name, fmt((res.x1 - res.x0) / 1000, 2), fmt((res.y1 - res.y0) / 1000, 2)), 4500);
+}
 function openingClash(r, side, c, w) {
   return openingsOf(P.building, BG, r).some(o => o.side === side && Math.abs(o.c - c) < (o.w + w) / 2 + 100);
 }
@@ -6062,6 +6514,7 @@ function deleteSel() {
   else if (sel.t === 'eq') { undoStack.pop(); updateUndo(); toast(t('eq_drag'), 4000); return; }
   else if (sel.t === 'fx') P.building.fixtures = P.building.fixtures.filter(f => f.id !== sel.id);
   else if (sel.t === 'st') P.building.stairs = P.building.stairs.filter(q => q.id !== sel.id);
+  else if (sel.t === 'sec') P.building.sections = (P.building.sections || []).filter(q => q.id !== sel.id);
   else if (sel.t === 'r') { P.building.rooms = P.building.rooms.filter(r => r.id !== sel.id); P.building.windows = P.building.windows.filter(w => w.room !== sel.id); P.building.doors = P.building.doors.filter(d => d.room !== sel.id); P.building.fixtures = P.building.fixtures.filter(f => f.room !== sel.id); balanceSupply(P.building); }
   else if (sel.t === 'n') {
     for (const sid of Object.keys(P.segs)) { const s = P.segs[sid]; if (s.a === sel.id || s.b === sel.id) delete P.segs[sid]; }
@@ -6087,6 +6540,8 @@ function onTap(sx, sy) {
     if (wl) { select(wl); return; }
     const stp = hitStair(sx, sy);
     if (stp) { select({ t: 'st', id: stp.id }); return; }
+    const sc0 = hitSection(sx, sy);
+    if (sc0) { select({ t: 'sec', id: sc0.id }); return; }
     const rm = hitRoom(sx, sy);
     if (rm) { select({ t: 'r', id: rm.id }); return; }
     if (sel) select(null);
@@ -6096,6 +6551,8 @@ function onTap(sx, sy) {
   if (tool === 'pipe') { const sn = snapAt(sx, sy, true); placePipePoint(sn); cursorSnap = sn; render(); return; }
   if (tool === 'issue') { placeIssue(sx, sy); return; }
   if (tool === 'room') { placeRoomPoint(snapAt(sx, sy, false)); return; }
+  if (tool === 'section') { placeSectionPoint(snapAt(sx, sy, false)); return; }
+  if (tool === 'capture') { captureRoom(sx, sy); return; }
   if (tool === 'window') { placeWindow(sx, sy); return; }
   if (tool === 'door') { placeDoor(sx, sy); return; }
   if (tool === 'fixture') { placeFixture(sx, sy); return; }
@@ -6236,10 +6693,12 @@ window.addEventListener('keydown', e => {
     case 'w': setTool('window'); break;
     case 'd': setTool('door'); break;
     case 's': setTool('fixture'); break;
+    case 'e': setTool('capture'); break;
+    case 'a': setTool('section'); break;
     case 'f': fit(); break;
     case 'o': toggleOrtho(); break;
     case 'enter': finishDraw(); break;
-    case 'escape': if (roomStart) { roomStart = null; render(); } else if (drawStart) finishDraw(); else if (tool !== 'select') setTool('select'); else if (sel) select(null); break;
+    case 'escape': if (V3 && V3.sectionOn && V3.sectionOn()) { endSection(); } else if (secStart) { secStart = null; render(); } else if (roomStart) { roomStart = null; render(); } else if (drawStart) finishDraw(); else if (tool !== 'select') setTool('select'); else if (sel) select(null); break;
     case 'delete': case 'backspace': e.preventDefault(); deleteSel(); break;
     case '?': showHelp(); break;
     default: return;
@@ -6827,6 +7286,41 @@ function sysSummary() {
   cl.rows.push([t('ov_count'), ovl.length ? t('ov_n', ovl.length) : t('ov_none'), ovl.length ? 'w' : '']);
   return out;
 }
+// smoke detectors: rule (homes / fire alarm system) and the result per room
+function detectorPane() {
+  if (!FS || !FS.detRooms) return '';
+  const B = P.building, fd = B.fire || { det: 'rwm', amax: 80, dh: 6.7 };
+  let h = `<h3>${esc(t('fd_title'))}</h3>` + fSel(t('fd_mode'), 'fd.det', fd.det, [['rwm', t('fd_rwm')], ['bma', t('fd_bma')]]);
+  if (fd.det === 'bma') h += fIn(t('fd_amax'), 'fd.amax', fd.amax, 'm²') + fIn(t('fd_dh'), 'fd.dh', fd.dh, 'm');
+  h += `<div class="scroll"><table class="t"><thead><tr><th style="text-align:left">${esc(t('room'))}</th><th>A m²</th><th>n</th><th>nx×ny</th><th>dx / dy m</th></tr></thead><tbody>`;
+  for (const d of FS.detRooms) {
+    const r = B.rooms.find(q => q.id === d.room); if (!r) continue;
+    h += `<tr data-pick="r:${esc(r.id)}"><td style="text-align:left">${esc(r.name || r.id)}${d.corridor ? ` · ${esc(t('fd_corr'))}` : ''}${d.req ? '' : ' (' + esc(t('fd_rec')) + ')'}</td><td>${fmt(d.A, 1)}</td><td class="${d.ok ? '' : 'w'}">${d.n}</td><td>${d.nx}×${d.ny}</td><td>${fmt(d.dx / 1000, 2)} / ${fmt(d.dy / 1000, 2)}</td></tr>`;
+  }
+  h += `</tbody></table></div><p class="note">${esc(t(fd.det === 'bma' ? 'fd_note_bma' : 'fd_note_rwm'))}</p>`;
+  return h;
+}
+// system navigator of the electrical installation: board -> RCD -> circuit -> outlets, phases L1/L2/L3
+function elNavigator() {
+  if (!SYS || !SYS.el || !EPLAN) return '';
+  const B = P.building, E2 = SYS.el, nm = id => { const r = B.rooms.find(q => q.id === id); return r ? r.name || r.id : ''; };
+  const kinds = cc => { const c = {}; for (const p of cc.points) c[p.kind] = (c[p.kind] || 0) + 1; return Object.entries(c).map(([k, n]) => `${n}× ${t('ek_' + k)}`).join(', '); };
+  const ph = EPLAN.phases;
+  let h = `<h3>${esc(t('nav_title'))}</h3>`;
+  h += ro(t('nav_phases'), `L1 ${fmt(ph.L1, 1)} A · L2 ${fmt(ph.L2, 1)} A · L3 ${fmt(ph.L3, 1)} A`, EPLAN.unbalance > 0.3 ? 'w' : '');
+  h += `<div class="nav"><details open><summary><b>${esc(t('nav_board'))}</b> · ${esc(t('el_main'))} · ${E2.circuits.length} ${esc(t('nav_circs'))}</summary>`;
+  for (const g of EPLAN.groups) {
+    h += `<details open class="nv1"><summary><b>${esc(g.id)}</b> ${esc(g.kind)}</summary>`;
+    for (const r of g.rows) {
+      const cc = E2.circuits.find(q => q.id === r.id), rooms = [...new Set(cc.points.map(q => q.room).filter(Boolean))].map(nm).join(', ');
+      h += `<details class="nv2"><summary><span class="nvid">${esc(r.id)}</span> ${esc(t('ec_' + r.type))} · <b>${esc(r.phase)}</b> · ${esc(r.mcb)} · Ib ${fmt(r.ib, 2)} A · <span class="${(r.du || 0) > 3 ? 'w' : ''}">ΔU ${fmt(r.du || 0, 2)} %</span></summary>`
+        + `<div class="nvb">${esc(r.cable)}${r.A ? ` (${fmt(r.A, 1)} mm²)` : ''} · L ${fmt(r.L, 1)} m · ${fmt(r.p_va, 0)} VA<br>${esc(kinds(cc))}${rooms ? '<br>' + esc(rooms) : ''}</div></details>`;
+    }
+    h += '</details>';
+  }
+  h += `</details></div><p class="note">${esc(t('nav_note'))}</p>`;
+  return h;
+}
 function paneSystems() {
   const B = P.building;
   if (!B.rooms.length || !SYS) return `<p class="note">${esc(t('no_results'))}</p>`;
@@ -6836,14 +7330,11 @@ function paneSystems() {
     if (sec.key === 'h_plant') h += fSel(t('gen_type'), 'eq.gen', B.equip.gen, [['hp', t('gen_hp')], ['gas', t('gen_gas')]]);
     if (sec.key === 'h_water') h += fIn(t('persons'), 'eq.persons', B.equip.persons, '');
     for (const [l, v, c] of sec.rows) if (l !== t('gen_type')) h += ro(l, v, c || '');
+    if (sec.key === 'h_fire') h += detectorPane();
     if (!sec.rows.length) h += `<p class="note">${esc(t(sec.key === 'h_plant' ? 'hp_none' : sec.key === 'h_vent' ? 'v_none' : 'n_fixtures', 0))}</p>`;
     if (sec.key === 'h_water' && sec.rows.length) h += `<p class="note">${esc(t('w_conn'))}</p>`;
   }
-  if (SYS.el && SYS.el.circuits.length) {
-    h += `<h3>${esc(t('el_table'))}</h3><div class="scroll"><table class="t"><thead><tr><th style="text-align:left">${esc(t('el_circ'))}</th><th>${esc(t('el_mcb_s'))}</th><th style="text-align:left">${esc(t('el_cable'))}</th><th>L m</th><th>ΔU %</th></tr></thead><tbody>`;
-    for (const c of SYS.el.circuits) h += `<tr><td style="text-align:left">${esc(c.id)} · ${esc(t('ec_' + c.type))}</td><td>${esc(c.mcb)}</td><td style="text-align:left">${esc(c.cable)}</td><td>${fmt(c.L, 1)}</td><td class="${c.du > 3 ? 'w' : ''}">${fmt(c.du, 2)}</td></tr>`;
-    h += `</tbody></table></div><p class="note">${esc(t('el_note'))}</p>`;
-  }
+  h += elNavigator();
   const fx = B.fixtures || [];
   h += `<h3>${esc(t('h_fixtures'))}</h3>`;
   if (fx.length) {
@@ -6955,11 +7446,11 @@ function paneBom() {
     for (const c of sb.comps) h += `<tr><td style="text-align:left">${esc(t('ly_' + c.sys))}</td><td style="text-align:left;white-space:normal">${esc(c.txt)}</td><td>${fmt(c.n)}</td></tr>`;
     h += `</tbody></table></div>`;
   }
-  h += `<p class="note">${esc(t('bom_note'))}</p><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button></div>`;
+  h += `<p class="note">${esc(t('bom_note'))}</p><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button><button class="btn" data-act="gaeb">${esc(t('m_gaeb'))}</button></div>`;
   return h;
 }
 const findOpening = id => P.building.windows.find(w => w.id === id) || P.building.doors.find(d => d.id === id);
-const selExists = s => (s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
+const selExists = s => (s.t === 'sec' ? (P.building.sections || []).some(q => q.id === s.id) : s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
 function updatePanel() {
   if (sel && !selExists(sel)) sel = null;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
@@ -6969,7 +7460,7 @@ function updatePanel() {
   else if (activeTab === 'iss') h = paneIssues();
   else if (activeTab === 'sim') h = paneSim();
   else if (activeTab === 'sys') h = paneSystems();
-  else h = !sel ? paneProject() : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
+  else h = !sel ? paneProject() : sel.t === 'sec' ? paneSection((P.building.sections || []).find(q => q.id === sel.id)) : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
   const pane = $('#pane'), st = pane.scrollTop;
   pane.innerHTML = h;
   if (activeTab !== 'props') pane.scrollTop = st;
@@ -7042,6 +7533,19 @@ function setField(key, el) {
     if (f === 'type') st.type = el.value === 'I' ? 'I' : 'U'; else if (f === 'open') st.open = SIDES_ALL.includes(el.value) ? el.value : 'S'; else if (f === 'first') st.first = el.value === 'R' ? 'R' : 'L';
     else if (f === 'n') st.n = clamp(Math.round(nv), 3, 40); else if (f === 'going') st.going = clamp(Math.round(nv), 150, 450); else if (f === 'w') st.w = clamp(Math.round(nv), 500, 3000);
     else if (['x0', 'x1', 'y0', 'y1'].includes(f)) { st[f] = Math.round(nv); const [a, b] = f[0] === 'x' ? ['x0', 'x1'] : ['y0', 'y1']; if (st[a] > st[b]) [st[a], st[b]] = [st[b], st[a]]; if (st[b] - st[a] < 600) st[b] = st[a] + 600; }
+    commit(); return;
+  }
+  if (o === 'fd') {
+    const B = P.building; B.fire = B.fire || { det: 'rwm', amax: 80, dh: 6.7 };
+    if (f === 'det') { pushUndo(); B.fire.det = el.value === 'bma' ? 'bma' : 'rwm'; commit(); return; }
+    const nv = parseNum(el.value); if (!Number.isFinite(nv)) { toast(t('bad_number')); updatePanel(); return; }
+    pushUndo(); if (f === 'amax') B.fire.amax = clamp(nv, 10, 200); else if (f === 'dh') B.fire.dh = clamp(nv, 2, 15); commit(); return;
+  }
+  if (o === 'sec') {
+    const q = (P.building.sections || []).find(z => z.id === (sel && sel.id)); if (!q) return;
+    pushUndo();
+    if (f === 'name') q.name = String(el.value).slice(0, 4) || q.name; else if (f === 'flip') q.flip = el.checked;
+    else if (f === 'depth') { const nv = parseNum(el.value); if (Number.isFinite(nv)) q.depth = clamp(Math.round(nv), 200, 50000); }
     commit(); return;
   }
   if (o === 'si') {
@@ -7161,7 +7665,7 @@ function heatLoadModal(nid) {
 
 // ---------------- help ----------------
 function showHelp() {
-  const keys = [['V', t('t_select')], ['L', t('t_pipe')], ['H', t('t_term')], ['K', t('t_source')], ['S', t('t_fixture')], ['I', t('t_issue')], ['Shift / O', t('key_ortho')], ['0–9 + Enter', t('key_len')],
+  const keys = [['V', t('t_select')], ['L', t('t_pipe')], ['H', t('t_term')], ['K', t('t_source')], ['S', t('t_fixture')], ['R', t('t_room')], ['E', t('t_capture')], ['A', t('t_section')], ['I', t('t_issue')], ['Shift / O', t('key_ortho')], ['0–9 + Enter', t('key_len')],
     ['Enter / Esc / ' + t('key_dbl'), t('finish')], ['Del', t('delete')], ['F', t('fit')], ['Ctrl+Z / Ctrl+Y', t('undo') + ' / ' + t('redo')], ['Ctrl+S', t('m_save')]];
   let h = `<div class="help"><p>${esc(t('help_intro'))}</p><h3>${esc(t('help_start'))}</h3><ol>`;
   for (let i = 1; i <= 6; i++) h += `<li>${esc(t('help_s' + i))}</li>`;
@@ -7309,6 +7813,18 @@ function newProjectWizard() {
     } },
   ]);
   setTimeout(() => { const el = $('#wzName'); el.focus(); el.select(); }, 30);
+}
+// bill of quantities as GAEB DA XML 3.3 (X83): one lot per trade, items with short and long text
+function gaebExport() {
+  const sb = sysBom(), lots = {}, order = ['hzg', 'tw', 'aw', 'lu', 'el', 'bs', 'fix', 'site', 'arch'];
+  const lot = g => (lots[g] = lots[g] || { title: t('ly_' + g), items: [] });
+  for (const l of sb.lines) {
+    const g = l.sys === 'rl' || l.sys === 'vl' ? 'hzg' : (LAYER_OF[l.sys] || 'hzg'), short = `${t('sy_' + l.sys)} ${l.label}`;
+    lot(g).items.push({ short, long: `${short}\n${t('gx_pipe')}`, qty: Math.ceil(l.len * 10) / 10, unit: 'm' });
+  }
+  for (const c of sb.comps) lot(order.includes(c.sys) ? c.sys : 'gen').items.push({ short: c.txt, long: `${c.txt}\n${t('gx_comp')}\n${t('gx_make')}`, qty: c.n, unit: t('gx_pcs') });
+  const now = new Date(), keys = Object.keys(lots).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+  return gaebX83({ name: P.name, label: P.info.number ? `${P.info.number} ${P.name}` : P.name, date: today(), time: now.toTimeString().slice(0, 8), prog: 'OpenTGA ' + VERSION }, keys.map(k => lots[k]));
 }
 function csvExport() {
   const dec = lang === 'en' ? '.' : ',', N = (x, d) => (Number.isFinite(x) ? x.toFixed(d).replace('.', dec) : ''), q = s => '"' + String(s).replace(/"/g, '""') + '"';
@@ -7713,13 +8229,17 @@ function act(a, el) {
       sel = { t: 'st', id: 'T' + k }; commit(); break;
     }
     case 'heatload': if (sel && sel.t === 'n') heatLoadModal(sel.id); break;
+    case 'secview': if (sel && sel.t === 'sec') showSection((P.building.sections || []).find(q => q.id === sel.id)); break;
+    case 'secoff': endSection(); break;
+    case 'captool': setTool('capture'); toast(t('cap_hint'), 4000); break;
+    case 'gaeb': saveFile(`${fileBase()}.X83`, gaebExport()); break;
     case 'uremove': P.underlay = null; uPath = null; uDirty = true; commit(); break;
     default: break;
   }
 }
 
 // ---------------- wiring ----------------
-$$('.tool[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+$$('.tool[data-tool]').forEach(b => b.addEventListener('click', () => { setTool(b.dataset.tool); if (b.dataset.tool === 'capture') toast(t('cap_hint'), 4000); if (b.dataset.tool === 'section') toast(t('sec_hint'), 4000); }));
 $('#delBtn').onclick = deleteSel;
 $('#fitBtn').onclick = fit;
 $('#sheetBtn').onclick = () => $('#app').classList.toggle('sheet');
@@ -7887,6 +8407,7 @@ function setView(m) {
     if (!V3) { toast(t('gl_fail'), 5000); viewMode = '2d'; stage.classList.remove('v3d', 'vsplit'); return; }
     requestAnimationFrame(() => V3.fit());
   }
+  if (m === '2d') endSection();
   requestAnimationFrame(() => { resize(); if (V3) V3.render(); });
 }
 $$('#viewSw button[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
@@ -7953,7 +8474,7 @@ function init() {
   setView(viewMode);
   requestAnimationFrame(() => { resize(); fit(); });
   if (first) { scheduleSave(); setTimeout(() => toast(t('welcome'), 5200), 400); }
-  window.__otga = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
+  window.__otga = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }
 init();
 }

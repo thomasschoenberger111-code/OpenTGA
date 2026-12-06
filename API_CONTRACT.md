@@ -43,7 +43,7 @@ For clients such as the `massstab` connector. Server: `server.py` (FastAPI). Liv
 ## GET /api/v1/health
 
 ```json
-{"status": "ok", "service": "opentga", "version": "0.9.0", "api_version": "v1",
+{"status": "ok", "service": "opentga", "version": "0.10.0", "api_version": "v1",
  "time_utc": "2026-11-29T20:42:03+00:00",
  "knowledge": {"backend": "chroma", "documents": 9, "chunks": 32, "tables": 3}}
 ```

@@ -150,6 +150,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .ro.lng{grid-template-columns:1fr;gap:1px}.ro.lng>b{white-space:normal;text-align:left;font-weight:500}
 .ro.hl>b{color:var(--accent)}
 .note{font-size:12px;color:var(--sub);margin:8px 0}
+.nav{font-size:12.5px;line-height:1.5;margin:4px 0 2px}.nav details{margin:1px 0}.nav details.nv1,.nav details.nv2{margin-left:12px}.nav summary{cursor:pointer;padding:1px 0}
+.nav .nvid{display:inline-block;min-width:30px;font-weight:700}.nav .nvb{margin:1px 0 6px 20px;color:var(--sub)}.nav .w{color:var(--warn);font-weight:600}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .btn{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
 .btn:hover{border-color:var(--sub)}
@@ -248,6 +250,8 @@ table.t td.w{color:var(--warn)}
   <button class="tool" data-tool="window" data-i18n-title="t_window"><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4M17 12h4"/><rect x="7" y="9.5" width="10" height="5"/><path d="M7 12h10"/></svg><span class="k">W</span></button>
   <button class="tool" data-tool="door" data-i18n-title="t_door"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4V6"/><path d="M8 6a12 12 0 0 1 12 12" stroke-dasharray="2 2.4"/><path d="M8 20h12"/></svg><span class="k">D</span></button>
   <button class="tool" data-tool="fixture" data-i18n-title="t_fixture"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="5" rx="1"/><path d="M7 8h10v2a5 5 0 0 1-5 5 5 5 0 0 1-5-5zM10 15l-1 6h6l-1-6"/></svg><span class="k">S</span></button>
+  <button class="tool" data-tool="capture" data-i18n-title="t_capture"><svg class="i" viewBox="0 0 24 24"><path d="M3 4h7M14 4h7v7M21 14v6h-7M10 20H3v-7M3 10V4"/><path d="M9 15l6-6M12.5 9H15v2.5"/></svg><span class="k">E</span></button>
+  <button class="tool" data-tool="section" data-i18n-title="t_section"><svg class="i" viewBox="0 0 24 24"><path d="M4 20L20 4" stroke-dasharray="5 2 1.5 2"/><path d="M4 20l-1-4M4 20l4-1M20 4l1 4M20 4l-4 1"/><path d="M7.5 9.5L4 6M16.5 18.5L20 15"/></svg><span class="k">A</span></button>
   <button class="tool" data-tool="issue" data-i18n-title="t_issue"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-10.2A6 6 0 0 1 18 10.8C18 15.4 12 21 12 21z"/><path d="M12 8v3.2M12 13.6v.01"/></svg><span class="k">I</span></button>
   <hr>
   <button class="tool" id="delBtn" data-i18n-title="delete"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/></svg><span class="k">Del</span></button>
@@ -322,6 +326,7 @@ table.t td.w{color:var(--warn)}
  <hr>
  <button data-act="dxf"><span data-i18n="m_dxf"></span></button>
  <button data-act="csv"><span data-i18n="m_csv"></span></button>
+ <button data-act="gaeb"><span data-i18n="m_gaeb"></span></button>
  <button data-act="report"><span data-i18n="m_report"></span></button>
  <button data-act="print" id="printItem"><span data-i18n="m_print"></span></button>
  <hr>

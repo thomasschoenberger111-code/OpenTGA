@@ -13,7 +13,8 @@ Rohrnetz zeichnen, Dimensionen, Druckverluste, Pumpe und hydraulischen Abgleich 
 1. [`OpenTGA.html`](OpenTGA.html) herunterladen (Button „Download raw file“).
 2. Doppelklick: die Datei öffnet sich im Browser. Kein Internet und keine Installation nötig.
 
-### Was es kann (Version 0.9)
+### Was es kann (Version 0.10)
+- **Neu in 0.10:** **Raum aus DXF erfassen** (E) – in einen Raum des Architektenplans klicken, der geschlossene Bereich wird Raum mit Name und Nutzung aus dem Plantext (Türöffnungen bis 1,1 m werden überbrückt); **Schnitte** (A) – Schnittlinie A–A mit Blickrichtung und Tiefe, Schnittansicht über alle Geschosse mit geschnittenen Wand- und Deckenschichten; **Melderberechnung je Raum** nach DIN 14676-1 (≤ 60 m² je Melder, Flure 15 m / 7,5 m) oder für eine Brandmeldeanlage mit eigener Überwachungsfläche und D_H, mit Überwachungsbereichen im Plan; **Systemnavigator Elektro** (Verteiler → FI-Gruppen → Stromkreise mit Außenleiter L1/L2/L3, Ib, ΔU → Auslässe) und Beschriftung der Auslässe mit Stromkreis und Phase; **Spurlinien** beim Zeichnen (an entfernten Punkten ausrichten); **Leistungsverzeichnis als GAEB DA XML (X83)** mit Kurz- und Langtexten.
 - **Ebenen je Gewerk:** Architektur, Heizung, Trinkwasser, Abwasser, Lüftung, Elektro, Brandschutz, Außenanlagen, Allgemein – jede mit Unterebenen (z. B. Heizleitungen, Heizkörper, Wärmeerzeuger) ein-/ausschaltbar; gilt für 2D, 3D und DXF (ausgeschaltete Layer im DXF „aus“) und wird mit dem Projekt gespeichert.
 - **Lesbarer Plan:** Schrift wächst und schrumpft mit dem Zoom wie Planschrift (1:50), Texte überdecken sich nicht; **Raumstempel** (Nr., Name, NGF, Umfang, lichte Höhe, Bodenbelag, Temperatur, Heizlast); **Nordpfeil**; Wandtypen AW1/IW1 am Bauteil und Legende der Aufbauten mit Schraffur und U-Wert.
 - **Treppe nach DIN 18065** (zweiläufig mit Podest oder gerade): Grenzmaße werden geprüft, Lauflinie und Schnittdarstellung im Plan, Deckenloch und Geländer, 3D.
@@ -58,7 +59,8 @@ Lage und Tiefe von Kanal und Leitungen im Lageplan sind schematisch (Werte des N
 1. Скачайте [`OpenTGA.html`](OpenTGA.html) (кнопка «Download raw file»).
 2. Откройте двойным щелчком: программа запустится в браузере. Интернет и установка не нужны.
 
-### Возможности (версия 0.9)
+### Возможности (версия 0.10)
+- **Новое в 0.10:** **помещение из DXF** (E) — щелчок внутри помещения на плане архитектора создаёт помещение с именем и назначением из текста плана (дверные проёмы до 1,1 м перекрываются); **разрезы** (A) — линия A–A с направлением и глубиной, вид разреза по всем этажам с закрашенными слоями стен и перекрытий; **расчёт дымовых извещателей** по DIN 14676-1 (≤ 60 м² на извещатель, коридоры 15 м / 7,5 м) или для пожарной сигнализации со своими A_max и D_H, зоны контроля на плане; **навигатор систем «Электрика»** (щит → группы УЗО → цепи с фазой L1/L2/L3, Ib, ΔU → выводы) и подписи выводов с цепью и фазой; **следящие линии** при рисовании; **спецификация в GAEB DA XML (X83)** с краткими и полными текстами.
 - **Слои по разделам (Gewerke):** архитектура, отопление, водопровод, канализация, вентиляция, электрика, пожарная безопасность, участок, общее — у каждого подслои (например трубы отопления, радиаторы, генератор), включаются и выключаются в 2D, 3D и DXF и сохраняются в проекте.
 - **Читаемый чертёж:** текст масштабируется с зумом как надписи чертежа (1:50) и не накладывается друг на друга; **штампы помещений** (номер, название, площадь, периметр, высота в свету, покрытие пола, температура, теплопотери); **знак севера**; марки стен AW1/IW1 и легенда конструкций со штриховкой и U.
 - **Лестница по DIN 18065** (двухмаршевая с площадкой или прямая): проверка размеров, линия хода и разрез на плане, проём в перекрытии с ограждением, 3D.
@@ -102,7 +104,9 @@ Lage und Tiefe von Kanal und Leitungen im Lageplan sind schematisch (Werte des N
 ### Run it
 Download [`OpenTGA.html`](OpenTGA.html) and open it in any browser. No installation, works offline.
 
-### Features (version 0.9)
+### Features (version 0.10)
+New in 0.10: room capture from the DXF plan (E), section lines with a clipped orthographic section view (A), smoke detectors per room by area and distance (DIN 14676-1 or fire alarm values) with monitored areas, electrical system navigator with RCD groups and phase balance, tracking lines while drawing, bill of quantities as GAEB DA XML (X83).
+
 Layers per trade with sub-layers (2D, 3D, DXF, saved with the project); readable plans with zoom-scaled, non-overlapping text, room stamps, north arrow, wall types and a build-up legend; stairs to DIN 18065 with slab opening and railing; radiators on the wall with the connection out of the wall; fire protection (building class, escape routes, rescue windows, smoke alarms, fire brigade access and ladder positions); site plan with public sewers, inspection chambers, levels, rainwater, supply lines, backflow level and the grease separator check; real reference products; space check of objects, door swings and operating areas.
 
 Clash-free services: grid routing that knows walls, shafts, pre-walls and all trades, then a 3D clash check of all lines incl. insulation; installation zones as in practice (floor build-up, under the slab, suspended ceiling); fittings like an installer (duct bends with radius, 45° drainage branches, crossing offsets); fixings (rods, clamps, clips, sand bed, brackets, pre-wall frames); electrical installation per DIN 18015; detailed 3D fixtures and plant; MEP-only 3D view.

@@ -1424,7 +1424,7 @@ function buildElectrical(B, ST, E, fixtures, WL, out) {
     cc.A = A; cc.du = du(A);
     if (A !== (parseFloat(cc.cable.split('x').pop().replace(',', '.')) || 1.5)) cc.cable = cc.cable.replace(/x[\d,]+$/, 'x' + String(A).replace('.', ','));
   }
-  el.rcd = Math.ceil(el.circuits.filter(c => c.phases === 1).length / 6) + (el.circuits.some(c => c.type === 'heatpump') ? 1 : 0);
+  el.rcd = Math.ceil(el.circuits.filter(c => c.type !== 'heatpump').length / 6) + (el.circuits.some(c => c.type === 'heatpump') ? 1 : 0); // groups of at most 6 circuits, heat pump on its own (same rule as phasePlan)
   const modules = el.circuits.reduce((s, c) => s + (c.phases === 3 ? 3 : 1), 0) + 4 * el.rcd + 4 + 4;
   el.rows = Math.max(3, Math.ceil(modules / 12) + 1);
   // foundation earth electrode: ring in the strip foundation, connection lug to the main earthing bar at the board
