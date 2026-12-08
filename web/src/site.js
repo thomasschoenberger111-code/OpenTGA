@@ -1,5 +1,5 @@
 // ===================================================================
-// Co-Planer site plan and fire safety (pure functions, no DOM)
+// OpenTGA site plan and fire safety (pure functions, no DOM)
 //   * plot, street, public sewers and supply lines (positions are schematic: the real
 //     positions and depths come from the network operators' plans)
 //   * house drain from the foundation to the inspection chamber at the property line and

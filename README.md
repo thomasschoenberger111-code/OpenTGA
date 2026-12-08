@@ -1,18 +1,16 @@
-# Co-Planer
+# OpenTGA
 
 **Freie Software für die Planung und Berechnung der Haustechnik (TGA).**
 Rohrnetz zeichnen, Dimensionen, Druckverluste, Pumpe und hydraulischen Abgleich sofort berechnen. Läuft im Browser, ohne Installation.
 
 [Deutsch](#deutsch) · [Русский](#русский) · [English](#english)
 
-> **Co-Planer by Schoenberger Technologies** (bis Version 0.10: OpenTGA). Seit 0.11: Datei `Co-Planer.html`, Python-Paket und Befehl `coplaner`, Servereinstellungen `COPLANER_*` (alte `OPENTGA_*` funktionieren weiter), Projektdateien `*.coplaner.json` (alte `*.opentga.json` lassen sich weiter öffnen). Logos und Farben: [`brand/`](brand/).
-
 ---
 
 ## Deutsch
 
 ### Programm starten
-1. [`Co-Planer.html`](Co-Planer.html) herunterladen (Button „Download raw file“).
+1. [`OpenTGA.html`](OpenTGA.html) herunterladen (Button „Download raw file“).
 2. Doppelklick: die Datei öffnet sich im Browser. Kein Internet und keine Installation nötig.
 
 ### Was es kann (Version 0.10)
@@ -58,7 +56,7 @@ Lage und Tiefe von Kanal und Leitungen im Lageplan sind schematisch (Werte des N
 ## Русский
 
 ### Как запустить
-1. Скачайте [`Co-Planer.html`](Co-Planer.html) (кнопка «Download raw file»).
+1. Скачайте [`OpenTGA.html`](OpenTGA.html) (кнопка «Download raw file»).
 2. Откройте двойным щелчком: программа запустится в браузере. Интернет и установка не нужны.
 
 ### Возможности (версия 0.10)
@@ -104,7 +102,7 @@ Lage und Tiefe von Kanal und Leitungen im Lageplan sind schematisch (Werte des N
 ## English
 
 ### Run it
-Download [`Co-Planer.html`](Co-Planer.html) and open it in any browser. No installation, works offline.
+Download [`OpenTGA.html`](OpenTGA.html) and open it in any browser. No installation, works offline.
 
 ### Features (version 0.10)
 New in 0.10: room capture from the DXF plan (E), section lines with a clipped orthographic section view (A), smoke detectors per room by area and distance (DIN 14676-1 or fire alarm values) with monitored areas, electrical system navigator with RCD groups and phase balance, tracking lines while drawing, bill of quantities as GAEB DA XML (X83).
@@ -124,11 +122,11 @@ Sewer positions and depths in the site plan are schematic (enter the operator's 
 ## Für Entwickler · Для разработчиков · For developers
 
 ```
-Co-Planer.html          fertige App (wird aus web/src gebaut)
+OpenTGA.html          fertige App (wird aus web/src gebaut)
 web/src/              App-Quellen: head.html, calc.js, i18n.js, app.js
-web/build.py          baut Co-Planer.html
+web/build.py          baut OpenTGA.html
 web/test/             Node-Tests des Rechenkerns der App
-src/coplaner/          Python-Kern: Modell, Hydraulik, Katalog, DXF/JSON; api/ = Schemas + Services
+src/opentga/          Python-Kern: Modell, Hydraulik, Katalog, DXF/JSON; api/ = Schemas + Services
 server.py             HTTP-API (FastAPI) – Vertrag: API_CONTRACT.md
 ingestion/            Wissensbasis: Normen, Kataloge, Modelle → Markdown / SQLite / JSON + Suche
 data/quellen/raw/     Originale (nicht im Git)
@@ -140,9 +138,9 @@ docs/                 Architektur, Entscheidungen, Roadmap
 python web/build.py                       # App bauen
 node --test web/test/calc.test.js         # Tests der App
 pip install -e . && python -m pytest      # Python-Kern + Paritätstest JS ↔ Python
-python -m coplaner calc projekt.coplaner.json   # Projektdatei der App mit Python rechnen
+python -m opentga calc projekt.opentga.json   # Projektdatei der App mit Python rechnen
 
-pip install -r requirements.txt && cp .env.example .env   # COPLANER_API_KEY eintragen
+pip install -r requirements.txt && cp .env.example .env   # OPENTGA_API_KEY eintragen
 uvicorn server:app --host 127.0.0.1 --port 8000           # HTTP-API, Doku unter /docs
 python -m ingestion index                                  # data/quellen/raw indexieren
 python -m ingestion search "Mindestfließdruck Waschtisch"

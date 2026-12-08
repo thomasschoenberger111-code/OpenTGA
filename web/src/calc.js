@@ -1,5 +1,5 @@
 // ===================================================================
-// Co-Planer calculation core (JS port of the Python core coplaner.calc)
+// OpenTGA calculation core (JS port of the Python core opentga.calc)
 // Pure functions, no DOM. Same project schema as the Python package.
 // ===================================================================
 

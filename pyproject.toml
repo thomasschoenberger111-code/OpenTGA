@@ -3,8 +3,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "coplaner"
-version = "0.11.0"
+name = "opentga"
+version = "0.10.0"
 description = "Open-source building services (TGA/MEP) design and calculation core"
 requires-python = ">=3.10"
 dependencies = []            # the core has zero runtime dependencies on purpose
@@ -17,7 +17,7 @@ api = ["fastapi>=0.110", "uvicorn[standard]>=0.29", "pydantic>=2.6,<3", "python-
 dev = ["pytest", "httpx"]   # HTTP API + ingestion: see requirements*.txt
 
 [project.scripts]
-coplaner = "coplaner.__main__:main"
+opentga = "opentga.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -13,9 +13,9 @@ KEY = "test-key-not-secret"
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("COPLANER_API_KEY", KEY)
-    monkeypatch.setenv("COPLANER_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("COPLANER_VECTOR_BACKEND", "sqlite")
+    monkeypatch.setenv("OPENTGA_API_KEY", KEY)
+    monkeypatch.setenv("OPENTGA_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("OPENTGA_VECTOR_BACKEND", "sqlite")
     import server
 
     server = importlib.reload(server)
@@ -55,7 +55,7 @@ def test_calc_endpoints(client):
     r = client.post("/api/v1/calc/heatload", json={"room": {"name": "Bad", "volume_m3": 20, "components": [
         {"name": "AW", "area_m2": 8, "u_value": 0.24}]}, "theta_e_c": -12}, headers=H)
     assert r.status_code == 200 and r.json()["norm_compliant"] is False
-    from coplaner.io import demo_project
+    from opentga.io import demo_project
     r = client.post("/api/v1/calc/heating-network", json={"project": demo_project().to_dict()}, headers=H)
     assert r.status_code == 200 and r.json()["index_terminal"] == "R2"
     assert client.get("/api/v1/catalog/pipes", headers=H).status_code == 200

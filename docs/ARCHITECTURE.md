@@ -1,6 +1,6 @@
-# Архитектура Co-Planer
+# Архитектура OpenTGA
 
-Co-Planer — открытая программа для проектирования и расчёта инженерных систем зданий (TGA): отопление, вода, канализация, вентиляция, электрика. Цель: чертёж, расчёт и симуляция работают с **одной моделью**.
+OpenTGA — открытая программа для проектирования и расчёта инженерных систем зданий (TGA): отопление, вода, канализация, вентиляция, электрика. Цель: чертёж, расчёт и симуляция работают с **одной моделью**.
 
 ## Главная идея
 
@@ -25,15 +25,15 @@ Co-Planer — открытая программа для проектирова�
 ## Слои
 
 ```
-web/ (Co-Planer.html)          интерфейс: черчение, панели, экспорт
+web/ (OpenTGA.html)          интерфейс: черчение, панели, экспорт
    └── web/src/calc.js       расчётное ядро на JS (порт Python-ядра)
 
-src/coplaner/                 Python-ядро
+src/opentga/                 Python-ядро
    io / sim  →  calc  →  catalog, core
    api (schemas, service)  →  calc, catalog, core      строгие Pydantic-схемы
 
 server.py                    FastAPI: /api/v1/health, /calc/*, /knowledge/*, /tables/*
-   ├── coplaner.api.service   расчёты
+   ├── opentga.api.service   расчёты
    └── ingestion/            база знаний: loader → parsers → passport → SQLite (FTS5, таблицы) + векторы
 ```
 
@@ -41,16 +41,16 @@ server.py                    FastAPI: /api/v1/health, /calc/*, /knowledge/*, /ta
 
 | Часть | Папка | Что внутри | Состояние |
 |---|---|---|---|
-| Приложение | `web/src` → `Co-Planer.html` | холст, инструменты, привязки, undo/redo, панели, импорт DXF, экспорт DXF/CSV/JSON/отчёт, DE/RU/EN | v0.2 |
+| Приложение | `web/src` → `OpenTGA.html` | холст, инструменты, привязки, undo/redo, панели, импорт DXF, экспорт DXF/CSV/JSON/отчёт, DE/RU/EN | v0.2 |
 | Модель здания и симуляция | `web/src/building.js` | материалы и U по ISO 6946, геометрия комнат, теплопотери, перетоки воздуха, динамическая модель дома | v0.5, тесты в `web/test` |
 | JS-расчёт | `web/src/calc.js` | вода, Коулбрук, дерево сети, подбор, ζ, увязка, фитинги, упрощённые теплопотери | v0.2, совпадает с Python (тест) |
-| core | `src/coplaner/core` | Node, Segment, Network, Project, сериализация | v0.2 |
-| catalog | `src/coplaner/catalog` | медь EN 1057, сталь EN 10255, металлопласт; ζ; JSON-каталоги | данные общие, не производителей |
-| calc | `src/coplaner/calc` | то же, что JS-расчёт, плюс пакетный режим | v0.2 |
-| io | `src/coplaner/io` | JSON-проект, DXF (R12), отчёт, демо | v0.2 |
-| api | `src/coplaner/api`, `server.py` | HTTP-API, `x-api-key`, строгие схемы; контракт `API_CONTRACT.md` | v0.9 |
+| core | `src/opentga/core` | Node, Segment, Network, Project, сериализация | v0.2 |
+| catalog | `src/opentga/catalog` | медь EN 1057, сталь EN 10255, металлопласт; ζ; JSON-каталоги | данные общие, не производителей |
+| calc | `src/opentga/calc` | то же, что JS-расчёт, плюс пакетный режим | v0.2 |
+| io | `src/opentga/io` | JSON-проект, DXF (R12), отчёт, демо | v0.2 |
+| api | `src/opentga/api`, `server.py` | HTTP-API, `x-api-key`, строгие схемы; контракт `API_CONTRACT.md` | v0.9 |
 | ingestion | `ingestion/` | PDF (+OCR), DOCX, HTML, MD, TXT → Markdown; XLSX/CSV → SQLite; IFC/JSON → JSON; поиск full-text + вектор | v0.9 |
-| sim | `src/coplaner/sim` | адаптеры EnergyPlus, Modelica, EPANET | не начато |
+| sim | `src/opentga/sim` | адаптеры EnergyPlus, Modelica, EPANET | не начато |
 
 **Почему два ядра.** Приложение должно работать без установки и без сервера, поэтому расчёт есть в JS. Python-ядро нужно для пакетных расчётов, скриптов и будущих симуляций. Формат файлов у них общий, а `tests/test_web_parity.py` проверяет, что результаты совпадают.
 

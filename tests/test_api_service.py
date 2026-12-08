@@ -6,10 +6,10 @@ import pytest
 
 pydantic = pytest.importorskip("pydantic")
 
-from coplaner.api import schemas as S  # noqa: E402
-from coplaner.api import service  # noqa: E402
-from coplaner.calc import pipe_pressure_drop, solve_heating_tree, water_at  # noqa: E402
-from coplaner.io import demo_project  # noqa: E402
+from opentga.api import schemas as S  # noqa: E402
+from opentga.api import service  # noqa: E402
+from opentga.calc import pipe_pressure_drop, solve_heating_tree, water_at  # noqa: E402
+from opentga.io import demo_project  # noqa: E402
 
 
 def test_water_matches_core():

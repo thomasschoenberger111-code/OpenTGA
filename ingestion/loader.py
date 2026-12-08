@@ -29,7 +29,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from coplaner.api.settings import Settings
+from opentga.api.settings import Settings
 
 from . import tables_db
 from .chunker import chunk_markdown
@@ -41,7 +41,7 @@ Parser = Callable[[Path, Any], ParseResult]
 
 # extension -> (target, parser)
 #   target "markdown": text + tables as Markdown, indexed for search
-#   target "sqlite":   rows into data/coplaner_tables.db, preview indexed
+#   target "sqlite":   rows into data/opentga_tables.db, preview indexed
 #   target "json":     engineering properties to data/quellen/parsed/*.json, summary indexed
 ROUTES: Dict[str, Tuple[str, Parser]] = {
     ".pdf": ("markdown", pdf.parse),
@@ -254,7 +254,7 @@ def ingest_url(url: str, settings: Optional[Settings] = None, kb: Optional[Knowl
     u = urllib.parse.urlparse(url)
     if u.scheme not in ("http", "https"):
         return {"status": "error", "source_file": url, "message": "only http(s) URLs"}
-    req = urllib.request.Request(url, headers={"User-Agent": "Co-Planer-ingestion/0.9 (+local indexer)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "OpenTGA-ingestion/0.9 (+local indexer)"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         ctype = r.headers.get_content_type()
         data = r.read()
@@ -283,7 +283,7 @@ def _print_report(r: Dict[str, Any]) -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m ingestion", description="Co-Planer knowledge indexer (local, free)")
+    ap = argparse.ArgumentParser(prog="python -m ingestion", description="OpenTGA knowledge indexer (local, free)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("index", help="index files or folders (default: data/quellen/raw)")
     a.add_argument("paths", nargs="*")

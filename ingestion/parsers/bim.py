@@ -6,7 +6,7 @@ IfcRelDefinesByProperties -> IfcPropertySet / IfcElementQuantity and
 IfcRelContainedInSpatialStructure -> storey, which covers what TGA objects carry.
 
 Output JSON:
-  {"schema": "coplaner.properties/1", "source_format": "ifc", "ifc_schema": "IFC4",
+  {"schema": "opentga.properties/1", "source_format": "ifc", "ifc_schema": "IFC4",
    "objects": [{"id": "<GlobalId>", "ifc_class": "IfcPipeSegment", "name": "...",
                 "storey": "EG", "psets": {"Pset_PipeSegmentTypeCommon": {"NominalDiameter": 0.022}}}],
    "counts": {"IfcPipeSegment": 12, ...}}
@@ -317,7 +317,7 @@ def _flatten(d: Any, prefix: str = "", out: Optional[Dict[str, Any]] = None, dep
 
 
 def _json_objects(data: Any) -> List[Dict[str, Any]]:
-    """Find object lists: Co-Planer project, top-level list, or lists of dicts inside a dict."""
+    """Find object lists: OpenTGA project, top-level list, or lists of dicts inside a dict."""
     objs: List[Dict[str, Any]] = []
 
     def take(items, kind):
@@ -327,7 +327,7 @@ def _json_objects(data: Any) -> List[Dict[str, Any]]:
                 props = {k: v for k, v in _flatten(it).items()}
                 objs.append({"id": oid, "kind": kind, "name": str(it.get("name", "")), "properties": props})
 
-    if isinstance(data, dict) and isinstance(data.get("network"), dict):   # Co-Planer project
+    if isinstance(data, dict) and isinstance(data.get("network"), dict):   # OpenTGA project
         take(data["network"].get("nodes", []), "node")
         take(data["network"].get("segments", []), "segment")
         for k in ("rooms", "fixtures", "components"):
@@ -387,7 +387,7 @@ def parse_ifc(path: Path, settings=None) -> ParseResult:
         res = _ifc_step(path)
         warnings.append(f"ifcopenshell failed ({e.__class__.__name__}): built-in STEP reader used")
     counts = Counter(o["ifc_class"] for o in res["objects"])
-    props = {"schema": "coplaner.properties/1", "source_format": "ifc", "ifc_schema": res["ifc_schema"],
+    props = {"schema": "opentga.properties/1", "source_format": "ifc", "ifc_schema": res["ifc_schema"],
              "engine": res["engine"], "counts": dict(counts.most_common()), "objects": res["objects"]}
     return ParseResult(markdown=_ifc_markdown(path, res), title=path.stem, parser=res["engine"],
                        properties=props, warnings=warnings)
@@ -401,7 +401,7 @@ def parse_json(path: Path, settings=None) -> ParseResult:
     objs = _json_objects(data)
     is_project = isinstance(data, dict) and isinstance(data.get("network"), dict)
     title = str(data.get("name") or data.get("title") or path.stem) if isinstance(data, dict) else path.stem
-    props = {"schema": "coplaner.properties/1", "source_format": "coplaner-project" if is_project else "json",
+    props = {"schema": "opentga.properties/1", "source_format": "opentga-project" if is_project else "json",
              "counts": dict(Counter(o["kind"] for o in objs)), "objects": objs}
     lines = [f"# {title}", ""]
     if objs:
@@ -413,4 +413,4 @@ def parse_json(path: Path, settings=None) -> ParseResult:
         lines += [f"- {k}: {_fmt(v)}" for k, v in list(flat.items())[:5000]]
         props["properties"] = flat
     return ParseResult(markdown="\n".join(lines) + "\n", title=title,
-                       parser="coplaner-project" if is_project else "json", properties=props)
+                       parser="opentga-project" if is_project else "json", properties=props)

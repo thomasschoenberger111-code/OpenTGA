@@ -11,7 +11,7 @@ from ingestion.common import heading_level
 from ingestion.loader import UnsupportedFile
 from ingestion.parsers.bim import parse_ifc
 from ingestion import tables_db
-from coplaner.api.settings import Settings
+from opentga.api.settings import Settings
 
 IFC = r"""ISO-10303-21;
 HEADER;
@@ -36,7 +36,7 @@ END-ISO-10303-21;
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    for k in ("COPLANER_VECTOR_BACKEND", "COPLANER_EMBED_MODEL"):
+    for k in ("OPENTGA_VECTOR_BACKEND", "OPENTGA_EMBED_MODEL"):
         monkeypatch.delenv(k, raising=False)
     s = Settings(data_dir=tmp_path / "data", vector_backend="sqlite")
     s.raw_dir.mkdir(parents=True)
@@ -259,11 +259,11 @@ def test_ifc_step_reader(tmp_path, env):
 
 
 def test_json_project(env):
-    from coplaner.io import demo_project
+    from opentga.io import demo_project
     s, kb = env
     p = _write(s, "projekte/demo.json", json.dumps(demo_project().to_dict()))
     r = ingest_file(p, s, kb)
-    assert r["passport"]["parser"] == "coplaner-project"
+    assert r["passport"]["parser"] == "opentga-project"
     out = json.loads((s.parsed_dir / "projekte/demo.json.json").read_text(encoding="utf-8"))
     assert out["counts"] == {"node": 7, "segment": 6}
 

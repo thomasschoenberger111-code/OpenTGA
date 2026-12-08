@@ -1,13 +1,13 @@
-"""Co-Planer HTTP API - FastAPI wrapper around the calculation core and the knowledge base.
+"""OpenTGA HTTP API - FastAPI wrapper around the calculation core and the knowledge base.
 
 Run locally:
     uvicorn server:app --host 127.0.0.1 --port 8000
     # or: python server.py
 
-All routes except GET /api/v1/health need the header  x-api-key: <COPLANER_API_KEY>.
+All routes except GET /api/v1/health need the header  x-api-key: <OPENTGA_API_KEY>.
 The key is read from the environment or from .env (see .env.example).
 No external LLM or other paid API is called anywhere in this server.
-Contract for clients (e.g. the Co-Planer app and its connectors): API_CONTRACT.md
+Contract for clients (e.g. the `massstab` connector): API_CONTRACT.md
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from typing import Optional
 
 ROOT = Path(__file__).resolve().parent
 try:  # works without `pip install -e .`
-    import coplaner  # noqa: F401
+    import opentga  # noqa: F401
 except ImportError:  # pragma: no cover
     sys.path.insert(0, str(ROOT / "src"))
 
@@ -31,11 +31,11 @@ from fastapi.responses import JSONResponse  # noqa: E402
 
 from ingestion import tables_db  # noqa: E402
 from ingestion.store import KnowledgeBase  # noqa: E402
-from coplaner.api import API_VERSION  # noqa: E402
-from coplaner.api import schemas as S  # noqa: E402
-from coplaner.api import service  # noqa: E402
-from coplaner.api.service import CalcError  # noqa: E402
-from coplaner.api.settings import Settings  # noqa: E402
+from opentga.api import API_VERSION  # noqa: E402
+from opentga.api import schemas as S  # noqa: E402
+from opentga.api import service  # noqa: E402
+from opentga.api.service import CalcError  # noqa: E402
+from opentga.api.settings import Settings  # noqa: E402
 
 settings = Settings.from_env()
 _kb: Optional[KnowledgeBase] = None
@@ -53,14 +53,14 @@ def get_kb() -> KnowledgeBase:
 def require_api_key(x_api_key: Optional[str] = Header(default=None, alias="x-api-key")) -> None:
     expected = settings.api_key
     if not expected:
-        raise HTTPException(status_code=503, detail="COPLANER_API_KEY is not configured on the server")
+        raise HTTPException(status_code=503, detail="OPENTGA_API_KEY is not configured on the server")
     if not x_api_key or not hmac.compare_digest(x_api_key.encode("utf-8"), expected.encode("utf-8")):
         raise HTTPException(status_code=401, detail="missing or invalid x-api-key")
 
 
-_docs = os.environ.get("COPLANER_ENABLE_DOCS", "1").strip() not in ("0", "false", "no")
+_docs = os.environ.get("OPENTGA_ENABLE_DOCS", "1").strip() not in ("0", "false", "no")
 app = FastAPI(
-    title="Co-Planer API",
+    title="OpenTGA API",
     version=service.version(),
     description="Building-services calculations and engineering knowledge search (local, no paid APIs).",
     docs_url="/docs" if _docs else None,
@@ -168,5 +168,5 @@ app.include_router(api)
 if __name__ == "__main__":  # pragma: no cover
     import uvicorn
 
-    uvicorn.run("server:app", host=os.environ.get("COPLANER_HOST", "127.0.0.1"),
-                port=int(os.environ.get("COPLANER_PORT", "8000")))
+    uvicorn.run("server:app", host=os.environ.get("OPENTGA_HOST", "127.0.0.1"),
+                port=int(os.environ.get("OPENTGA_PORT", "8000")))

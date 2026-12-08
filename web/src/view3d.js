@@ -1,5 +1,5 @@
 // ===================================================================
-// Co-Planer 3D view (WebGL 1, no libraries). The 3D model is derived from the
+// OpenTGA 3D view (WebGL 1, no libraries). The 3D model is derived from the
 // same network as the 2D plan: pipes with real outer diameters at their
 // laying heights, radiators, heat source, plan lines and optional walls.
 // ===================================================================
