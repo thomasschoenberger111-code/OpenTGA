@@ -1,14 +1,14 @@
 # docker compose up -d --build
-# index files:  docker compose run --rm opentga python -m ingestion index
+# index files:  docker compose run --rm coplaner python -m ingestion index
 services:
-  opentga:
+  coplaner:
     build: .
     env_file: .env
     environment:
-      OPENTGA_DATA_DIR: /app/data
+      COPLANER_DATA_DIR: /app/data
     volumes:
       - ./data:/app/data                    # originals, SQLite, vector store (owner uid 1000)
-      - model-cache:/home/opentga/.cache    # embedding models, downloaded once
+      - model-cache:/home/coplaner/.cache    # embedding models, downloaded once
     ports:
       - "127.0.0.1:8000:8000"   # LAN access: "8000:8000" + firewall; outside the LAN only behind TLS
     restart: unless-stopped

@@ -1,4 +1,4 @@
-"""Exact tables in SQLite (data/opentga_tables.db).
+"""Exact tables in SQLite (data/coplaner_tables.db).
 
 Every sheet / CSV becomes one table `t_<file>_<sheet>_<hash6>` with sanitized
 column names; the original header text and the column type are kept in

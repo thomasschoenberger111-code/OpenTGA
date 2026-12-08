@@ -1,6 +1,6 @@
 """Local vector stores (no cloud, no paid API).
 
-OPENTGA_VECTOR_BACKEND
+COPLANER_VECTOR_BACKEND
   auto    ChromaDB if installed, else Qdrant (local file mode) if installed
           together with sentence-transformers, else none (full-text only)
   chroma  chromadb.PersistentClient(path=data/vectordb/chroma)
@@ -8,7 +8,7 @@ OPENTGA_VECTOR_BACKEND
   sqlite  no vector store; search uses the SQLite full-text index only
 
 Embeddings are computed on this machine:
-  * OPENTGA_EMBED_MODEL set -> sentence-transformers model (name or local path),
+  * COPLANER_EMBED_MODEL set -> sentence-transformers model (name or local path),
     e.g. "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     (German norms + Russian/German questions) or "intfloat/multilingual-e5-small".
     The model is downloaded once from the Hugging Face hub, then runs offline.
@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 BATCH = 128
-COLLECTION = "opentga_chunks"
+COLLECTION = "coplaner_chunks"
 
 
 class VectorUnavailable(RuntimeError):
@@ -153,7 +153,7 @@ class QdrantBackend:
 
     @staticmethod
     def _pid(chunk_id: str) -> str:
-        return str(uuid.uuid5(uuid.NAMESPACE_URL, "opentga:" + chunk_id))
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, "coplaner:" + chunk_id))
 
     def add(self, items: List[Tuple[str, str, Dict[str, Any]]]) -> None:
         for k in range(0, len(items), BATCH):
@@ -199,7 +199,7 @@ def open_backend(kind: str, vector_dir: Path, embed_model: str = "") -> Tuple[Op
         return None, warnings
     tries = {"auto": ["chroma", "qdrant"], "chroma": ["chroma"], "qdrant": ["qdrant"]}.get(kind)
     if tries is None:
-        return None, [f"unknown OPENTGA_VECTOR_BACKEND={kind!r}: full-text search only"]
+        return None, [f"unknown COPLANER_VECTOR_BACKEND={kind!r}: full-text search only"]
     for t in tries:
         try:
             if t == "chroma":

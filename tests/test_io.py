@@ -1,9 +1,9 @@
 import json
 
-from opentga.calc import solve_heating_tree
-from opentga.core import Project
-from opentga.io import demo_project, load_project, save_project, text_report, write_dxf
-from opentga.io.dxf import read_pairs
+from coplaner.calc import solve_heating_tree
+from coplaner.core import Project
+from coplaner.io import demo_project, load_project, save_project, text_report, write_dxf
+from coplaner.io.dxf import read_pairs
 
 
 def test_json_roundtrip(tmp_path):
@@ -41,7 +41,7 @@ def test_criteria_from_file_are_used():
 
 def test_newer_schema_is_rejected(tmp_path):
     import pytest
-    from opentga.core import ModelError
+    from coplaner.core import ModelError
     d = demo_project().to_dict()
     d["schema_version"] = 999
     with pytest.raises(ModelError):

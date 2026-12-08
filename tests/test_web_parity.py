@@ -10,8 +10,8 @@ import subprocess
 
 import pytest
 
-from opentga.calc import solve_heating_tree
-from opentga.io import demo_project, save_project
+from coplaner.calc import solve_heating_tree
+from coplaner.io import demo_project, save_project
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 NODE = shutil.which("node")

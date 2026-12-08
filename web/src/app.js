@@ -1,15 +1,15 @@
 // ===================================================================
-// OpenTGA web app: editor, panels, files. Depends on calc.js + i18n.js
+// Co-Planer web app: editor, panels, files. Depends on calc.js + i18n.js
 // ===================================================================
 {
 'use strict';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 const LS = {
-  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  get(k) { try { let v = localStorage.getItem(k); if (v === null && k.startsWith('cp_')) v = localStorage.getItem('otga_' + k.slice(3)); return v; } catch (e) { return null; } },  // 'otga_*' keys were written by OpenTGA <= 0.10
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +18,7 @@ const num = (v, d = 0) => { const x = Number(v); return Number.isFinite(x) ? x :
 const parseNum = s => { const v = String(s ?? '').trim().replace(/\s/g, '').replace(',', '.'); return v === '' ? NaN : Number(v); };
 
 // ---------------- i18n ----------------
-let lang = LS.get('otga_lang') || (navigator.language || 'de').slice(0, 2).toLowerCase();
+let lang = LS.get('cp_lang') || (navigator.language || 'de').slice(0, 2).toLowerCase();
 if (!['de', 'ru', 'en'].includes(lang)) lang = 'de';
 const LI = { de: 0, ru: 1, en: 2 }, LOC = { de: 'de-DE', ru: 'ru-RU', en: 'en-GB' };
 function t(k, ...a) { const e = I18N[k]; const s = e ? (e[LI[lang]] ?? e[2]) : k; return s.replace(/\{(\d)\}/g, (_, i) => a[i] ?? ''); }
@@ -36,8 +36,8 @@ let P = null, RES = null, FIT = null, ADJ = {};
 const seq = { n: 0, s: 0 };
 let tool = 'select', sel = null, hover = null;
 let drawStart = null, cursorSnap = null, shiftDown = false, lastDir = [1, 0];
-let drawZ = num(LS.get('otga_z'), 150);   // drawing height above the active floor [mm]
-let floorId = LS.get('otga_floor') || 'F0';
+let drawZ = num(LS.get('cp_z'), 150);   // drawing height above the active floor [mm]
+let floorId = LS.get('cp_floor') || 'F0';
 let BG = null, AIR = null, HLR = null;    // building geometry, air flows, room heat loads
 let WL = null, QTY = null;                // wall solids per floor, quantities
 let SYS = null;                           // generated building services (water, drainage, ventilation, plant)
@@ -46,12 +46,12 @@ let EPLAN = null;                          // distribution board: RCD groups, ph
 let roomStart = null, secStart = null;         // first corner of a room / first point of a section line
 let SIM = null, simOn = false, simT = 0, simPlay = false, simSpeed = 3600, simDirty = true;
 const simOpt = { scenario: 'winter', days: 1 };
-try { Object.assign(simOpt, JSON.parse(LS.get('otga_sim') || '{}')); } catch (e) { /* ignore */ }
+try { Object.assign(simOpt, JSON.parse(LS.get('cp_sim') || '{}')); } catch (e) { /* ignore */ }
 let CLR = [], V3 = null;
-let viewMode = LS.get('otga_view') || (window.matchMedia('(min-width: 1100px)').matches ? 'split' : '2d');
+let viewMode = LS.get('cp_view') || (window.matchMedia('(min-width: 1100px)').matches ? 'split' : '2d');
 let activeTab = 'props';
 let opts = { ortho: false, labels: true, color: 'system', walls: true, layers: { hzg: true, tw: true, aw: true, lu: true, el: true } };
-try { Object.assign(opts, JSON.parse(LS.get('otga_opts') || '{}')); } catch (e) { /* ignore */ }
+try { Object.assign(opts, JSON.parse(LS.get('cp_opts') || '{}')); } catch (e) { /* ignore */ }
 const view = { cx: 6000, cy: 4500, scale: 0.06 };
 let W = 0, H = 0, DPR = 1;
 const undoStack = [], redoStack = [];
@@ -204,10 +204,10 @@ function fromFile(d) {
   p.issues = sanitizeIssues(d.issues);
   return p;
 }
-// Same schema as the Python core (opentga.core.Project); extra keys are ignored there.
+// Same schema as the Python core (coplaner.core.Project); extra keys are ignored there.
 function toFile(withUnderlay) {
   const o = {
-    schema_version: 1, app: 'OpenTGA ' + VERSION, name: P.name, supply_temp_c: P.supply_temp_c, return_temp_c: P.return_temp_c,
+    schema_version: 1, app: 'Co-Planer ' + VERSION, name: P.name, supply_temp_c: P.supply_temp_c, return_temp_c: P.return_temp_c,
     network: {
       nodes: Object.values(P.nodes).map(n => ({ id: n.id, x: n.x, y: n.y, z: n.z, kind: n.kind, name: n.name,
         demand_w: n.demand_w, dp_fixed_pa: n.dp_fixed_pa, source_dp_pa: n.source_dp_pa, auto: n.auto !== false })),
@@ -311,10 +311,10 @@ function redo() {
 let saveT = 0;
 function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveLocal, 400); }
 function saveLocal() {
-  LS.set('otga_project', JSON.stringify(toFile(false)));
+  LS.set('cp_project', JSON.stringify(toFile(false)));
   if (uDirty) {
     uDirty = false;
-    const ok = LS.set('otga_underlay', P.underlay ? JSON.stringify(toFile(true).underlay) : '');
+    const ok = LS.set('cp_underlay', P.underlay ? JSON.stringify(toFile(true).underlay) : '');
     if (!ok && !uWarned) { uWarned = true; toast(t('ls_full'), 6000); }
   }
 }
@@ -537,7 +537,7 @@ function drawRooms(F) {
   // room floors (temperature in simulation)
   for (const r of rooms) {
     const isSel = sel && sel.t === 'r' && sel.id === r.id, isHov = hover && hover.t === 'r' && hover.id === r.id, i = roomIdx(r.id);
-    ctx.fillStyle = F && i >= 0 ? tempColor(F.Ta[i], 14, 26, 0.5) : (isSel ? 'rgba(76,148,255,0.12)' : isHov ? 'rgba(76,148,255,0.06)' : 'rgba(127,127,127,0.04)');
+    ctx.fillStyle = F && i >= 0 ? tempColor(F.Ta[i], 14, 26, 0.5) : (isSel ? 'rgba(6,175,206,0.14)' : isHov ? 'rgba(6,175,206,0.07)' : 'rgba(127,127,127,0.04)');
     fillRectW([r.x0, r.y0, r.x1, r.y1]);
   }
   if (!L) return;
@@ -649,7 +649,7 @@ const layerOn = k => { const g = LGROUP[k] || k; if (opts.layers && opts.layers[
 const segLayer = s => (s.sys === 'vl' || s.sys === 'rl' ? 'h_pipe' : s.sys === 'ww' ? (s.under ? 'd_ground' : 'd_pipe') : s.sys === 'rw' ? 'd_rain' : s.sys === 'el' ? 'e_cable' : s.sys === 'pe' ? 'e_earth' : LAYER_OF[s.sys] === 'lu' ? 'l_duct' : 't_pipe');
 const eqLayer = k => ({ unit: 'l_unit', zul: 'l_term', abl: 'l_term', grille: 'l_term', vshaft: 'l_duct', gen: 'h_plant', buffer: 'h_plant', mag: 'h_plant', outdoor: 'h_plant', rad: 'h_rad', store: 't_plant', meter: 't_plant', entry: 't_plant', shaft: 't_pipe', board: 'e_board', pit: 'd_ground', exit: 'd_ground' })[k] || 'h_plant';
 let lyOpen = null;
-function saveLayers() { LS.set('otga_opts', JSON.stringify(opts)); P.layers = { g: Object.assign({}, opts.layers), s: Object.assign({}, opts.ly || {}) }; scheduleSave(); render(); if (V3) V3.invalidate(); }
+function saveLayers() { LS.set('cp_opts', JSON.stringify(opts)); P.layers = { g: Object.assign({}, opts.layers), s: Object.assign({}, opts.ly || {}) }; scheduleSave(); render(); if (V3) V3.invalidate(); }
 function renderSysSw() {
   const el = $('#sysSw'); if (!el) return;
   if (!P.building.rooms.length) { el.innerHTML = ''; return; }
@@ -664,7 +664,7 @@ function renderSysSw() {
   el.innerHTML = h;
 }
 $('#sysSw').addEventListener('click', e => {
-  if (e.target.closest('[data-lcoll]')) { opts.lyColl = !(opts.lyColl ?? isNarrow()); LS.set('otga_opts', JSON.stringify(opts)); renderSysSw(); return; }
+  if (e.target.closest('[data-lcoll]')) { opts.lyColl = !(opts.lyColl ?? isNarrow()); LS.set('cp_opts', JSON.stringify(opts)); renderSysSw(); return; }
   const b = e.target.closest('button'); if (!b) return;
   opts.layers = Object.assign({}, opts.layers || {}); opts.ly = Object.assign({}, opts.ly || {});
   if (b.dataset.lx) { lyOpen = lyOpen === b.dataset.lx ? null : b.dataset.lx; renderSysSw(); return; }
@@ -1255,7 +1255,7 @@ function placeFixture(sx, sy) {
   sel = { t: 'fx', id: f.id };
   commit();
 }
-let fxTool = LS.get('otga_fx') || 'wc';
+let fxTool = LS.get('cp_fx') || 'wc';
 function labelPos(n, x, y, dist) {
   const sids = ADJ[n.id] || [];
   let ux = 0, uy = -1;
@@ -2023,7 +2023,7 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { if (e.key === 'Shift') { shiftDown = false; } });
 window.addEventListener('blur', () => { shiftDown = false; });
-function toggleOrtho() { opts.ortho = !opts.ortho; LS.set('otga_opts', JSON.stringify(opts)); updateDrawbar(); toast(opts.ortho ? t('ortho_on') : t('ortho_off'), 1400); }
+function toggleOrtho() { opts.ortho = !opts.ortho; LS.set('cp_opts', JSON.stringify(opts)); updateDrawbar(); toast(opts.ortho ? t('ortho_on') : t('ortho_off'), 1400); }
 
 // ---------------- toast / modal / menu ----------------
 let toastT = 0;
@@ -2786,7 +2786,7 @@ function updatePanel() {
   const tb = $('.tab.on'); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('#pname').textContent = '· ' + P.name;
   $('#snapSel').value = String(P.criteria.snap_mm);
-  document.title = `${P.name} – OpenTGA`;
+  document.title = `${P.name} – Co-Planer`;
 }
 $$('.tab').forEach(b => b.addEventListener('click', () => { activeTab = b.dataset.tab; updatePanel(); }));
 $('#pane').addEventListener('click', e => {
@@ -2808,8 +2808,8 @@ function setField(key, el) {
     else if (f === 'unit') rescaleUnderlay(num(el.value, 1));
     uDirty = true; scheduleSave(); render(); return;
   }
-  if (o === 'o') { opts[f] = el.checked; LS.set('otga_opts', JSON.stringify(opts)); if (V3) V3.invalidate(); render(); return; }
-  if (o === 'sim') { simOpt[f] = f === 'days' ? num(el.value, 1) : el.value; LS.set('otga_sim', JSON.stringify(simOpt)); simT = 0; simDirty = true; if (simOn) runSim(); else updatePanel(); return; }
+  if (o === 'o') { opts[f] = el.checked; LS.set('cp_opts', JSON.stringify(opts)); if (V3) V3.invalidate(); render(); return; }
+  if (o === 'sim') { simOpt[f] = f === 'days' ? num(el.value, 1) : el.value; LS.set('cp_sim', JSON.stringify(simOpt)); simT = 0; simDirty = true; if (simOn) runSim(); else updatePanel(); return; }
   if (o === 'c' && f === 'auto_rad') { pushUndo(); P.criteria.auto_rad = el.checked; commit(); return; }
   if (o === 'fx') {
     const fx = sel && sel.t === 'fx' && P.building.fixtures.find(q => q.id === sel.id); if (!fx) return;
@@ -2996,7 +2996,7 @@ function showHelp() {
 const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
 let DL = null, DESK = null;
 const DL_EXT = ['json', 'csv', 'html', 'txt', 'md', 'zip', 'svg', 'pdf', 'png'];
-const fileBase = () => (P.name || 'OpenTGA').replace(/\s*[\\/:*?"<>|]+\s*/g, ' - ').replace(/^[\s-]+|[\s-]+$/g, '').slice(0, 60) || 'OpenTGA';
+const fileBase = () => (P.name || 'Co-Planer').replace(/\s*[\\/:*?"<>|]+\s*/g, ' - ').replace(/^[\s-]+|[\s-]+$/g, '').slice(0, 60) || 'Co-Planer';
 const CRC_T = (() => { const tb = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tb[n] = c >>> 0; } return tb; })();
 function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
 function zipStore(files) {
@@ -3052,7 +3052,7 @@ async function saveFile(name, text) {
 // Project archive (analogue of an "Archiver"): everything in one ZIP
 function archiveProject() {
   const b = fileBase(), enc = new TextEncoder();
-  const files = [[`${b}.opentga.json`, JSON.stringify(toFile(true))], [`${b}.dxf`, dxfExport()], [`${b}.csv`, csvExport()], [`${b}_${t('report_file')}.html`, reportDoc()]];
+  const files = [[`${b}.coplaner.json`, JSON.stringify(toFile(true))], [`${b}.dxf`, dxfExport()], [`${b}.csv`, csvExport()], [`${b}_${t('report_file')}.html`, reportDoc()]];
   saveFile(`${b}_${t('archive_file')}.zip`, zipStore(files.map(([name, str]) => ({ name, data: enc.encode(str) }))));
 }
 // BCF 2.1 export (open buildingSMART issue format)
@@ -3081,7 +3081,7 @@ async function exportBCF() {
   <Topic Guid="${q.id}" TopicType="Issue" TopicStatus="${q.status === 'closed' ? 'Closed' : 'Open'}">
     <Title>${X(q.title || t('issue'))}</Title>
     <CreationDate>${X(q.created)}</CreationDate>
-    <CreationAuthor>${X(q.author || P.info.author || 'OpenTGA')}</CreationAuthor>
+    <CreationAuthor>${X(q.author || P.info.author || 'Co-Planer')}</CreationAuthor>
     <Description>${X(q.desc)}</Description>
   </Topic>
   <Viewpoints Guid="${vp}">
@@ -3141,7 +3141,7 @@ function gaebExport() {
   }
   for (const c of sb.comps) lot(order.includes(c.sys) ? c.sys : 'gen').items.push({ short: c.txt, long: `${c.txt}\n${t('gx_comp')}\n${t('gx_make')}`, qty: c.n, unit: t('gx_pcs') });
   const now = new Date(), keys = Object.keys(lots).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
-  return gaebX83({ name: P.name, label: P.info.number ? `${P.info.number} ${P.name}` : P.name, date: today(), time: now.toTimeString().slice(0, 8), prog: 'OpenTGA ' + VERSION }, keys.map(k => lots[k]));
+  return gaebX83({ name: P.name, label: P.info.number ? `${P.info.number} ${P.name}` : P.name, date: today(), time: now.toTimeString().slice(0, 8), prog: 'Co-Planer ' + VERSION }, keys.map(k => lots[k]));
 }
 function csvExport() {
   const dec = lang === 'en' ? '.' : ',', N = (x, d) => (Number.isFinite(x) ? x.toFixed(d).replace('.', dec) : ''), q = s => '"' + String(s).replace(/"/g, '""') + '"';
@@ -3312,7 +3312,7 @@ function planSVG() {
 }
 function reportBody() {
   const d = new Date().toLocaleDateString(LOC[lang]);
-  let h = `<h1>${esc(P.name)}</h1><p class="note">${esc(t('r_sub', P.supply_temp_c, P.return_temp_c))} · ${esc(d)} · OpenTGA ${VERSION}</p>`;
+  let h = `<h1>${esc(P.name)}</h1><p class="note">${esc(t('r_sub', P.supply_temp_c, P.return_temp_c))} · ${esc(d)} · Co-Planer ${VERSION}</p>`;
   const I = P.info, rows = [['pi_number', I.number], ['pi_client', I.client], ['pi_address', I.address], ['pi_planner', I.planner], ['pi_author', I.author],
     ['pi_date', I.date ? new Date(I.date + 'T12:00:00').toLocaleDateString(LOC[lang]) : ''], ['pi_te', `${fmt(I.theta_e, 1)} °C`]].filter(r => r[1]);
   h += `<table class="stamp"><tbody>${rows.map(([k, v]) => `<tr><td>${esc(t(k))}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
@@ -3347,7 +3347,7 @@ function reportBody() {
   h += `<p class="note">${esc(t('r_disclaimer'))}</p>`;
   return h;
 }
-const reportDoc = () => `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(P.name)} – OpenTGA</title><style>body{margin:0;background:#fff}${REPORT_CSS}</style></head><body><div class="rep">${reportBody()}</div></body></html>`;
+const reportDoc = () => `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(P.name)} – Co-Planer</title><style>body{margin:0;background:#fff}${REPORT_CSS}</style></head><body><div class="rep">${reportBody()}</div></body></html>`;
 async function doPrint() {
   $('#printArea').innerHTML = `<style>${REPORT_CSS}</style><div class="rep">${reportBody()}</div>`;
   try {
@@ -3528,7 +3528,7 @@ function act(a, el) {
     case 'demo': pushUndo(true); P = demoProject(); resetSeq(); sel = null; drawStart = null; uPath = null; uDirty = true; updateDrawbar(); commit(); fit(); break;
     case 'open': $('#fileIn').accept = '.json,application/json'; $('#fileIn').click(); break;
     case 'dxfin': $('#fileIn').accept = '.dxf'; $('#fileIn').click(); break;
-    case 'save': saveFile(`${fileBase()}.opentga.json`, JSON.stringify(toFile(true))); break;
+    case 'save': saveFile(`${fileBase()}.coplaner.json`, JSON.stringify(toFile(true))); break;
     case 'dxf': saveFile(`${fileBase()}.dxf`, dxfExport()); break;
     case 'csv': saveFile(`${fileBase()}.csv`, csvExport()); break;
     case 'report': saveFile(`${fileBase()}_${t('report_file')}.html`, reportDoc()); break;
@@ -3568,15 +3568,15 @@ $('#orthoChip').onclick = toggleOrtho;
 $('#orthoSt').onclick = toggleOrtho;
 $('#emptyDemo').onclick = () => act('demo');
 $('#emptyDxf').onclick = () => act('dxfin');
-$('#labelSt').onclick = () => { opts.labels = !opts.labels; LS.set('otga_opts', JSON.stringify(opts)); $('#labelSt').classList.toggle('on', opts.labels); render(); };
-$('#colorSel').onchange = e => { opts.color = e.target.value; LS.set('otga_opts', JSON.stringify(opts)); updateLegend(); render(); if (V3) V3.invalidate(); };
+$('#labelSt').onclick = () => { opts.labels = !opts.labels; LS.set('cp_opts', JSON.stringify(opts)); $('#labelSt').classList.toggle('on', opts.labels); render(); };
+$('#colorSel').onchange = e => { opts.color = e.target.value; LS.set('cp_opts', JSON.stringify(opts)); updateLegend(); render(); if (V3) V3.invalidate(); };
 $('#snapSel').onchange = e => { pushUndo(); P.criteria.snap_mm = num(e.target.value, 0); commit(); };
-$('#lang').onchange = e => { lang = e.target.value; LS.set('otga_lang', lang); applyI18n(); fillFxType(); updateLegend(); recalc(); updatePanel(); render(); };
+$('#lang').onchange = e => { lang = e.target.value; LS.set('cp_lang', lang); applyI18n(); fillFxType(); updateLegend(); recalc(); updatePanel(); render(); };
 function fillFxType() {
   if (!FIXTURES[fxTool]) fxTool = 'wc';
   $('#fxType').innerHTML = Object.keys(FIXTURES).map(k => `<option value="${k}"${k === fxTool ? ' selected' : ''}>${esc(fxName(k))}</option>`).join('');
 }
-$('#fxType').onchange = e => { fxTool = FIXTURES[e.target.value] ? e.target.value : 'wc'; LS.set('otga_fx', fxTool); };
+$('#fxType').onchange = e => { fxTool = FIXTURES[e.target.value] ? e.target.value : 'wc'; LS.set('cp_fx', fxTool); };
 function updateLegend() {
   const lg = $('#legend');
   if (simOn) {
@@ -3595,14 +3595,19 @@ $('#installBtn').onclick = async () => {
   try { const r = await DESK.install.request(); if (r === 'installed') { $('#installBtn').hidden = true; toast(t('installed')); } }
   catch (e) { toast(t('install_fail')); }
 };
-function appIcon() {
+const ICON_PATHS = [
+  ['#06AFCE', 'M292.33 1220.05 C280.29 1245.33 259.67 1265.53 234.15 1277.04 C208.62 1288.55 179.84 1290.64 152.91 1282.93 C125.99 1275.21 102.68 1258.21 87.12 1234.92 C71.56 1211.64 64.76 1183.60 67.93 1155.77 C71.10 1127.95 84.03 1102.15 104.43 1082.97 C124.83 1063.78 151.37 1052.45 179.33 1050.99 C207.30 1049.53 234.88 1058.04 257.16 1075.00 L241.64 1096.70 C223.69 1082.80 201.23 1076.05 178.59 1077.76 C155.95 1079.47 134.75 1089.52 119.10 1105.97 C103.45 1122.41 94.46 1144.08 93.86 1166.77 C93.27 1189.47 101.12 1211.57 115.89 1228.81 C130.67 1246.05 151.31 1257.20 173.83 1260.09 C196.34 1262.98 219.13 1257.41 237.78 1244.46 C256.43 1231.51 269.61 1212.11 274.77 1190.00 L292.33 1190.00Z'],
+  ['#06AFCE', 'M266.67 1154.00 L302.33 1154.00 Q305.67 1154.00 305.67 1157.33 L305.67 1186.67 Q305.67 1190.00 302.33 1190.00 L266.67 1190.00 Q263.33 1190.00 263.33 1186.67 L263.33 1157.33 Q263.33 1154.00 266.67 1154.00ZM271.33 1155.00 L271.33 1140.33 Q271.33 1137.67 274.00 1137.67 Q276.67 1137.67 276.67 1140.33 L276.67 1155.00ZM291.67 1155.00 L291.67 1140.33 Q291.67 1137.67 294.50 1137.67 Q297.33 1137.67 297.33 1140.33 L297.33 1155.00Z'],
+  ['#FFFFFF', 'M242.38 1229.23 C228.41 1205.53 223.14 1177.70 227.48 1150.53 C231.81 1123.36 245.48 1098.55 266.12 1080.36 C286.77 1062.18 313.11 1051.76 340.61 1050.89 C368.11 1050.03 395.05 1058.77 416.80 1075.62 C438.55 1092.46 453.75 1116.36 459.78 1143.21 C465.82 1170.05 462.31 1198.15 449.87 1222.69 C437.42 1247.23 416.82 1266.66 391.60 1277.65 C366.37 1288.64 338.11 1290.50 311.67 1282.90 L311.67 1254.82 C334.26 1263.43 359.34 1262.77 381.45 1252.98 C403.55 1243.20 420.90 1225.07 429.71 1202.55 C438.51 1180.03 438.06 1154.95 428.46 1132.76 C418.86 1110.57 400.87 1093.07 378.43 1084.08 C355.99 1075.08 330.90 1075.32 308.63 1084.74 C286.36 1094.16 268.71 1111.99 259.53 1134.36 C250.35 1156.73 250.38 1181.81 259.61 1204.16Z'],
+  ['#FFFFFF', 'M295.67 1277.03 C286.95 1273.10 278.75 1268.13 271.23 1262.22 L294.35 1246.00 C294.78 1246.29 295.22 1246.57 295.67 1246.85Z'],
+  ['#FFFFFF', 'M311.67 1110.67 L356.67 1110.67 C385.00 1110.67 404.00 1131.67 404.00 1160.67 C404.00 1190.67 385.00 1211.67 356.67 1211.67 L340.00 1211.67 L340.00 1287.42 C330.41 1287.07 320.89 1285.55 311.67 1282.90ZM340.00 1136.67 L340.00 1186.67 L356.67 1186.67 C370.00 1186.67 377.00 1177.33 377.00 1161.67 C377.00 1146.67 370.00 1136.67 356.67 1136.67Z']
+];
+function appIcon() {   // Co-Planer mark on graphite, same artwork as the favicon
   const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d'); g.scale(8, 8);
-  g.fillStyle = '#1d2027'; g.beginPath(); g.roundRect ? g.roundRect(1, 1, 30, 30, 7) : g.rect(1, 1, 30, 30); g.fill();
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  g.strokeStyle = '#ff5d63'; g.lineWidth = 3; g.stroke(new Path2D('M6 23h8V9h12'));
-  g.strokeStyle = '#e8eaef'; g.lineWidth = 1.8; g.strokeRect(18, 18, 9, 7);
-  g.fillStyle = '#e8eaef'; g.beginPath(); g.arc(14, 9, 2.4, 0, 7); g.fill();
+  const g = c.getContext('2d'); g.scale(256 / 140, 256 / 140);
+  g.fillStyle = '#202326'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, 140, 140, 27) : g.rect(0, 0, 140, 140); g.fill();
+  g.translate(-8.548, -277.158); g.scale(0.29697, 0.29697);
+  for (const [col, p] of ICON_PATHS) { g.fillStyle = col; g.fill(new Path2D(p), 'evenodd'); }
   return c.toDataURL('image/png');
 }
 if (IN_CLAUDE) {
@@ -3690,7 +3695,7 @@ $('#simClose').onclick = () => setSim(false);
 function setFloor(id) {
   if (id !== 'SITE' && !P.building.floors.some(f => f.id === id)) return;
   if (id === 'SITE' !== siteMode()) requestAnimationFrame(fit);
-  floorId = id; LS.set('otga_floor', id); roomStart = null;
+  floorId = id; LS.set('cp_floor', id); roomStart = null;
   if (sel && sel.t === 'r') { const r = P.building.rooms.find(q => q.id === sel.id); if (r && r.floor !== id) sel = null; }
   renderFloorSw(); updateDrawbar(); render(); if (V3) V3.invalidate(); updatePanel();
 }
@@ -3707,7 +3712,7 @@ $('#floorSw').addEventListener('click', e => { const b = e.target.closest('[data
 const glCanvas = $('#gl');
 function setView(m) {
   if (isNarrow() && m === 'split') m = '3d';
-  viewMode = m; LS.set('otga_view', m);
+  viewMode = m; LS.set('cp_view', m);
   stage.classList.toggle('v3d', m === '3d'); stage.classList.toggle('vsplit', m === 'split');
   $$('#viewSw button').forEach(b => b.classList.toggle('on', b.dataset.view === m));
   if (m !== '2d' && !V3) {
@@ -3729,7 +3734,7 @@ function setView(m) {
 }
 $$('#viewSw button[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 function update3Dtools() { $('#roofBtn').classList.toggle('on', !!opts.roof); $('#xrayBtn').classList.toggle('on', !!opts.xray); $('#tgaBtn').classList.toggle('on', !!opts.tga); }
-$('#tgaBtn').onclick = () => { opts.tga = !opts.tga; LS.set('otga_opts', JSON.stringify(opts)); update3Dtools(); if (V3) V3.invalidate(); };
+$('#tgaBtn').onclick = () => { opts.tga = !opts.tga; LS.set('cp_opts', JSON.stringify(opts)); update3Dtools(); if (V3) V3.invalidate(); };
 // names of fixtures and plant next to the objects in the 3D view
 function draw3DLabels(project, w, h, dpr) {
   const c = $('#glo'), g = c.getContext('2d');
@@ -3751,9 +3756,9 @@ function draw3DLabels(project, w, h, dpr) {
     g.fillStyle = 'rgba(255,255,255,0.82)'; g.fillRect(p[0] - tw / 2, p[1] - 15, tw, 15); g.fillStyle = col; g.fillText(txt, p[0], p[1] - 2);
   }
 }
-$('#roofBtn').onclick = () => { opts.roof = !opts.roof; LS.set('otga_opts', JSON.stringify(opts)); update3Dtools(); if (V3) V3.invalidate(); };
-$('#xrayBtn').onclick = () => { opts.xray = !opts.xray; LS.set('otga_opts', JSON.stringify(opts)); update3Dtools(); if (V3) V3.invalidate(); };
-$('#zIn').addEventListener('change', e => { const v = parseNum(e.target.value); if (Number.isFinite(v) && Math.abs(v) < 1e6) { drawZ = Math.round(v); LS.set('otga_z', String(drawZ)); } e.target.value = fnum(drawZ); });
+$('#roofBtn').onclick = () => { opts.roof = !opts.roof; LS.set('cp_opts', JSON.stringify(opts)); update3Dtools(); if (V3) V3.invalidate(); };
+$('#xrayBtn').onclick = () => { opts.xray = !opts.xray; LS.set('cp_opts', JSON.stringify(opts)); update3Dtools(); if (V3) V3.invalidate(); };
+$('#zIn').addEventListener('change', e => { const v = parseNum(e.target.value); if (Number.isFinite(v) && Math.abs(v) < 1e6) { drawZ = Math.round(v); LS.set('cp_z', String(drawZ)); } e.target.value = fnum(drawZ); });
 $('#zIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
 $('#riserBtn').onclick = riserHere;
 
@@ -3764,7 +3769,7 @@ function init() {
   $('#labelSt').classList.toggle('on', !!opts.labels);
   $('#colorSel').value = opts.color === 'vel' ? 'vel' : 'system';
   updatePrintItem();
-  const saved = LS.get('otga_project');
+  const saved = LS.get('cp_project');
   if (saved) {
     try {
       const raw = JSON.parse(saved);
@@ -3774,7 +3779,7 @@ function init() {
         const D = demoBuilding({}), same = D.rooms.length === P.building.rooms.length && D.rooms.every(r => P.building.rooms.some(q => q.id === r.id && q.x0 === r.x0 && q.y0 === r.y0 && q.x1 === r.x1 && q.y1 === r.y1));
         if (same) P = demoProject();
       }
-      const u = LS.get('otga_underlay');
+      const u = LS.get('cp_underlay');
       if (u) P.underlay = sanitizeUnderlay(JSON.parse(u));
     } catch (e) { P = null; }
   }
@@ -3791,7 +3796,7 @@ function init() {
   setView(viewMode);
   requestAnimationFrame(() => { resize(); fit(); });
   if (first) { scheduleSave(); setTimeout(() => toast(t('welcome'), 5200), 400); }
-  window.__otga = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
+  window.__cp = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }
 init();
 }

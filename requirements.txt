@@ -1,5 +1,5 @@
-# OpenTGA HTTP API + ingestion (all free, local; no paid API).
-# The calculation core in src/opentga itself needs nothing beyond Python >= 3.10.
+# Co-Planer HTTP API + ingestion (all free, local; no paid API).
+# The calculation core in src/coplaner itself needs nothing beyond Python >= 3.10.
 
 # --- server
 fastapi>=0.110

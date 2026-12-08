@@ -1,5 +1,5 @@
 // ===================================================================
-// OpenTGA planning helpers (pure functions, no DOM, node-testable)
+// Co-Planer planning helpers (pure functions, no DOM, node-testable)
 //   * detectorLayout  - smoke detectors per room by monitored area and distance
 //                       (DIN 14676-1 for homes; area/distance editable for fire alarm
 //                       systems), corridor rule 15 m / 7.5 m
@@ -215,7 +215,7 @@ function gaebX83(info, lots) {
   const out = [];
   out.push('<?xml version="1.0" encoding="UTF-8"?>');
   out.push(`<GAEB xmlns="${ns}">`);
-  out.push(`<GAEBInfo><Version>3.3</Version><VersDate>2021-05</VersDate><Date>${xmlEsc(info.date)}</Date><Time>${xmlEsc(info.time || '00:00:00')}</Time><ProgSystem>OpenTGA</ProgSystem><ProgName>${xmlEsc(info.prog || 'OpenTGA')}</ProgName></GAEBInfo>`);
+  out.push(`<GAEBInfo><Version>3.3</Version><VersDate>2021-05</VersDate><Date>${xmlEsc(info.date)}</Date><Time>${xmlEsc(info.time || '00:00:00')}</Time><ProgSystem>Co-Planer</ProgSystem><ProgName>${xmlEsc(info.prog || 'Co-Planer')}</ProgName></GAEBInfo>`);
   out.push(`<PrjInfo><NamePrj>${xmlEsc(info.name)}</NamePrj><LblPrj>${xmlEsc(info.label || info.name)}</LblPrj><Cur>EUR</Cur><CurLbl>Euro</CurLbl></PrjInfo>`);
   out.push('<Award><DP>83</DP><AwardInfo><Cur>EUR</Cur><CurLbl>Euro</CurLbl></AwardInfo>');
   out.push(`<BoQ ID="${nid('BOQ')}"><BoQInfo><Name>${xmlEsc((info.label || info.name).slice(0, 20))}</Name><LblTx>${gaebTxt(info.label || info.name)}</LblTx>`

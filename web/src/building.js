@@ -1,5 +1,5 @@
 // ===================================================================
-// OpenTGA building model and physics (pure functions, no DOM)
+// Co-Planer building model and physics (pure functions, no DOM)
 //   * materials and layered constructions -> U-value (DIN EN ISO 6946)
 //   * rooms on floors -> exterior/interior wall lengths, floors, roofs
 //   * room heat load from geometry (structure of DIN EN 12831-1, simplified)

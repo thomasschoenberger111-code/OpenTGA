@@ -2,11 +2,11 @@ import math
 
 import pytest
 
-from opentga.calc import (Component, Criteria, RoomInput, friction_factor, heat_load,
+from coplaner.calc import (Component, Criteria, RoomInput, friction_factor, heat_load,
                           pipe_pressure_drop, solve_heating_tree, water_at)
-from opentga.catalog import default_catalog
-from opentga.core import ModelError, Network, Node, NodeKind, Project, Segment
-from opentga.io import demo_project
+from coplaner.catalog import default_catalog
+from coplaner.core import ModelError, Network, Node, NodeKind, Project, Segment
+from coplaner.io import demo_project
 
 
 # ---------------------------------------------------------------- fluids

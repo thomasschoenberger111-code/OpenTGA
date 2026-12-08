@@ -1,12 +1,12 @@
 """PDF -> Markdown with page markers.
 
-Engine order (OPENTGA_PDF_ENGINE):
+Engine order (COPLANER_PDF_ENGINE):
   auto       pymupdf4llm / pymupdf  ->  pdfplumber  ->  pypdf
   docling    docling (layout model, own OCR; heavy)  ->  auto chain
   pymupdf | pdfplumber | pypdf   start with that engine
 
 Pages without a text layer (scans) are rendered and read with Tesseract OCR
-(pytesseract), language from OPENTGA_OCR_LANG (default deu+eng).
+(pytesseract), language from COPLANER_OCR_LANG (default deu+eng).
 Repeated page headers/footers are removed, numbered headings
 ("5.2.1 Bemessung …", "§ 5 …", "Anhang A …") become Markdown headings.
 """

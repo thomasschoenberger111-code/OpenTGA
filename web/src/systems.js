@@ -1,5 +1,5 @@
 // ===================================================================
-// OpenTGA building services generated from the building model
+// Co-Planer building services generated from the building model
 //
 // Installation concept (single-family house without basement, typical German practice):
 //   * floor build-up: heating flow/return and drinking water lie on the raw slab in the

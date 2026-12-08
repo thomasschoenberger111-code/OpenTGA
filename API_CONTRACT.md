@@ -1,12 +1,12 @@
-# OpenTGA HTTP API – contract v1
+# Co-Planer HTTP API – contract v1
 
-For clients such as the `massstab` connector. Server: `server.py` (FastAPI). Live schema: `GET /openapi.json`, UI: `/docs`.
+For clients such as the Co-Planer app and its connectors. Server: `server.py` (FastAPI). Live schema: `GET /openapi.json`, UI: `/docs`.
 
 | | |
 |---|---|
 | Base URL | `http://127.0.0.1:8000` (later e.g. `http://<home-server>:8000`) |
 | Prefix | `/api/v1` |
-| Auth | header `x-api-key: <OPENTGA_API_KEY>` on every route except `GET /api/v1/health` |
+| Auth | header `x-api-key: <COPLANER_API_KEY>` on every route except `GET /api/v1/health` |
 | Body | `content-type: application/json`, UTF-8 |
 | Strict input | numbers as JSON numbers (`20`, not `"20"`), booleans as `true/false`, unknown fields rejected |
 | Units | in the field name: `_mm _m _m2 _m3 _c _k _w _pa _kg_s _l_h _m_s` |
@@ -36,14 +36,14 @@ For clients such as the `massstab` connector. Server: `server.py` (FastAPI). Liv
 | 422 | `{"detail": [{"type": "float_type", "loc": ["body","temp_c"], "msg": "...", ...}]}` | schema violation |
 | 422 | `{"detail": "unknown material 'gold'; known: ['copper', 'mlcp', 'steel']"}` | input valid but not computable |
 | 404 | `{"detail": "unknown table 'x'"}` | tables/query |
-| 503 | `{"detail": "OPENTGA_API_KEY is not configured on the server"}` | server misconfigured |
+| 503 | `{"detail": "COPLANER_API_KEY is not configured on the server"}` | server misconfigured |
 
 ---
 
 ## GET /api/v1/health
 
 ```json
-{"status": "ok", "service": "opentga", "version": "0.10.0", "api_version": "v1",
+{"status": "ok", "service": "coplaner", "version": "0.11.0", "api_version": "v1",
  "time_utc": "2026-11-29T20:42:03+00:00",
  "knowledge": {"backend": "chroma", "documents": 9, "chunks": 32, "tables": 3}}
 ```
@@ -232,7 +232,7 @@ curl -s -X POST http://127.0.0.1:8000/api/v1/knowledge/search -H "x-api-key: $KE
 
 ```bash
 pip install -r requirements.txt            # + optional: requirements-optional.txt
-cp .env.example .env                       # set OPENTGA_API_KEY:
+cp .env.example .env                       # set COPLANER_API_KEY:
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 uvicorn server:app --host 127.0.0.1 --port 8000      # or: python server.py
 

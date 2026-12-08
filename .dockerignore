@@ -2,7 +2,7 @@
 .env
 data
 web
-OpenTGA.html
+Co-Planer.html
 tests
 docs
 **/__pycache__

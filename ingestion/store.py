@@ -1,6 +1,6 @@
 """Knowledge base: passports + chunks + full-text index (SQLite) + vector store.
 
-SQLite (data/opentga_knowledge.db) is the source of truth; the vector store is
+SQLite (data/coplaner_knowledge.db) is the source of truth; the vector store is
 derived from it and can be rebuilt any time (`python -m ingestion reindex-vectors`).
 
 Search modes

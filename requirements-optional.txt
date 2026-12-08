@@ -2,17 +2,17 @@
 -r requirements.txt
 
 # Multilingual embeddings (German norms, Russian/German questions). Pulls PyTorch (~1-2 GB).
-# then set OPENTGA_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+# then set COPLANER_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 sentence-transformers>=3.0
 
-# Qdrant instead of Chroma (OPENTGA_VECTOR_BACKEND=qdrant; needs sentence-transformers)
+# Qdrant instead of Chroma (COPLANER_VECTOR_BACKEND=qdrant; needs sentence-transformers)
 qdrant-client>=1.10
 
-# Faster/better PDF layout and tables. NOTE: PyMuPDF is AGPL-3.0 - check before distributing OpenTGA.
+# Faster/better PDF layout and tables. NOTE: PyMuPDF is AGPL-3.0 - check before distributing Co-Planer.
 pymupdf>=1.24
 pymupdf4llm>=0.0.17
 
-# Layout model with table structure + own OCR (OPENTGA_PDF_ENGINE=docling). Heavy, slow, MIT.
+# Layout model with table structure + own OCR (COPLANER_PDF_ENGINE=docling). Heavy, slow, MIT.
 docling>=2.0
 
 # Exact IFC property sets via IfcOpenShell (otherwise the built-in STEP reader is used)
