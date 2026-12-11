@@ -223,6 +223,44 @@ table.t td.w{color:var(--warn)}
  #app,#modal,.menu{display:none!important}
  #printArea{display:block!important}
 }
+
+/* ---- schematics (Schema view) ---- */
+#scview{position:absolute;inset:0;z-index:1;display:none;flex-direction:column;background:var(--cv-bg);color:var(--ink);--scfill:var(--cv-bg)}
+#stage.vscheme #scview{display:flex}
+#stage.vscheme #cv,#stage.vscheme #gl,#stage.vscheme #glo,#stage.vscheme #leftSw,#stage.vscheme #v3tools,#stage.vscheme #drawbar,#stage.vscheme #empty,#stage.vscheme #legend,#stage.vscheme #simbar,#stage.vscheme #simBtn{display:none!important}
+#scbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;padding-top:54px;border-bottom:1px solid var(--line);background:var(--panel)}
+#scbar select{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 6px;max-width:190px}
+#scbar .chip{height:34px;white-space:nowrap}
+#scbar .sp{flex:1}
+#scmain{flex:1;display:flex;min-height:0}
+#scpal{width:150px;flex:none;overflow:auto;border-right:1px solid var(--line);background:var(--panel);padding:6px}
+#scpal h4{margin:8px 2px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--sub)}
+#scpal .g{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#scpal button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 2px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);font-size:10px;line-height:1.15;color:var(--ink)}
+#scpal button.on{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+#scpal svg{width:44px;height:34px;color:inherit}
+#scwrap{flex:1;position:relative;min-width:0}
+#scsvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}
+#scsvg [data-i]{cursor:move}
+#scsvg [data-l]{cursor:pointer}
+#scsvg .scport{fill:var(--panel);stroke:var(--accent);stroke-width:1.6;cursor:crosshair}
+#scsvg .scport.hot{fill:var(--accent)}
+#scsvg .scport.used{display:none}
+#scsvg.sim .scflow{animation:scflow 1s linear infinite}
+@keyframes scflow{to{stroke-dashoffset:-16}}
+#scinfo{position:absolute;left:8px;bottom:8px;max-width:min(380px,calc(100% - 16px));max-height:46%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:8px 10px;font-size:13px;display:none}
+#scinfo.on{display:block}
+#scinfo label{display:flex;align-items:center;gap:6px;margin:4px 0}
+#scinfo label>span{flex:0 0 118px;color:var(--sub);font-size:12px}
+#scinfo input,#scinfo select,#scinfo textarea{flex:1;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);padding:0 6px}
+#scinfo textarea{height:48px;padding:4px 6px}
+#scinfo .msg{display:block;width:100%;text-align:left;border:0;border-left:3px solid var(--line);background:none;padding:3px 6px;margin:2px 0;font-size:12.5px}
+#scinfo .msg.err{border-color:var(--err)}#scinfo .msg.warn{border-color:var(--warn)}#scinfo .msg.ok{border-color:var(--ok)}
+#scinfo .hd{display:flex;align-items:center;justify-content:space-between;font-weight:600;margin-bottom:2px}
+#scinfo .hd button{border:0;background:none;font-size:16px;color:var(--sub)}
+#schint{position:absolute;right:10px;bottom:8px;font-size:11.5px;color:var(--sub);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 8px;max-width:46%;pointer-events:none}
+#scempty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--sub);pointer-events:none}
+@media (max-width:760px){#scpal{width:100%;height:84px;border-right:0;border-bottom:1px solid var(--line);display:flex;gap:4px;padding:4px}#scpal h4{display:none}#scpal{overflow-x:auto;overflow-y:hidden}#scpal .g{display:flex;gap:4px;flex:none}#scpal button{width:62px;min-width:62px;flex:none;overflow:hidden}#scmain{flex-direction:column}#schint{display:none}#scinfo{max-height:38%}}
 </style>
 </head>
 <body>
@@ -263,7 +301,25 @@ table.t td.w{color:var(--warn)}
   <canvas id="cv"></canvas>
   <canvas id="gl"></canvas>
   <canvas id="glo"></canvas>
-  <div id="viewSw" role="group" aria-label="2D / 3D"><button data-view="2d">2D</button><button data-view="3d">3D</button><button data-view="split">2D | 3D</button><button id="simBtn" data-i18n="sim_btn"></button></div>
+  <div id="viewSw" role="group" aria-label="2D / 3D"><button data-view="2d">2D</button><button data-view="3d">3D</button><button data-view="split">2D | 3D</button><button id="scBtn" data-i18n="sc_btn"></button><button id="simBtn" data-i18n="sim_btn"></button></div>
+  <div id="scview">
+   <div id="scbar">
+    <select id="scSel" aria-label="Schema"></select>
+    <select id="scGenSel" aria-label="Aus Modell"></select>
+    <button class="chip" id="scNewBtn" data-i18n="sc_new"></button>
+    <button class="chip" id="scGenBtn" data-i18n="sc_gen"></button>
+    <button class="chip" id="scCheckBtn" data-i18n="sc_check"></button>
+    <button class="chip" id="scSimBtn" data-i18n="sc_sim"></button>
+    <button class="chip" id="scModBtn" data-i18n="sc_tomodel"></button>
+    <span class="sp"></span>
+    <button class="chip" id="scSvgBtn" data-i18n="sc_svg"></button>
+    <button class="chip" id="scPngBtn" data-i18n="sc_png"></button>
+    <button class="chip" id="scDelBtn" aria-label="Delete">🗑</button>
+   </div>
+   <div id="scmain"><div id="scpal"></div>
+    <div id="scwrap"><svg id="scsvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="scempty"></div><div id="schint"></div><div id="scinfo"></div></div>
+   </div>
+  </div>
   <div id="leftSw"><div id="floorSw" role="group" aria-label="Floors"></div><div id="sysSw" role="group" aria-label="Trades"></div></div>
   <div id="v3tools"><button class="chip" id="roofBtn" data-i18n="v3_roof"></button><button class="chip" id="xrayBtn" data-i18n="v3_xray"></button><button class="chip" id="tgaBtn" data-i18n="v3_tga"></button></div>
   <div id="simbar" hidden>

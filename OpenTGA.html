@@ -223,6 +223,44 @@ table.t td.w{color:var(--warn)}
  #app,#modal,.menu{display:none!important}
  #printArea{display:block!important}
 }
+
+/* ---- schematics (Schema view) ---- */
+#scview{position:absolute;inset:0;z-index:1;display:none;flex-direction:column;background:var(--cv-bg);color:var(--ink);--scfill:var(--cv-bg)}
+#stage.vscheme #scview{display:flex}
+#stage.vscheme #cv,#stage.vscheme #gl,#stage.vscheme #glo,#stage.vscheme #leftSw,#stage.vscheme #v3tools,#stage.vscheme #drawbar,#stage.vscheme #empty,#stage.vscheme #legend,#stage.vscheme #simbar,#stage.vscheme #simBtn{display:none!important}
+#scbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;padding-top:54px;border-bottom:1px solid var(--line);background:var(--panel)}
+#scbar select{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 6px;max-width:190px}
+#scbar .chip{height:34px;white-space:nowrap}
+#scbar .sp{flex:1}
+#scmain{flex:1;display:flex;min-height:0}
+#scpal{width:150px;flex:none;overflow:auto;border-right:1px solid var(--line);background:var(--panel);padding:6px}
+#scpal h4{margin:8px 2px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--sub)}
+#scpal .g{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#scpal button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 2px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);font-size:10px;line-height:1.15;color:var(--ink)}
+#scpal button.on{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+#scpal svg{width:44px;height:34px;color:inherit}
+#scwrap{flex:1;position:relative;min-width:0}
+#scsvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}
+#scsvg [data-i]{cursor:move}
+#scsvg [data-l]{cursor:pointer}
+#scsvg .scport{fill:var(--panel);stroke:var(--accent);stroke-width:1.6;cursor:crosshair}
+#scsvg .scport.hot{fill:var(--accent)}
+#scsvg .scport.used{display:none}
+#scsvg.sim .scflow{animation:scflow 1s linear infinite}
+@keyframes scflow{to{stroke-dashoffset:-16}}
+#scinfo{position:absolute;left:8px;bottom:8px;max-width:min(380px,calc(100% - 16px));max-height:46%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:8px 10px;font-size:13px;display:none}
+#scinfo.on{display:block}
+#scinfo label{display:flex;align-items:center;gap:6px;margin:4px 0}
+#scinfo label>span{flex:0 0 118px;color:var(--sub);font-size:12px}
+#scinfo input,#scinfo select,#scinfo textarea{flex:1;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);padding:0 6px}
+#scinfo textarea{height:48px;padding:4px 6px}
+#scinfo .msg{display:block;width:100%;text-align:left;border:0;border-left:3px solid var(--line);background:none;padding:3px 6px;margin:2px 0;font-size:12.5px}
+#scinfo .msg.err{border-color:var(--err)}#scinfo .msg.warn{border-color:var(--warn)}#scinfo .msg.ok{border-color:var(--ok)}
+#scinfo .hd{display:flex;align-items:center;justify-content:space-between;font-weight:600;margin-bottom:2px}
+#scinfo .hd button{border:0;background:none;font-size:16px;color:var(--sub)}
+#schint{position:absolute;right:10px;bottom:8px;font-size:11.5px;color:var(--sub);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 8px;max-width:46%;pointer-events:none}
+#scempty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--sub);pointer-events:none}
+@media (max-width:760px){#scpal{width:100%;height:84px;border-right:0;border-bottom:1px solid var(--line);display:flex;gap:4px;padding:4px}#scpal h4{display:none}#scpal{overflow-x:auto;overflow-y:hidden}#scpal .g{display:flex;gap:4px;flex:none}#scpal button{width:62px;min-width:62px;flex:none;overflow:hidden}#scmain{flex-direction:column}#schint{display:none}#scinfo{max-height:38%}}
 </style>
 </head>
 <body>
@@ -263,7 +301,25 @@ table.t td.w{color:var(--warn)}
   <canvas id="cv"></canvas>
   <canvas id="gl"></canvas>
   <canvas id="glo"></canvas>
-  <div id="viewSw" role="group" aria-label="2D / 3D"><button data-view="2d">2D</button><button data-view="3d">3D</button><button data-view="split">2D | 3D</button><button id="simBtn" data-i18n="sim_btn"></button></div>
+  <div id="viewSw" role="group" aria-label="2D / 3D"><button data-view="2d">2D</button><button data-view="3d">3D</button><button data-view="split">2D | 3D</button><button id="scBtn" data-i18n="sc_btn"></button><button id="simBtn" data-i18n="sim_btn"></button></div>
+  <div id="scview">
+   <div id="scbar">
+    <select id="scSel" aria-label="Schema"></select>
+    <select id="scGenSel" aria-label="Aus Modell"></select>
+    <button class="chip" id="scNewBtn" data-i18n="sc_new"></button>
+    <button class="chip" id="scGenBtn" data-i18n="sc_gen"></button>
+    <button class="chip" id="scCheckBtn" data-i18n="sc_check"></button>
+    <button class="chip" id="scSimBtn" data-i18n="sc_sim"></button>
+    <button class="chip" id="scModBtn" data-i18n="sc_tomodel"></button>
+    <span class="sp"></span>
+    <button class="chip" id="scSvgBtn" data-i18n="sc_svg"></button>
+    <button class="chip" id="scPngBtn" data-i18n="sc_png"></button>
+    <button class="chip" id="scDelBtn" aria-label="Delete">🗑</button>
+   </div>
+   <div id="scmain"><div id="scpal"></div>
+    <div id="scwrap"><svg id="scsvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="scempty"></div><div id="schint"></div><div id="scinfo"></div></div>
+   </div>
+  </div>
   <div id="leftSw"><div id="floorSw" role="group" aria-label="Floors"></div><div id="sysSw" role="group" aria-label="Trades"></div></div>
   <div id="v3tools"><button class="chip" id="roofBtn" data-i18n="v3_roof"></button><button class="chip" id="xrayBtn" data-i18n="v3_xray"></button><button class="chip" id="tgaBtn" data-i18n="v3_tga"></button></div>
   <div id="simbar" hidden>
@@ -3344,6 +3400,606 @@ function buildElectrical(B, ST, E, fixtures, WL, out) {
 if (typeof module !== 'undefined') {
   module.exports = { FIXTURES, SYSCOL, SYS_GROUPS, PRODUCTS, overlapCheck, peakFlow, wasteFlow, routeTree, routePath, makeGrid, gridPath, accumulate, emitTree, bridgeSegs, clashCheck, buildSystems, buildElectrical, equipOf, storeys, fxConn, fxWorld, DRAIN_DN, DUCT_DN, isServiceRoom };
 }
+// ===================================================================
+// OpenTGA schematics (Fließ- und Strangschemata): pure functions, no DOM, node-testable.
+//
+//   scheme  = { id, name, dom: 'heat'|'vent'|'el'|'water', gen: bool, seq: {i, l}, items: [], links: [] }
+//   item    = { id, type, x, y, rot (0/90/180/270), label, no, p: {…values}, ref: {…link to the model} }
+//   link    = { id, a: 'item:port', b: 'item:port', col?, mid? }        (drawn a -> b = flow direction)
+//
+//   scNew / scAdd / scLink       build a scheme
+//   scRoute / scPort             geometry of pipes (orthogonal)
+//   scNets / scCheck             nets, media and the rule check ("Prüfen")
+//   schemeHeat / schemeVent / schemeEl / schemeWater / schemeRltFull    model -> scheme
+//   scHeatPlan / scVentPlan / scWaterPlan                               scheme -> model data
+//   scSvg                        drawing (static SVG, also used for the export)
+// Symbols follow the style of ISO 14617 / DIN 28000-4 (simplified).
+// ===================================================================
+
+const SC_DIRS = ['up', 'right', 'down', 'left'];
+const SC_DV = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
+
+// media: colour, dash, name [de, ru, en]
+const SC_MED = {
+  vl: { c: '#d42a3c', n: ['Vorlauf', 'Подача', 'Flow'] },
+  rl: { c: '#2f6fd6', d: '9 6', n: ['Rücklauf', 'Обратка', 'Return'] },
+  kw: { c: '#2e9e4f', n: ['Kaltwasser', 'Холодная вода', 'Cold water'] },
+  ww: { c: '#e0482a', n: ['Warmwasser', 'Горячая вода', 'Hot water'] },
+  zirk: { c: '#9b4dca', d: '9 6', n: ['Zirkulation', 'Циркуляция', 'Circulation'] },
+  zul: { c: '#e8890c', n: ['Zuluft', 'Приточный воздух', 'Supply air'] },
+  abl: { c: '#2563d6', n: ['Abluft', 'Вытяжной воздух', 'Extract air'] },
+  aul: { c: '#2e9e4f', n: ['Außenluft', 'Наружный воздух', 'Outdoor air'] },
+  fol: { c: '#7a7f87', n: ['Fortluft', 'Удаляемый воздух', 'Exhaust air'] },
+  uml: { c: '#8e44c9', n: ['Umluft', 'Рециркуляция', 'Recirculated air'] },
+  wrg: { c: '#0e9aa7', n: ['Wärmerückgewinnung', 'Рекуперация', 'Heat recovery'] },
+  el: { c: '#b8860b', n: ['Strom', 'Электричество', 'Power'] },
+  ctrl: { c: '#c026d3', d: '4 4', w: 1.5, n: ['Regelung', 'Регулирование', 'Control'] },
+  x: { c: '#3a3f47', n: ['neutral', 'нейтрально', 'neutral'] },
+};
+
+const scEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const scTx = (x, y, s, sz = 11, anchor = 'middle', ex = '') => `<text x="${x}" y="${y}" font-size="${sz}" text-anchor="${anchor}" stroke="none" fill="currentColor" ${ex}>${scEsc(s)}</text>`;
+
+// ---------------------------------------------------------------- symbols
+const SC_SYM = {};
+// ports: name -> [x, y, direction, medium, optional]; thru: pairs of ports that belong to the same net
+function scDef(id, dom, grp, n, w, h, ports, draw, o) { SC_SYM[id] = Object.assign({ id, dom, grp, n, w, h, ports, draw, thru: [] }, o || {}); }
+const BOW = '<path d="M-14-9L0 0L-14 9ZM14-9L0 0L14 9Z"/>';
+const MOT = '<path d="M0 0V-13"/><circle cy="-21" r="8"/>' + scTx(0, -17.5, 'M', 10);
+const AIRL = (id, dom, grp, n, w, h, draw, o) => scDef(id, dom, grp, n, w, h, { in: [-w / 2, 0, 'left', 'x'], out: [w / 2, 0, 'right', 'x'] }, draw, Object.assign({ thru: [['in', 'out']] }, o || {}));
+
+// ---- common
+scDef('jn', 'all', 'c', ['Verbindung', 'Узел', 'Junction'], 6, 6, { n: [0, 0, 'up', 'x'], e: [0, 0, 'right', 'x'], s: [0, 0, 'down', 'x'], w: [0, 0, 'left', 'x'] },
+  () => '<circle r="3.2" fill="currentColor"/>', { thru: [['n', 'e'], ['e', 's'], ['s', 'w']], hidden: true });
+scDef('txt', 'all', 'c', ['Text', 'Текст', 'Text'], 40, 16, {}, it => scTx(0, 4, (it.p && it.p.text) || it.label || 'Text', (it.p && it.p.size) || 13, 'middle', 'font-weight="600"'), { plain: true });
+scDef('frame', 'all', 'c', ['Rahmen', 'Рамка', 'Frame'], 200, 120, {}, it => `<rect x="${-(it.p.w || 200) / 2}" y="${-(it.p.h || 120) / 2}" width="${it.p.w || 200}" height="${it.p.h || 120}" rx="6" stroke-dasharray="10 6" fill="none"/>` + scTx(-(it.p.w || 200) / 2 + 8, -(it.p.h || 120) / 2 + 15, it.label || '', 11, 'start'), { plain: true, noLabel: true });
+
+// ---- heating
+const HP = (x, y, d, m) => [x, y, d, m];
+scDef('boiler', 'heat', 'h_gen', ['Wärmeerzeuger (Kessel)', 'Теплогенератор (котёл)', 'Heat generator (boiler)'], 60, 90,
+  { vl: HP(0, -45, 'up', 'vl'), rl: HP(0, 45, 'down', 'rl') },
+  () => '<rect x="-30" y="-45" width="60" height="90" rx="3"/><path d="M-12-18H12L-12 18H12"/>', { code: 'WE', gen: 'gas', lab: [-38, 0, 'end'] });
+scDef('hp', 'heat', 'h_gen', ['Wärmepumpe', 'Тепловой насос', 'Heat pump'], 60, 90,
+  { vl: HP(0, -45, 'up', 'vl'), rl: HP(0, 45, 'down', 'rl') },
+  () => '<rect x="-30" y="-45" width="60" height="90" rx="3"/><circle cy="-6" r="14"/><path d="M-9-6H9M3-12L9-6L3 0"/>' + scTx(0, 34, 'WP', 12), { code: 'WP', gen: 'hp', lab: [-38, 0, 'end'] });
+scDef('pump', 'heat', 'h_arm', ['Umwälzpumpe', 'Циркуляционный насос', 'Circulation pump'], 36, 36,
+  { in: HP(-18, 0, 'left', 'x'), out: HP(18, 0, 'right', 'x') },
+  () => '<circle r="17"/><path d="M-9-10L16 0L-9 10Z" fill="currentColor"/>', { thru: [['in', 'out']], code: 'P', spin: true });
+scDef('sv', 'heat', 'h_arm', ['Sicherheitsventil', 'Предохранительный клапан', 'Safety valve'], 30, 52,
+  { in: HP(0, 26, 'down', 'x') },
+  () => '<path d="M0 26V10"/><path d="M-10-4H10L0 10Z"/><path d="M0-4V-8L-6-12L6-17L-6-22L6-26L0-29"/>', { code: 'SV', lab: [18, 4, 'start'] });
+scDef('mag', 'heat', 'h_arm', ['Ausdehnungsgefäß', 'Расширительный бак', 'Expansion vessel'], 44, 62,
+  { in: HP(0, -31, 'up', 'x') },
+  () => '<path d="M0-31V-14"/><circle cy="8" r="22"/><path d="M-22 8H22"/>', { code: 'MAG', lab: [28, 8, 'start'] });
+scDef('v2', 'heat', 'h_arm', ['Durchgangsventil (Stellventil)', 'Проходной клапан', 'Two-way valve'], 32, 44,
+  { a: HP(-16, 0, 'left', 'x'), b: HP(16, 0, 'right', 'x') }, it => BOW + (it.p.motor === false ? '' : MOT), { thru: [['a', 'b']], code: '2WV' });
+scDef('v3', 'heat', 'h_arm', ['Dreiwegeventil (Mischer)', 'Трёхходовой клапан (смеситель)', 'Three-way valve (mixer)'], 32, 54,
+  { a: HP(-16, 0, 'left', 'x'), b: HP(16, 0, 'right', 'x'), ab: HP(0, 16, 'down', 'x') },
+  it => '<path d="M-16-9L0 0L-16 9ZM16-9L0 0L16 9ZM-9 16L0 0L9 16Z"/>' + (it.p.motor === false ? '' : MOT), { thru: [['a', 'ab']], code: '3WV' });
+scDef('srv', 'heat', 'h_arm', ['Strangregulierventil', 'Балансировочный клапан', 'Balancing valve'], 32, 36,
+  { a: HP(-16, 0, 'left', 'x'), b: HP(16, 0, 'right', 'x') }, () => BOW + '<path d="M-6-17H6L-6-7H6Z" fill="currentColor"/>', { thru: [['a', 'b']], code: 'SRV' });
+scDef('cap', 'heat', 'h_arm', ['Absperrventil (Kappenventil)', 'Запорный клапан', 'Shut-off valve'], 32, 32,
+  { a: HP(-16, 0, 'left', 'x'), b: HP(16, 0, 'right', 'x') }, () => BOW + '<path d="M0 0V-12M-5-12H5"/>', { thru: [['a', 'b']], code: 'AV' });
+scDef('strainer', 'heat', 'h_arm', ['Schmutzfänger', 'Грязевик', 'Strainer'], 28, 28,
+  { a: HP(-14, 0, 'left', 'x'), b: HP(14, 0, 'right', 'x') }, () => '<rect x="-14" y="-14" width="28" height="28"/><path d="M-14 14L14-14"/>', { thru: [['a', 'b']], code: 'SF' });
+scDef('check', 'heat', 'h_arm', ['Rückschlagventil', 'Обратный клапан', 'Check valve'], 30, 30,
+  { a: HP(-15, 0, 'left', 'x'), b: HP(15, 0, 'right', 'x') }, () => '<circle r="10"/><path d="M-15 0H-10M10 0H15M-4-6L-4 6"/>', { thru: [['a', 'b']], code: 'RV' });
+scDef('hw', 'heat', 'h_arm', ['Hydraulische Weiche', 'Гидравлическая стрелка', 'Hydraulic separator'], 30, 170,
+  { vli: HP(-15, -70, 'left', 'vl'), vlo: HP(15, -70, 'right', 'vl'), rli: HP(15, 70, 'right', 'rl'), rlo: HP(-15, 70, 'left', 'rl') },
+  () => '<rect x="-15" y="-85" width="30" height="170" rx="8"/>', { thru: [['vli', 'vlo'], ['rli', 'rlo']], code: 'HW', lab: [20, 0, 'start'] });
+scDef('buf', 'heat', 'h_arm', ['Pufferspeicher', 'Буферная ёмкость', 'Buffer tank'], 44, 170,
+  { vli: HP(-22, -70, 'left', 'vl'), vlo: HP(22, -70, 'right', 'vl'), rli: HP(22, 70, 'right', 'rl'), rlo: HP(-22, 70, 'left', 'rl') },
+  () => '<rect x="-22" y="-85" width="44" height="170" rx="14"/><path d="M-22-50H22M-22 50H22" stroke-dasharray="3 4"/>', { thru: [['vli', 'vlo'], ['rli', 'rlo']], code: 'PS', lab: [28, 0, 'start'] });
+scDef('dhw', 'heat', 'h_arm', ['Trinkwarmwasserspeicher', 'Бойлер ГВС', 'DHW cylinder'], 54, 92,
+  { vl: HP(-27, -22, 'left', 'vl'), rl: HP(-27, 22, 'left', 'rl'), kw: HP(0, 46, 'down', 'kw'), ww: HP(0, -46, 'up', 'ww') },
+  () => '<rect x="-27" y="-46" width="54" height="92" rx="14"/><path d="M-27-22H-8L-16-12L-8-2L-16 8L-8 18H-27" /> ' + scTx(10, 4, 'TWW', 11), { code: 'SP' });
+scDef('wmz', 'heat', 'h_arm', ['Wärmemengenzähler', 'Теплосчётчик', 'Heat meter'], 30, 30,
+  { a: HP(-15, 0, 'left', 'x'), b: HP(15, 0, 'right', 'x') }, () => '<rect x="-15" y="-15" width="30" height="30"/>' + scTx(0, 5, 'Q', 14), { thru: [['a', 'b']], code: 'WMZ' });
+const RADP = { top: HP(0, -28, 'up', 'vl'), bot: HP(0, 28, 'down', 'rl') };
+scDef('rad', 'heat', 'h_con', ['Heizkörper', 'Радиатор', 'Radiator'], 38, 56, RADP,
+  () => '<rect x="-19" y="-28" width="38" height="56"/><path d="M-10-21V21M0-21V21M10-21V21"/>', { code: 'HK', cons: true, lab: [26, 0, 'start'] });
+scDef('konv', 'heat', 'h_con', ['Konvektor', 'Конвектор', 'Convector'], 38, 56, RADP,
+  () => '<rect x="-19" y="-28" width="38" height="56"/><path d="M-12-14H12M-12 0H12M-12 14H12" stroke-dasharray="3 3"/>', { code: 'KV', cons: true, lab: [26, 0, 'start'] });
+scDef('fbh', 'heat', 'h_con', ['Fußbodenheizung', 'Тёплый пол', 'Underfloor heating'], 38, 56, RADP,
+  () => '<rect x="-19" y="-28" width="38" height="56"/><path d="M-11-19H11V-9H-11V1H11V11H-11V21"/>', { code: 'FBH', cons: true, lab: [26, 0, 'start'] });
+scDef('ahx', 'heat', 'h_con', ['Lufterhitzer', 'Калорифер', 'Air heater'], 38, 56, RADP,
+  () => '<rect x="-19" y="-28" width="38" height="56"/><path d="M-11-18L11-9L-11 0L11 9L-11 18"/>', { code: 'LE', cons: true, lab: [26, 0, 'start'] });
+
+// ---- ventilation (air flows from left to right; rotate 180° for the other direction)
+const ZIG = '<path d="M-14-14L14-7L-14 0L14 7L-14 14"/>';
+AIRL('damper', 'vent', 'v_air', ['Jalousieklappe', 'Воздушный клапан', 'Damper'], 30, 60, () => '<rect x="-15" y="-30" width="30" height="60"/><path d="M-9 20L9 8M-9 4L9-8M-9-12L9-24"/>', { code: 'K' });
+AIRL('vfilter', 'vent', 'v_air', ['Luftfilter', 'Воздушный фильтр', 'Air filter'], 30, 60, () => '<rect x="-15" y="-30" width="30" height="60"/><path d="M-15 30L15-30M-15 6L3-30M-3 30L15-6"/>', { code: 'F' });
+AIRL('silencer', 'vent', 'v_air', ['Schalldämpfer', 'Шумоглушитель', 'Silencer'], 44, 60, () => '<rect x="-22" y="-30" width="44" height="60"/><path d="M-11-30V30M0-30V30M11-30V30"/>', { code: 'SD' });
+AIRL('heater', 'vent', 'v_air', ['Lufterhitzer (Vor-/Nacherhitzer)', 'Воздухонагреватель', 'Air heating coil'], 34, 60, () => '<rect x="-17" y="-30" width="34" height="60"/><path d="M-11-22L11-11L-11 0L11 11L-11 22"/>', { code: 'LE', coil: true, lab: [0, -46, 'middle'], extra: { c1: [-8, 30, 'down', 'vl', true], c2: [8, 30, 'down', 'rl', true] } });
+AIRL('cooler', 'vent', 'v_air', ['Luftkühler', 'Воздухоохладитель', 'Air cooler'], 34, 60, () => '<rect x="-17" y="-30" width="34" height="60"/><path d="M-11-22L11-11L-11 0L11 11L-11 22"/>', { code: 'LK', coil: true, lab: [0, -46, 'middle'], extra: { c1: [-8, 30, 'down', 'rl', true], c2: [8, 30, 'down', 'rl', true] } });
+AIRL('humid', 'vent', 'v_air', ['Befeuchter', 'Увлажнитель', 'Humidifier'], 40, 60, () => '<rect x="-20" y="-30" width="40" height="60"/><path d="M0-16Q8-4 0 6Q-8-4 0-16Z"/><path d="M-12 18H12" stroke-dasharray="3 3"/>', { code: 'BF', extra: { act: [0, -30, 'up', 'ctrl', true], w: [0, 30, 'down', 'x', true] } });
+AIRL('dropsep', 'vent', 'v_air', ['Tropfenabscheider', 'Каплеуловитель', 'Droplet separator'], 26, 60, () => '<rect x="-13" y="-30" width="26" height="60"/><path d="M-13-18L0-9L-13 0L0 9L-13 18" />', { code: 'TA' });
+AIRL('fan', 'vent', 'v_air', ['Ventilator', 'Вентилятор', 'Fan'], 52, 52, () => '<circle r="24"/><path d="M-6-24L24 0M-6 24L24 0"/>', { code: 'V', spin: true });
+scDef('mix', 'vent', 'v_air', ['Mischkammer', 'Смесительная камера', 'Mixing chamber'], 64, 60,
+  { in: [-32, 0, 'left', 'aul'], out: [32, 0, 'right', 'zul'], uml: [0, 30, 'down', 'uml', true] },
+  () => '<rect x="-32" y="-30" width="64" height="60"/><path d="M-32-30L32 30M-32 30L32-30"/>', { code: 'MK' });
+scDef('wrg', 'vent', 'v_air', ['Wärmeübertrager (Kreuzgegenstrom)', 'Рекуператор', 'Heat exchanger (recuperator)'], 80, 170,
+  { ai: [-40, -70, 'left', 'aul'], zo: [40, -70, 'right', 'zul'], abi: [40, 70, 'right', 'abl'], fo: [-40, 70, 'left', 'fol'] },
+  () => '<rect x="-40" y="-85" width="80" height="170"/><path d="M-40-85L40 85M-40 85L40-85"/><path d="M-28-70H28M-28 70H28" stroke-dasharray="2 4"/>', { code: 'WRG', lab: [46, 0, 'start'] });
+scDef('coil', 'vent', 'v_air', ['Wärmetauscher (Kreislaufverbund)', 'Теплообменник (контур)', 'Run-around coil'], 40, 60,
+  { in: [-20, 0, 'left', 'x'], out: [20, 0, 'right', 'x'], c1: [-10, 30, 'down', 'wrg', true], c2: [10, 30, 'down', 'wrg', true] },
+  () => '<rect x="-20" y="-30" width="40" height="60"/><path d="M-12-22L12-11L-12 0L12 11L-12 22"/>', { thru: [['in', 'out']], code: 'WT' });
+scDef('dist', 'vent', 'v_air', ['Verteilkammer', 'Распределительная камера', 'Distribution chamber'], 56, 60,
+  { in: [28, 0, 'right', 'abl'], out: [-28, 0, 'left', 'fol'], up: [0, -30, 'up', 'uml', true] },
+  () => '<rect x="-28" y="-30" width="56" height="60"/>', { code: 'VK' });
+scDef('outlet', 'vent', 'v_air', ['Luftdurchlass', 'Воздухораспределитель', 'Air terminal'], 40, 40,
+  { in: [-20, 0, 'left', 'x'] }, () => '<circle r="19"/><path d="M-13-13L13 13M-13 13L13-13"/>', { code: 'LD', terminal: true, lab: [26, 0, 'start'] });
+scDef('air_in', 'vent', 'v_air', ['Luft ein/aus (Pfeil)', 'Вход/выход воздуха', 'Air in/out'], 56, 26,
+  { out: [28, 0, 'right', 'aul'], in: [-28, 0, 'left', 'x', true] }, () => '<path d="M-28-12H12L28 0L12 12H-28Z"/>', { code: 'LA', lab: [0, 26, 'middle'] });
+scDef('air_out', 'vent', 'v_air', ['Luft aus (Pfeil)', 'Выход воздуха', 'Air out'], 56, 26,
+  { in: [28, 0, 'right', 'fol'] }, () => '<path d="M28-12H-12L-28 0L-12 12H28Z"/>', { code: 'LA', lab: [0, 26, 'middle'] });
+scDef('sensor', 'vent', 'v_ctrl', ['Fühler (Temperatur/Feuchte)', 'Датчик (T/влажность)', 'Sensor (temp./humidity)'], 28, 28,
+  { s: [0, 14, 'down', 'ctrl'] }, it => '<circle r="14"/>' + scTx(0, 4, (it.p && it.p.code) || 'T', 13), { code: 'T' });
+scDef('ctrl', 'vent', 'v_ctrl', ['Regler', 'Регулятор', 'Controller'], 36, 36,
+  { in1: [-18, -10, 'left', 'ctrl', true], in2: [-18, 0, 'left', 'ctrl', true], in3: [-18, 10, 'left', 'ctrl', true], out: [18, 0, 'right', 'ctrl', true] },
+  () => '<rect x="-18" y="-18" width="36" height="36"/><path d="M-18-18L18 18M-18 18L18-18"/>', { code: 'R' });
+scDef('actuator', 'vent', 'v_ctrl', ['Stellventil mit Antrieb', 'Регулирующий клапан', 'Control valve'], 32, 44,
+  { a: [-16, 0, 'left', 'x', true], b: [16, 0, 'right', 'x', true], act: [0, -29, 'up', 'ctrl', true] }, () => BOW + MOT, { thru: [['a', 'b']], code: 'SV' });
+
+// ---- electrical (single-line diagram, top to bottom)
+scDef('feed', 'el', 'e_main', ['Netzanschluss', 'Ввод питания', 'Mains connection'], 56, 40,
+  { out: [0, 20, 'down', 'el'] }, () => '<rect x="-28" y="-20" width="56" height="40" rx="4"/>' + scTx(0, 5, '3~ 400 V', 11), { code: 'NA' });
+scDef('meter', 'el', 'e_main', ['Zähler', 'Счётчик', 'Meter'], 44, 44,
+  { in: [0, -22, 'up', 'el'], out: [0, 22, 'down', 'el'] }, () => '<rect x="-22" y="-22" width="44" height="44"/>' + scTx(0, 5, 'kWh', 11), { thru: [['in', 'out']], code: 'Z' });
+scDef('mainsw', 'el', 'e_main', ['Hauptschalter', 'Главный выключатель', 'Main switch'], 30, 56,
+  { in: [0, -28, 'up', 'el'], out: [0, 28, 'down', 'el'] }, () => '<path d="M0-28V-12M0-12L10 10M0 28V10"/><path d="M-5-4H5M-5 2H5" />', { thru: [['in', 'out']], code: 'HS' });
+scDef('rcd', 'el', 'e_prot', ['Fehlerstromschutz (RCD)', 'УЗО', 'RCD'], 48, 56,
+  { in: [0, -28, 'up', 'el'], out: [0, 28, 'down', 'el'] }, () => '<rect x="-24" y="-28" width="48" height="56" rx="3"/>' + scTx(0, -4, 'RCD', 12) + scTx(0, 14, '30 mA', 10), { thru: [['in', 'out']], code: 'FI', lab: [30, 0, 'start'] });
+scDef('mcb', 'el', 'e_prot', ['Leitungsschutzschalter', 'Автоматический выключатель', 'Circuit breaker'], 26, 44,
+  { in: [0, -22, 'up', 'el'], out: [0, 22, 'down', 'el'] }, () => '<path d="M0-22V-9M0-9L8 9M0 22V9"/><path d="M-5-2H5" />', { thru: [['in', 'out']], code: 'LS', lab: [14, -2, 'start'] });
+scDef('load', 'el', 'e_load', ['Verbraucher / Stromkreis', 'Потребитель / цепь', 'Load / circuit'], 62, 50,
+  { in: [0, -25, 'up', 'el'] }, it => '<rect x="-31" y="-25" width="62" height="50" rx="8"/>' + scTx(0, 4, (it.p && it.p.code) || 'SD', 12), { code: 'V' });
+
+// ---- drinking water (fixtures: top = cold, bottom = hot)
+scDef('conn', 'water', 'w_arm', ['Hausanschluss', 'Ввод воды', 'Service connection'], 40, 30,
+  { out: [20, 0, 'right', 'kw'] }, () => '<rect x="-20" y="-15" width="40" height="30"/>' + scTx(0, 5, 'HA', 11), { code: 'HA' });
+scDef('wmeter', 'water', 'w_arm', ['Wasserzähler', 'Счётчик воды', 'Water meter'], 32, 32,
+  { a: [-16, 0, 'left', 'x'], b: [16, 0, 'right', 'x'] }, () => '<circle r="16"/>' + scTx(0, 4, 'WZ', 11), { thru: [['a', 'b']], code: 'WZ' });
+scDef('wfilter', 'water', 'w_arm', ['Trinkwasserfilter', 'Фильтр', 'Water filter'], 28, 28,
+  { a: [-14, 0, 'left', 'x'], b: [14, 0, 'right', 'x'] }, () => '<rect x="-14" y="-14" width="28" height="28"/><path d="M-14 14L14-14M-14 2L2-14M-2 14L14-2"/>', { thru: [['a', 'b']], code: 'WF' });
+scDef('prv', 'water', 'w_arm', ['Druckminderer', 'Редуктор давления', 'Pressure reducer'], 32, 40,
+  { a: [-16, 0, 'left', 'x'], b: [16, 0, 'right', 'x'] }, () => BOW + '<path d="M0 0V-14M-6-14H6M0-14L-5-19M0-14L5-19"/>', { thru: [['a', 'b']], code: 'DM' });
+scDef('wcheck', 'water', 'w_arm', ['Rückflussverhinderer', 'Обратный клапан', 'Backflow preventer'], 30, 30,
+  { a: [-15, 0, 'left', 'x'], b: [15, 0, 'right', 'x'] }, () => '<circle r="10"/><path d="M-15 0H-10M10 0H15M-4-6L-4 6"/>', { thru: [['a', 'b']], code: 'RV' });
+scDef('wcap', 'water', 'w_arm', ['Absperrarmatur', 'Запорная арматура', 'Isolating valve'], 32, 32,
+  { a: [-16, 0, 'left', 'x'], b: [16, 0, 'right', 'x'] }, () => BOW + '<path d="M0 0V-12M-5-12H5"/>', { thru: [['a', 'b']], code: 'AV' });
+scDef('wdhw', 'water', 'w_arm', ['Warmwasserspeicher', 'Водонагреватель', 'Hot water cylinder'], 54, 80,
+  { kw: [0, -40, 'up', 'kw'], ww: [0, 40, 'down', 'ww'] }, () => '<rect x="-27" y="-40" width="54" height="80" rx="14"/>' + scTx(0, 4, 'TWW', 12), { code: 'SP' });
+scDef('wpump', 'water', 'w_arm', ['Zirkulationspumpe', 'Циркуляционный насос ГВС', 'Circulation pump'], 36, 36,
+  { in: [-18, 0, 'left', 'zirk'], out: [18, 0, 'right', 'zirk'] }, () => '<circle r="17"/><path d="M-9-10L16 0L-9 10Z" fill="currentColor"/>', { thru: [['in', 'out']], code: 'ZP', spin: true });
+const FXP = { kw: [0, -26, 'up', 'kw'], ww: [0, 26, 'down', 'ww', true] };
+for (const [id, n, code, hot] of [['fx_wc', ['WC', 'Унитаз', 'WC'], 'WC', 0], ['fx_wt', ['Waschtisch', 'Умывальник', 'Washbasin'], 'WT', 1], ['fx_hwb', ['Handwaschbecken', 'Раковина для рук', 'Hand basin'], 'HB', 1],
+  ['fx_du', ['Dusche', 'Душ', 'Shower'], 'DU', 1], ['fx_bw', ['Badewanne', 'Ванна', 'Bathtub'], 'BW', 1], ['fx_sp', ['Küchenspüle', 'Кухонная мойка', 'Kitchen sink'], 'SP', 1],
+  ['fx_gs', ['Geschirrspüler', 'Посудомоечная машина', 'Dishwasher'], 'GS', 0], ['fx_wm', ['Waschmaschine', 'Стиральная машина', 'Washing machine'], 'WM', 0]]) {
+  scDef(id, 'water', 'w_fx', n, 50, 52, hot ? FXP : { kw: FXP.kw }, () => `<rect x="-25" y="-26" width="50" height="52" rx="6"/>` + scTx(0, 5, code, 13), { code, cons: true, fx: id.slice(3), hot: !!hot, lab: [32, 0, 'start'] });
+}
+const SC_GROUPS = {
+  c: ['Allgemein', 'Общее', 'General'], h_gen: ['Wärmeerzeuger', 'Теплогенераторы', 'Generators'], h_arm: ['Armaturen und Speicher', 'Арматура и ёмкости', 'Fittings and tanks'],
+  h_con: ['Verbraucher', 'Потребители', 'Consumers'], v_air: ['Luftführung', 'Воздушный тракт', 'Air path'], v_ctrl: ['Regelung', 'Регулирование', 'Control'],
+  e_main: ['Einspeisung', 'Ввод', 'Incomer'], e_prot: ['Schutzorgane', 'Защита', 'Protection'], e_load: ['Verbraucher', 'Потребители', 'Loads'],
+  w_arm: ['Armaturen', 'Арматура', 'Fittings'], w_fx: ['Entnahmestellen', 'Водоразбор', 'Fixtures'],
+};
+const SC_DOMS = { heat: ['Heizung', 'Отопление', 'Heating'], vent: ['Lüftung', 'Вентиляция', 'Ventilation'], el: ['Elektro', 'Электрика', 'Electrical'], water: ['Trinkwasser', 'Водоснабжение', 'Drinking water'] };
+const scLabel = (a, li) => (a && (a[li] != null ? a[li] : a[2])) || '';
+
+// ---------------------------------------------------------------- document
+function scNew(dom, name) { return { id: 'SC' + Date.now().toString(36) + Math.floor(Math.random() * 1e3), name: name || SC_DOMS[dom][0], dom, gen: false, seq: { i: 0, l: 0 }, items: [], links: [] }; }
+function scAdd(s, type, x, y, o) {
+  const id = 'i' + (++s.seq.i);
+  const it = Object.assign({ id, type, x: Math.round(x / 10) * 10, y: Math.round(y / 10) * 10, rot: 0, label: '', no: null, p: {}, ref: null }, o || {});
+  s.items.push(it); return it;
+}
+function scLink(s, a, b, o) { const l = Object.assign({ id: 'l' + (++s.seq.l), a, b }, o || {}); s.links.push(l); return l; }
+const scItem = (s, id) => s.items.find(i => i.id === id);
+function scPort(it, name) {
+  const S = SC_SYM[it.type]; if (!S) return null;
+  const q = S.ports[name] || (S.extra && S.extra[name]); if (!q) return null;
+  let [x, y, d] = q; const r = (((it.rot || 0) / 90) | 0) % 4;
+  for (let k = 0; k < ((r + 4) % 4); k++) { [x, y] = [-y, x]; d = SC_DIRS[(SC_DIRS.indexOf(d) + 1) % 4]; }
+  return { x: it.x + x, y: it.y + y, dir: d, m: (it.p && it.p.pm && it.p.pm[name]) || q[3] || 'x', opt: !!q[4], stub: it.type === 'jn' ? 0 : 20 };
+}
+const scEnd = (s, key) => { const [i, p] = String(key).split(':'); const it = scItem(s, i); return it ? scPort(it, p) : null; };
+function scPorts(it) { const S = SC_SYM[it.type]; return S ? Object.keys(S.ports).concat(Object.keys(S.extra || {})) : []; }
+
+/** Orthogonal route between two ports: [{x,y}, …]. mid = fixed x or y of the middle segment. */
+function scRoute(A, B, mid) {
+  if (A.x === B.x || A.y === B.y) return [{ x: A.x, y: A.y }, { x: B.x, y: B.y }];
+  const dA = SC_DV[A.dir], dB = SC_DV[B.dir];
+  const A1 = { x: A.x + dA[0] * (A.stub ?? 20), y: A.y + dA[1] * (A.stub ?? 20) }, B1 = { x: B.x + dB[0] * (B.stub ?? 20), y: B.y + dB[1] * (B.stub ?? 20) };
+  const hA = dA[0] !== 0, hB = dB[0] !== 0, pts = [{ x: A.x, y: A.y }, A1];
+  if (hA && hB) { const mx = mid != null ? mid : (A1.x + B1.x) / 2; pts.push({ x: mx, y: A1.y }, { x: mx, y: B1.y }); }
+  else if (!hA && !hB) { const my = mid != null ? mid : (A1.y + B1.y) / 2; pts.push({ x: A1.x, y: my }, { x: B1.x, y: my }); }
+  else if (hA) pts.push({ x: B1.x, y: A1.y }); else pts.push({ x: A1.x, y: B1.y });
+  pts.push(B1, { x: B.x, y: B.y });
+  const out = [];
+  for (const p of pts) { const n = out.length; if (n && out[n - 1].x === p.x && out[n - 1].y === p.y) continue; if (n > 1 && ((out[n - 2].x === out[n - 1].x && out[n - 1].x === p.x) || (out[n - 2].y === out[n - 1].y && out[n - 1].y === p.y))) out.pop(); out.push(p); }
+  return out;
+}
+const scLinkPts = (s, l) => { const A = scEnd(s, l.a), B = scEnd(s, l.b); return A && B ? scRoute(A, B, l.mid) : null; };
+
+// ---------------------------------------------------------------- nets, media
+function scNets(s) {
+  const par = {}, f = k => { if (par[k] == null) par[k] = k; return par[k] === k ? k : (par[k] = f(par[k])); }, u = (a, b) => { par[f(a)] = f(b); };
+  for (const it of s.items) {
+    const S = SC_SYM[it.type]; if (!S) continue;
+    for (const pn of scPorts(it)) f(it.id + ':' + pn);
+    for (const [a, b] of S.thru || []) u(it.id + ':' + a, it.id + ':' + b);
+  }
+  for (const l of s.links) if (par[l.a] != null && par[l.b] != null) u(l.a, l.b);
+  const nets = {}, of = {};
+  for (const k of Object.keys(par)) {
+    const r = f(k), [i, pn] = k.split(':'), it = scItem(s, i), p = it && scPort(it, pn);
+    const N = nets[r] || (nets[r] = { id: r, ports: [], media: new Set(), items: new Set() });
+    N.ports.push(k); N.items.add(i); of[k] = r;
+    if (p && p.m !== 'x') N.media.add(p.m);
+  }
+  for (const N of Object.values(nets)) { const m = [...N.media]; N.medium = m.length === 1 ? m[0] : m.length ? 'conflict' : 'x'; }
+  return { nets, of };
+}
+const scMedOf = (NT, key) => { const n = NT.nets[NT.of[key]]; return n ? n.medium : 'x'; };
+
+// ---------------------------------------------------------------- rule check ("Prüfen")
+// every message is { lvl: 'err'|'warn'|'ok', k: i18n key (sck_*), a: [args], item?: id }
+function scCheck(s) {
+  const out = [], NT = scNets(s), nm = it => it.label ? String(it.label).split('\n')[0] : SC_SYM[it.type].code || it.type;
+  const msg = (lvl, k, a, item) => out.push({ lvl, k, a: a || [], item });
+  const linked = {}; for (const l of s.links) { linked[l.a] = (linked[l.a] || 0) + 1; linked[l.b] = (linked[l.b] || 0) + 1; }
+  const items = s.items.filter(i => SC_SYM[i.type] && !SC_SYM[i.type].plain);
+  // open ports and double connections
+  for (const it of items) {
+    const S = SC_SYM[it.type];
+    if (it.type === 'jn') { const n = ['n', 'e', 's', 'w'].reduce((q, p) => q + (linked[it.id + ':' + p] || 0), 0); if (n < 2) msg('warn', 'sck_jn', [], it.id); continue; }
+    for (const pn of scPorts(it)) {
+      const p = scPort(it, pn), c = linked[it.id + ':' + pn] || 0;
+      if (!c && !p.opt && !(it.p && it.p.free)) msg('warn', 'sck_open', [nm(it), pn], it.id);
+      if (c > 1 && p.m !== 'ctrl') msg('warn', 'sck_multi', [nm(it), pn], it.id);
+    }
+  }
+  // media must not mix
+  for (const N of Object.values(NT.nets)) if (N.medium === 'conflict') {
+    const names = [...N.media].map(m => scLabel(SC_MED[m].n, 2)).join(' / ');
+    msg('err', 'sck_mix', [names], [...N.items][0]);
+  }
+  const ofP = (it, pn) => NT.of[it.id + ':' + pn];
+  const byType = t => items.filter(i => i.type === t);
+  const inNet = (n, types, ports) => items.some(i => types.includes(i.type) && scPorts(i).some(pn => (!ports || ports.includes(pn)) && ofP(i, pn) === n));
+  const cnt = {};
+  if (s.dom === 'heat') {
+    const gens = items.filter(i => SC_SYM[i.type].gen);
+    if (!gens.length) msg('err', 'sck_h_gen');
+    for (const g of gens) {
+      const nv = ofP(g, 'vl'), nr = ofP(g, 'rl');
+      if (nv === nr) msg('err', 'sck_h_short', [nm(g)], g.id);
+      if (!byType('pump').some(p => ofP(p, 'in') === nv || ofP(p, 'in') === nr)) msg('err', 'sck_h_pump', [nm(g)], g.id);
+      if (!byType('sv').some(p => ofP(p, 'in') === nv || ofP(p, 'in') === nr)) msg('err', 'sck_h_sv', [nm(g)], g.id);
+      if (!byType('mag').some(p => ofP(p, 'in') === nv || ofP(p, 'in') === nr)) msg('err', 'sck_h_mag', [nm(g)], g.id);
+    }
+    const g0 = gens[0];
+    for (const c of items.filter(i => SC_SYM[i.type].cons)) {
+      cnt.cons = (cnt.cons || 0) + 1;
+      if (g0 && (ofP(c, 'top') !== ofP(g0, 'vl') || ofP(c, 'bot') !== ofP(g0, 'rl'))) msg('err', 'sck_h_cons', [nm(c)], c.id);
+      if (!c.p.room) msg('warn', 'sck_noroom', [nm(c)], c.id);
+      if (!(c.p.w > 0)) msg('warn', 'sck_h_w', [nm(c)], c.id);
+    }
+    if (!cnt.cons) msg('err', 'sck_h_nocons');
+  } else if (s.dom === 'vent') {
+    const fans = byType('fan'); if (!fans.length) msg('err', 'sck_v_fan'); else if (fans.length < 2) msg('warn', 'sck_v_fan1');
+    if (!byType('vfilter').length) msg('warn', 'sck_v_filter');
+    let qz = 0, qa = 0;
+    for (const o of byType('outlet')) {
+      const med = scMedOf(NT, o.id + ':in'), q = +o.p.q || 0;
+      if (!(q > 0) && !o.p.tpl) msg('warn', 'sck_v_q', [nm(o)], o.id);
+      if (med === 'zul') qz += q; else if (med === 'abl') qa += q; else if (med !== 'conflict') msg('warn', 'sck_v_med', [nm(o)], o.id);
+      if (!o.p.room && !o.p.tpl) msg('warn', 'sck_noroom', [nm(o)], o.id);
+    }
+    if (qz + qa > 0 && Math.abs(qz - qa) > 0.1 * Math.max(qz, qa)) msg('warn', 'sck_v_bal', [Math.round(qz), Math.round(qa)]);
+  } else if (s.dom === 'el') {
+    const feeds = byType('feed'); if (!feeds.length) msg('err', 'sck_e_feed');
+    // breadth-first search from the incomer; a circuit breaker is protected when an RCD lies on the way
+    const adj = {}; for (const l of s.links) { const a = l.a.split(':')[0], b = l.b.split(':')[0]; (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a); }
+    const seen = new Map(); const q = feeds.map(f => [f.id, false]); feeds.forEach(f => seen.set(f.id + '0', 1));
+    const prot = new Set(), reach = new Set();
+    while (q.length) { const [id, r] = q.shift(); reach.add(id); const it = scItem(s, id), r2 = r || (it && it.type === 'rcd'); if (r2 && it && it.type === 'mcb') prot.add(id);
+      for (const n of adj[id] || []) { const key = n + (r2 ? '1' : '0'); if (seen.has(key)) continue; seen.set(key, 1); q.push([n, r2]); } }
+    for (const m of byType('mcb')) { if (!reach.has(m.id)) msg('err', 'sck_e_dead', [nm(m)], m.id); else if (!prot.has(m.id)) msg('err', 'sck_e_rcd', [nm(m)], m.id); }
+    for (const l of byType('load')) if (!reach.has(l.id)) msg('err', 'sck_e_dead', [nm(l)], l.id); else if (!(adj[l.id] || []).some(n => (scItem(s, n) || {}).type === 'mcb' || (scItem(s, n) || {}).type === 'jn')) msg('warn', 'sck_e_mcb', [nm(l)], l.id);
+    for (const r of byType('rcd')) { const n = (adj[r.id] || []).length; if (n > 7) msg('warn', 'sck_e_six', [nm(r), n - 1], r.id); }
+  } else if (s.dom === 'water') {
+    const cn = byType('conn')[0]; if (!cn) msg('err', 'sck_w_conn');
+    if (!byType('wmeter').length) msg('warn', 'sck_w_meter'); if (!byType('prv').length) msg('warn', 'sck_w_prv'); if (!byType('wcheck').length) msg('warn', 'sck_w_chk');
+    const dh = byType('wdhw')[0];
+    for (const f of items.filter(i => SC_SYM[i.type].fx)) {
+      if (cn && ofP(f, 'kw') !== ofP(cn, 'out')) msg('err', 'sck_w_kw', [nm(f)], f.id);
+      if (SC_SYM[f.type].hot && linked[f.id + ':ww'] && (!dh || ofP(f, 'ww') !== ofP(dh, 'ww'))) msg('err', 'sck_w_ww', [nm(f)], f.id);
+      if (!f.p.room) msg('warn', 'sck_noroom', [nm(f)], f.id);
+    }
+  }
+  if (!out.some(m => m.lvl === 'err' || m.lvl === 'warn')) msg('ok', 'sck_ok', [s.items.filter(i => !SC_SYM[i.type].plain && i.type !== 'jn').length, s.links.length]);
+  return out;
+}
+
+// ---------------------------------------------------------------- drawing
+const scUsedMedia = s => { const NT = scNets(s), u = new Set(); for (const l of s.links) { const m = l.med || scMedOf(NT, l.a); if (SC_MED[m] && m !== 'x' && m !== 'conflict') u.add(m); } return [...u]; };
+function scBBox(s, pad = 40, legend = true) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const it of s.items) { const S = SC_SYM[it.type]; if (!S) continue; const w = (it.p && it.p.w && S.id === 'frame' ? it.p.w : S.w) / 2 + 40, h = (S.id === 'frame' && it.p.h ? it.p.h : S.h) / 2 + 24; x0 = Math.min(x0, it.x - w); x1 = Math.max(x1, it.x + w); y0 = Math.min(y0, it.y - h); y1 = Math.max(y1, it.y + h); }
+  for (const l of s.links) { const P = scLinkPts(s, l); if (P) for (const p of P) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } }
+  if (!isFinite(x0)) return { x: 0, y: 0, w: 600, h: 400 };
+  const lg = legend ? scUsedMedia(s).length * 18 + 10 : 0;
+  return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad + lg };
+}
+const scPath = P => 'M' + P.map(p => `${p.x} ${p.y}`).join('L');
+/** SVG markup of the scheme (inner content, no <svg> tag). o: {li, sel:Set, bad:Set, sim, ports, legend} */
+function scSvg(s, o = {}) {
+  const li = o.li == null ? 2 : o.li, NT = scNets(s), sel = o.sel || new Set(), bad = o.bad || {};
+  let g = '';
+  const used = new Set();
+  for (const l of s.links) {
+    const P = scLinkPts(s, l); if (!P) continue;
+    const med = l.med || scMedOf(NT, l.a), M = SC_MED[med === 'conflict' ? 'x' : med] || SC_MED.x; used.add(med);
+    const col = l.col || (med === 'conflict' ? '#ff00aa' : M.c), d = scPath(P), on = sel.has(l.id);
+    g += `<g data-l="${l.id}"><path d="${d}" fill="none" stroke="transparent" stroke-width="14"/>` +
+      `<path d="${d}" fill="none" stroke="${col}" stroke-width="${(M.w || 2.6) + (on ? 1.6 : 0)}"${M.d ? ` stroke-dasharray="${M.d}"` : ''} stroke-linejoin="round"${on ? ' filter="url(#scGlow)"' : ''}/>` +
+      (o.sim && med !== 'ctrl' && med !== 'x' ? `<path class="scflow" d="${d}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0.1 16"/>` : '') + '</g>';
+  }
+  for (const it of s.items) {
+    const S = SC_SYM[it.type]; if (!S) continue;
+    const on = sel.has(it.id), err = bad[it.id], strokeC = err === 'err' ? '#d4202f' : err === 'warn' ? '#d98a00' : 'currentColor';
+    const body = S.draw(it);   // pumps and fans turn while the simulation runs
+    g += `<g data-i="${it.id}" transform="translate(${it.x} ${it.y})${it.rot ? ` rotate(${it.rot})` : ''}" fill="var(--scfill,#fff)" stroke="${strokeC}" stroke-width="${on || err ? 2.6 : 2}" stroke-linecap="round" stroke-linejoin="round" style="color:${strokeC}">`;
+    g += (on ? `<rect x="${-S.w / 2 - 6}" y="${-S.h / 2 - 6}" width="${S.w + 12}" height="${S.h + 12}" rx="6" fill="none" stroke="#06afce" stroke-width="1.4" stroke-dasharray="4 3"/>` : '') + (S.spin && o.sim ? spinWrap(S, it) : body) + '</g>';
+    if (!S.plain || S.id === 'txt') {
+      const lab = String(it.label || '').split('\n'), L = S.lab || [0, S.h / 2 + 16, 'middle'];
+      if (it.type !== 'jn' && it.label && S.id !== 'txt' && !S.noLabel) g += lab.map((tx, k) => scTx(it.x + L[0], it.y + L[1] + (k - (L[2] === 'start' ? (lab.length - 1) / 2 : 0)) * 12.5 + (L[2] === 'start' ? 4 : 0), tx, 11, L[2], 'style="paint-order:stroke;stroke:var(--scbg,#fff);stroke-width:3px"')).join('');
+    }
+    if (it.no != null && it.no !== '') g += `<g transform="translate(${it.x - S.w / 2 - 2} ${it.y - S.h / 2 - 2})" fill="var(--scfill,#fff)" stroke="#555" stroke-width="1.3"><circle r="9"/>${scTx(0, 3.6, it.no, 10.5, 'middle', 'font-weight="600"')}</g>`;
+  }
+  if (o.legend !== false) {
+    const meds = scUsedMedia(s);
+    if (meds.length) {
+      const bb = o.bbox || scBBox(s), lx = bb.x + 12, ly = bb.y + bb.h - 8 - meds.length * 18;
+      g += `<g stroke="none">` + meds.map((m, k) => `<g transform="translate(${lx} ${ly + k * 18})"><path d="M0 0H34" stroke="${SC_MED[m].c}" stroke-width="${SC_MED[m].w || 2.6}"${SC_MED[m].d ? ` stroke-dasharray="${SC_MED[m].d}"` : ''} fill="none"/>${scTx(42, 4, scLabel(SC_MED[m].n, li), 11, 'start')}</g>`).join('') + '</g>';
+    }
+  }
+  return g;
+}
+const spinWrap = (S, it) => `<g>${S.draw(it)}<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="2.4s" repeatCount="indefinite"/></g>`;
+const scDefs = '<defs><filter id="scGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+/** complete SVG file (export): white paper, black ink */
+function scSvgFile(s, li) {
+  const bb = scBBox(s), W = Math.round(bb.w), H = Math.round(bb.h);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${bb.x} ${bb.y} ${bb.w} ${bb.h}" width="${W}" height="${H}" font-family="IBM Plex Sans,Arial,sans-serif" style="color:#16181d;--scfill:#fff;--scbg:#fff">${scDefs}<rect x="${bb.x}" y="${bb.y}" width="${bb.w}" height="${bb.h}" fill="#fff"/>` +
+    scTx(bb.x + 14, bb.y + 20, s.name, 14, 'start', 'font-weight="700"') + scSvg(s, { li, bbox: bb }) + '</svg>\n';
+}
+
+// ---------------------------------------------------------------- generators: model -> scheme
+// Words used in generated schemes [de, ru, en]
+const SC_WORDS = {
+  boiler: ['Kessel', 'Котёл', 'Boiler'], hp: ['Wärmepumpe', 'Тепловой насос', 'Heat pump'], buf: ['Puffer', 'Буфер', 'Buffer'],
+  oa: ['Außenluft', 'Наружный воздух', 'Outdoor air'], ea: ['Fortluft', 'Удаляемый воздух', 'Exhaust air'], unit: ['Lüftungsgerät', 'Вентустановка', 'Ventilation unit'],
+  sup: ['Zuluft', 'Приток', 'Supply'], ext: ['Abluft', 'Вытяжка', 'Extract'], sub: ['Verteiler', 'Щит', 'Distribution board'], in: ['Netz', 'Сеть', 'Mains'],
+};
+const scW = (ctx, k) => scLabel(SC_WORDS[k], ctx.li == null ? 0 : ctx.li);
+
+// A "ladder" is a distribution with the consumers between two bus lines
+// (top: flow / cold water, bottom: return / hot water), one row per floor.
+const SC_ROWH = 300, SC_BUSH = 140;
+function scLadder(s, rows, cfg) {
+  const { xr1, xr2, xc } = cfg, res = { jt: [], jb: [] };
+  const lk = (a, b) => scLink(s, a, b);
+  rows.forEach((row, r) => {
+    const y0 = r * SC_ROWH, yT = y0, yB = y0 + SC_BUSH;
+    const jt = scAdd(s, 'jn', xr1, yT), jb = scAdd(s, 'jn', xr2, yB);
+    res.jt.push(jt); res.jb.push(jb);
+    if (r > 0) { lk(res.jt[r - 1].id + ':s', jt.id + ':n'); lk(jb.id + ':n', res.jb[r - 1].id + ':s'); }
+    scAdd(s, 'txt', xc - 70, y0 + SC_BUSH / 2, { label: row.name, p: { text: row.name, size: 14 } });
+    // chains from the riser outwards (west -> east); the top bus flows east, the bottom bus flows west
+    const top = [{ i: jt.id, a: 'w', b: 'e' }], bot = [{ i: jb.id, a: 'w', b: 'e' }];
+    for (const [typ, dx, onTop] of cfg.valves || []) {
+      const mk = yy => { const v = scAdd(s, typ, xr2 + dx, yy); if (typ === 'v2') v.p = { motor: false }; return { i: v.id, a: 'a', b: 'b' }; };
+      if (onTop) top.push(mk(yT)); bot.push(mk(yB));
+    }
+    row.items.forEach((c, k) => {
+      const x = xc + k * 120, S = SC_SYM[c.type], t = scAdd(s, 'jn', x, yT);
+      top.push({ i: t.id, a: 'w', b: 'e' });
+      const it = scAdd(s, c.type, x, y0 + SC_BUSH / 2, { label: c.label, ref: c.ref, p: Object.assign({}, c.p) });
+      lk(t.id + ':s', it.id + ':' + (S.ports.top ? 'top' : 'kw'));
+      const bp = S.ports.bot ? 'bot' : S.ports.ww && !c.noWW ? 'ww' : null;
+      if (bp) { const b = scAdd(s, 'jn', x, yB); lk(it.id + ':' + bp, b.id + ':n'); bot.push({ i: b.id, a: 'w', b: 'e' }); }
+    });
+    for (let k = 1; k < top.length; k++) lk(top[k - 1].i + ':' + top[k - 1].b, top[k].i + ':' + top[k].a);
+    for (let k = bot.length - 1; k >= 1; k--) lk(bot[k].i + ':' + bot[k].a, bot[k - 1].i + ':' + bot[k - 1].b);
+  });
+  return res;
+}
+const scFloorsOf = B => (B.floors || []).slice().sort((a, b) => a.elev - b.elev);
+function scNodeFloor(B, n) {
+  const room = n.room && (B.rooms || []).find(r => r.id === n.room);
+  if (room) return room.floor;
+  const fl = scFloorsOf(B); let best = fl[0];
+  for (const f of fl) if ((n.z || 0) >= f.elev - 400) best = f;
+  return best && best.id;
+}
+const scWatt = w => w >= 1000 ? (w / 1000).toFixed(2).replace(/\.?0+$/, '') + ' kW' : Math.round(w) + ' W';
+const scCut = (t, n = 16) => { t = String(t == null ? '' : t); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+
+/** Heating scheme from the model. ctx: { P, B, SYS, name, li } */
+function schemeHeat(ctx) {
+  const { P, B, SYS } = ctx, s = scNew('heat', ctx.name || scLabel(SC_DOMS.heat, ctx.li || 0)); s.gen = true;
+  const fl = scFloorsOf(B), terms = Object.values(P.nodes).filter(n => n.kind === 'terminal'), byFloor = new Map();
+  for (const n of terms) { const f = scNodeFloor(B, n); if (!byFloor.has(f)) byFloor.set(f, []); byFloor.get(f).push(n); }
+  const typeOf = n => /fu(ß|ss)boden|fbh|тёпл|underfloor/i.test(n.name) ? 'fbh' : /konvektor|конвектор|convector/i.test(n.name) ? 'konv' : /lufterhitzer|калорифер/i.test(n.name) ? 'ahx' : 'rad';
+  let rows = fl.filter(f => byFloor.has(f.id)).reverse().map(f => ({ name: f.name || f.id, items: byFloor.get(f.id).sort((a, b) => a.x - b.x || a.y - b.y).map(n =>
+    ({ type: typeOf(n), label: scCut(n.name || n.id, 22) + '\n' + scWatt(n.demand_w), ref: { node: n.id }, p: { w: n.demand_w, room: n.room || '' } })) }));
+  if (!rows.length) rows = [{ name: fl[0] ? fl[0].name : 'EG', items: [] }];
+  const H = SYS && SYS.heat, hp = H ? H.gen === 'hp' : !(B.equip && B.equip.gen === 'gas'), buf = !!(hp && H && H.buffer > 0);
+  const xg = 100, xr1 = xg + (buf ? 290 : 190), xr2 = xr1 + 40, xc = xr2 + 190;
+  const L = scLadder(s, rows, { xr1, xr2, xc, valves: [['cap', 60, true], ['srv', 110, false]] });
+  const r = rows.length - 1, yT = r * SC_ROWH, yB = yT + SC_BUSH, lk = (a, b) => scLink(s, a, b);
+  const gen = scAdd(s, hp ? 'hp' : 'boiler', xg, yT + 70, { label: scW(ctx, hp ? 'hp' : 'boiler') + (H ? '\n' + H.qKW.toFixed(1) + ' kW' : ''), p: { kw: H ? +H.qKW.toFixed(1) : 0 }, ref: { src: true } });
+  const jg = scAdd(s, 'jn', xg, yT), jr = scAdd(s, 'jn', xg, yB);
+  const sv = scAdd(s, 'sv', xg, yT - 55, { label: 'SV ' + (H ? H.sv : 3) + ' bar' }), mag = scAdd(s, 'mag', xg, yB + 62, { label: 'MAG ' + (H ? H.mag : 18) + ' l' });
+  lk(gen.id + ':vl', jg.id + ':s'); lk(jr.id + ':n', gen.id + ':rl'); lk(jg.id + ':n', sv.id + ':in'); lk(jr.id + ':s', mag.id + ':in');
+  const pump = scAdd(s, 'pump', xg + 90, yT, { label: H ? `${(H.pumpQ || 0).toFixed(2)} m³/h\n${(H.pumpH || 0).toFixed(1)} m` : '', p: { q: H ? H.pumpQ : 0, h: H ? H.pumpH : 0 } });
+  const st = scAdd(s, 'strainer', xg + 90, yB);
+  lk(jg.id + ':e', pump.id + ':in');
+  if (buf) {
+    const bt = scAdd(s, 'buf', xg + 200, yT + 70, { label: scW(ctx, 'buf') + '\n' + H.buffer + ' l' });
+    lk(pump.id + ':out', bt.id + ':vli'); lk(bt.id + ':vlo', L.jt[r].id + ':w'); lk(L.jb[r].id + ':w', bt.id + ':rli'); lk(bt.id + ':rlo', st.id + ':b');
+  } else { lk(pump.id + ':out', L.jt[r].id + ':w'); lk(L.jb[r].id + ':w', st.id + ':b'); }
+  lk(st.id + ':a', jr.id + ':e');
+  scAdd(s, 'txt', xg, yT - 110, { p: { text: `${P.supply_temp_c} / ${P.return_temp_c} °C`, size: 12 }, label: `${P.supply_temp_c} / ${P.return_temp_c} °C` });
+  return s;
+}
+
+/** Ventilation scheme (balanced unit with heat recovery) from the model. ctx: { B, SYS, name, li, heater } */
+function schemeVent(ctx) {
+  const { B, SYS } = ctx, s = scNew('vent', ctx.name || scLabel(SC_DOMS.vent, ctx.li || 0)); s.gen = true;
+  const sup = (B.rooms || []).filter(r => r.role === 'supply' && r.sup > 0), ext = (B.rooms || []).filter(r => r.role === 'extract' && r.ext > 0);
+  const lk = (a, b, o) => scLink(s, a, b, o);
+  let no = 0; const N = it => { it.no = ++no; return it; };
+  const eta = Math.round(((B.vent && B.vent.hr) != null ? B.vent.hr : 0.8) * 100);
+  const Y1 = 0, Y2 = 140;
+  const ain = scAdd(s, 'air_in', 40, Y1, { label: scW(ctx, 'oa') }), dm = N(scAdd(s, 'damper', 120, Y1)), fz = N(scAdd(s, 'vfilter', 190, Y1, { label: 'F7' }));
+  const wr = N(scAdd(s, 'wrg', 300, 70, { label: `WRG\nη ${eta} %`, p: { eta } }));
+  lk(ain.id + ':out', dm.id + ':in'); lk(dm.id + ':out', fz.id + ':in'); lk(fz.id + ':out', wr.id + ':ai');
+  let last = wr.id + ':zo', x = 400;
+  if (ctx.heater) { const h = N(scAdd(s, 'heater', x, Y1, { label: 'NE' })); lk(last, h.id + ':in'); last = h.id + ':out'; x += 80; }
+  const fan = N(scAdd(s, 'fan', x + 20, Y1, { label: 'ZUL', p: { q: SYS && SYS.vent ? Math.round(SYS.vent.q) : 0 } })), si = N(scAdd(s, 'silencer', x + 110, Y1));
+  lk(last, fan.id + ':in'); lk(fan.id + ':out', si.id + ':in');
+  const xj = x + 220, jz = [];
+  sup.forEach((r, k) => {
+    const j = scAdd(s, 'jn', xj, Y1 - 70 * k), o = scAdd(s, 'outlet', xj + 100, Y1 - 70 * k, { label: scCut(r.name || r.id, 18) + '\n' + r.sup + ' m³/h', p: { q: r.sup, room: r.id }, ref: { room: r.id } });
+    if (k === 0) lk(si.id + ':out', j.id + ':w'); else lk(jz[k - 1].id + ':n', j.id + ':s');
+    lk(j.id + ':e', o.id + ':in'); jz.push(j);
+  });
+  if (!sup.length) { const o = scAdd(s, 'outlet', xj + 100, Y1, { label: scW(ctx, 'sup'), p: { q: 0 } }), j = scAdd(s, 'jn', xj, Y1); lk(si.id + ':out', j.id + ':w'); lk(j.id + ':e', o.id + ':in'); }
+  // extract air: flows from the right to the left (symbols turned by 180°)
+  const fa = N(scAdd(s, 'vfilter', xj - 80, Y2, { rot: 180, label: 'F7' })), jA = [];
+  ext.forEach((r, k) => {
+    const j = scAdd(s, 'jn', xj, Y2 + 70 * k), o = scAdd(s, 'outlet', xj + 100, Y2 + 70 * k, { label: scCut(r.name || r.id, 18) + '\n' + r.ext + ' m³/h', p: { q: r.ext, room: r.id }, ref: { room: r.id } });
+    lk(o.id + ':in', j.id + ':e'); if (k > 0) lk(j.id + ':n', jA[k - 1].id + ':s'); jA.push(j);
+  });
+  if (!ext.length) { const o = scAdd(s, 'outlet', xj + 100, Y2, { label: scW(ctx, 'ext'), p: { q: 0 } }), j = scAdd(s, 'jn', xj, Y2); lk(o.id + ':in', j.id + ':e'); jA.push(j); }
+  lk(jA[0].id + ':w', fa.id + ':in'); lk(fa.id + ':out', wr.id + ':abi');
+  const fb = N(scAdd(s, 'fan', 200, Y2, { rot: 180, label: 'ABL' })), d2 = N(scAdd(s, 'damper', 120, Y2, { rot: 180 })), aout = scAdd(s, 'air_out', 40, Y2, { label: scW(ctx, 'ea') });
+  lk(wr.id + ':fo', fb.id + ':in'); lk(fb.id + ':out', d2.id + ':in'); lk(d2.id + ':out', aout.id + ':in');
+  scAdd(s, 'frame', 300 + (xj - 300) / 2 - 40, 70, { label: scW(ctx, 'unit'), p: { w: xj - 160, h: 250 }, noLabel: false });
+  return s;
+}
+
+/** Single-line diagram from the circuit plan (phasePlan result). ctx: { EP, name, li } */
+function schemeEl(ctx) {
+  const { EP } = ctx, s = scNew('el', ctx.name || scLabel(SC_DOMS.el, ctx.li || 0)); s.gen = true;
+  const lk = (a, b) => scLink(s, a, b);
+  const feed = scAdd(s, 'feed', 0, 0, { label: scW(ctx, 'in') }), me = scAdd(s, 'meter', 0, 70), sw = scAdd(s, 'mainsw', 0, 140), jm = scAdd(s, 'jn', 0, 210);
+  lk(feed.id + ':out', me.id + ':in'); lk(me.id + ':out', sw.id + ':in'); lk(sw.id + ':out', jm.id + ':n');
+  scAdd(s, 'txt', 0, 250, { p: { text: scW(ctx, 'sub'), size: 12 }, label: scW(ctx, 'sub') });
+  const code = { socket: 'SD', light: 'Li', heatpump: 'WP', appliance: 'G', outdoor: 'AS', cooker: 'HE', ev: 'EV' }, CW = 90;
+  let x = 150, prev = jm.id + ':e';
+  for (const g of EP.groups) {
+    const n = g.rows.length, jb = scAdd(s, 'jn', x, 210), rcd = scAdd(s, 'rcd', x, 280, { label: g.id + '\n' + g.kind.replace(/, Typ/, ' Typ') });
+    lk(prev, jb.id + ':w'); lk(jb.id + ':s', rcd.id + ':in'); prev = jb.id + ':e';
+    let pj = null;
+    g.rows.forEach((r, k) => {
+      const cx = x + k * CW, j = scAdd(s, 'jn', cx, 345), m = scAdd(s, 'mcb', cx, 394, { label: `${r.mcb}\n${r.phase}`, p: { in: r.In } }), ld = scAdd(s, 'load', cx, 480, { label: scCut(r.id, 13) + '\n' + scCut(r.room || '', 13) + '\n' + scCut(r.cable || '', 13), p: { code: code[r.type] || 'V', va: r.p_va, circ: r.id } });
+      if (k === 0) lk(rcd.id + ':out', j.id + ':n'); else lk(pj.id + ':e', j.id + ':w');
+      lk(j.id + ':s', m.id + ':in'); lk(m.id + ':out', ld.id + ':in'); pj = j;
+    });
+    x += Math.max(1, n) * CW + 50;
+  }
+  return s;
+}
+
+/** Drinking-water scheme from the fixtures. ctx: { B, FIX (fixture table: type -> {h}), name, li } */
+function schemeWater(ctx) {
+  const { B } = ctx, s = scNew('water', ctx.name || scLabel(SC_DOMS.water, ctx.li || 0)); s.gen = true;
+  const fl = scFloorsOf(B), fxs = (B.fixtures || []).filter(f => SC_SYM['fx_' + f.type]), roomOf = id => (B.rooms || []).find(r => r.id === id);
+  const byF = new Map(); for (const f of fxs) { const r = roomOf(f.room); if (!r) continue; if (!byF.has(r.floor)) byF.set(r.floor, []); byF.get(r.floor).push(f); }
+  let rows = fl.filter(f => byF.has(f.id)).reverse().map(f => ({ name: f.name || f.id, items: byF.get(f.id).sort((a, b) => a.room.localeCompare(b.room) || a.x - b.x).map(x => ({
+    type: 'fx_' + x.type, label: scCut((roomOf(x.room) || {}).name || x.room, 16), ref: { fx: x.id }, p: { room: x.room } })) }));
+  if (!rows.length) rows = [{ name: fl[0] ? fl[0].name : 'EG', items: [] }];
+  const xr1 = 520, L = scLadder(s, rows, { xr1, xr2: xr1 + 40, xc: xr1 + 190, valves: [] });
+  const r = rows.length - 1, yT = r * SC_ROWH, yB = yT + SC_BUSH, lk = (a, b) => scLink(s, a, b);
+  const chain = [['conn', 40], ['wmeter', 130], ['wcap', 190], ['wfilter', 250], ['prv', 310], ['wcheck', 370]].map(([t, x]) => scAdd(s, t, x, yT));
+  for (let k = 1; k < chain.length; k++) lk(chain[k - 1].id + ':' + (k === 1 ? 'out' : 'b'), chain[k].id + ':' + (k === 1 ? 'a' : 'a'));
+  const jx = scAdd(s, 'jn', 440, yT), tk = scAdd(s, 'wdhw', 440, yT + 80), jw = scAdd(s, 'jn', 440, yB);
+  lk(chain[chain.length - 1].id + ':b', jx.id + ':w'); lk(jx.id + ':e', L.jt[r].id + ':w'); lk(jx.id + ':s', tk.id + ':kw'); lk(tk.id + ':ww', jw.id + ':n'); lk(jw.id + ':e', L.jb[r].id + ':w');
+  return s;
+}
+
+/** Plant-room scheme from a textbook: air handling unit with full air treatment and its control loops. ctx: { li } */
+function schemeRltFull(ctx) {
+  const li = ctx.li || 0, T = (de, ru, en) => [de, ru, en][li], s = scNew('vent', ctx.name || T('RLT-Vollklimaanlage (Vorlage)', 'Центральный кондиционер (шаблон)', 'Full air-conditioning unit (template)'));
+  const m = {}, P = (n, type, x, y, o) => { const it = scAdd(s, type, x, y, o); m[n] = it; return it; }, L = (a, b, o) => { const [i, p] = a.split(':'), [j, q] = b.split(':'); return scLink(s, m[i].id + ':' + p, m[j].id + ':' + q, o); };
+  const ZY = 300, AY = 460;
+  P(1, 'air_in', 60, ZY, { no: 1, label: T('Außenluft', 'Наружный воздух', 'Outdoor air') });
+  P(2, 'silencer', 140, ZY, { no: 2 }); P(3, 'coil', 230, ZY, { no: 3 }); P(4, 'damper', 310, ZY, { no: 4 }); P(5, 'mix', 400, ZY, { no: 5 });
+  P(6, 'vfilter', 500, ZY, { no: 6 }); P(7, 'heater', 570, ZY, { no: 7, label: T('Vorerhitzer', 'Подогрев', 'Preheater') }); P(8, 'cooler', 640, ZY, { no: 8 });
+  P(9, 'dropsep', 705, ZY, { no: 9 }); P(10, 'humid', 770, ZY, { no: 10 }); P(11, 'dropsep', 840, ZY, { no: 11 });
+  P(12, 'heater', 905, ZY, { no: 12, label: T('Nacherhitzer', 'Догрев', 'Reheater') }); P(13, 'fan', 995, ZY, { no: 13 }); P(14, 'silencer', 1085, ZY, { no: 14 });
+  P(15, 'damper', 1165, ZY, { no: 15 }); P(16, 'outlet', 1245, ZY, { no: 16, p: { q: 4000, tpl: true } });
+  const chainZ = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+  for (let k = 1; k < chainZ.length; k++) L(`${chainZ[k - 1]}:out`, `${chainZ[k]}:in`);
+  P(17, 'outlet', 1245, AY, { no: 17, p: { q: 4000, tpl: true } }); P(18, 'damper', 1165, AY, { no: 18, rot: 180 }); P(19, 'silencer', 1085, AY, { no: 19, rot: 180 }); P(20, 'fan', 995, AY, { no: 20, rot: 180 });
+  P(21, 'dist', 400, AY, { no: 21 }); P(22, 'damper', 320, AY, { no: 22, rot: 180 }); P(23, 'coil', 230, AY, { no: 23, rot: 180 }); P(24, 'silencer', 140, AY, { no: 24, rot: 180 });
+  P(25, 'air_out', 60, AY, { no: 25, label: T('Fortluft', 'Удаляемый воздух', 'Exhaust air') }); P(26, 'damper', 400, 380, { no: 26, rot: 270 });
+  L('17:in', '18:in'); L('18:out', '19:in'); L('19:out', '20:in'); L('20:out', '21:in'); L('21:out', '22:in'); L('22:out', '23:in'); L('23:out', '24:in'); L('24:out', '25:in');
+  L('21:up', '26:in'); L('26:out', '5:uml');
+  // run-around coil: coil 3 <-> pump <-> coil 23
+  P('wp', 'pump', 220, 380, { rot: 90, label: T('Pumpe', 'Насос', 'Pump'), p: { free: true } });
+  L('3:c1', 'wp:in'); L('wp:out', '23:c2'); L('3:c2', '23:c1');
+  // water side of the heating/cooling coils and humidifier pump
+  P(35, 'actuator', 562, 375, { no: 35, rot: 90, p: { free: true } }); P(37, 'actuator', 632, 375, { no: 37, rot: 90, p: { free: true } }); P(31, 'actuator', 897, 375, { no: 31, rot: 90, p: { free: true } });
+  L('7:c1', '35:a'); L('8:c1', '37:a'); L('12:c1', '31:a');
+  P(34, 'pump', 770, 380, { no: 34, rot: 90, label: T('Pumpe', 'Насос', 'Pump'), p: { free: true } }); L('10:w', '34:in');
+  // sensors and controllers (dashed control lines)
+  P(29, 'sensor', 60, 230, { no: 29, p: { code: 'T' }, label: T('Außen', 'Улица', 'Outdoor') }); P(28, 'sensor', 1100, 230, { no: 28, p: { code: 'T' }, label: T('Zuluft', 'Приток', 'Supply') });
+  P(30, 'sensor', 1100, 540, { no: 30, p: { code: 'T' }, label: T('Abluft', 'Вытяжка', 'Extract') }); P(33, 'sensor', 1000, 540, { no: 33, p: { code: 'H' }, label: T('Feuchte', 'Влажность', 'Humidity') });
+  P(27, 'ctrl', 700, 150, { no: 27 }); P(32, 'ctrl', 860, 100, { no: 32 }); P(36, 'ctrl', 640, 200, { no: 36 });
+  const red = { col: '#d42a3c' }, mag = { col: '#c026d3' }, blu = { col: '#2563d6' };
+  L('29:s', '27:in1', red); L('28:s', '27:in2', red); L('30:s', '27:in3', red); L('27:out', '31:act', red);
+  L('33:s', '32:in1', mag); L('32:out', '10:act', mag); L('32:out', '35:act', mag);
+  L('36:out', '37:act', blu);
+  const pos = { 1: 0 }; void pos;
+  s.items.forEach(i => { if (i.type === 'ctrl') i.label = ''; });
+  return s;
+}
+
+// ---------------------------------------------------------------- scheme -> model data
+/** consumers, generator and armatures of a heating scheme */
+function scHeatPlan(s) {
+  const it = s.items, gen = it.find(i => SC_SYM[i.type] && SC_SYM[i.type].gen);
+  const pump = it.find(i => i.type === 'pump'), mag = it.find(i => i.type === 'mag'), sv = it.find(i => i.type === 'sv');
+  return {
+    gen: gen ? { type: SC_SYM[gen.type].gen, kw: +(gen.p && gen.p.kw) || 0, ref: gen.ref } : null,
+    buffer: it.some(i => i.type === 'buf'), pump: pump ? { q: +pump.p.q || 0, h: +pump.p.h || 0 } : null, mag: !!mag, sv: !!sv,
+    consumers: it.filter(i => SC_SYM[i.type] && SC_SYM[i.type].cons).map(i => ({ id: i.id, type: i.type, name: String(i.label || '').split('\n')[0] || SC_SYM[i.type].code, w: +(i.p && i.p.w) || 0, room: (i.p && i.p.room) || '', ref: i.ref, x: i.x, y: i.y })),
+  };
+}
+function scVentPlan(s) {
+  const wr = s.items.find(i => i.type === 'wrg'), rooms = [];
+  const NT = scNets(s);
+  for (const o of s.items.filter(i => i.type === 'outlet')) {
+    const med = scMedOf(NT, o.id + ':in'), q = +o.p.q || 0; if (!o.p.room) continue;
+    rooms.push({ room: o.p.room, kind: med === 'abl' ? 'ext' : 'sup', q });
+  }
+  const coil = s.items.some(i => i.type === 'coil');
+  return { eta: wr ? Math.max(0, Math.min(0.95, (+wr.p.eta || 80) / 100)) : coil ? 0.55 : 0, rooms, heater: s.items.some(i => i.type === 'heater' && i.no == null) };
+}
+function scWaterPlan(s) { return s.items.filter(i => SC_SYM[i.type] && SC_SYM[i.type].fx && i.p.room).map(i => ({ type: SC_SYM[i.type].fx, room: i.p.room })); }
+/** numbered components for the legend */
+function scLegend(s, li) { return s.items.filter(i => i.no != null && i.no !== '').sort((a, b) => a.no - b.no).map(i => ({ no: i.no, name: (i.label ? String(i.label).replace(/\n/g, '') + ' – ' : '') + scLabel(SC_SYM[i.type].n, li) })); }
+
+if (typeof module !== 'undefined') {
+  module.exports = { SC_SYM, SC_MED, SC_GROUPS, SC_DOMS, scNew, scAdd, scLink, scItem, scPort, scPorts, scEnd, scRoute, scLinkPts, scNets, scCheck, scBBox, scSvg, scSvgFile, scDefs, schemeHeat, schemeVent, schemeEl, schemeWater,
+    schemeRltFull, scHeatPlan, scVentPlan, scWaterPlan, scLegend, scLabel };
+}
 // ===================== translations [de, ru, en] =====================
 const I18N = {
   file: ['Datei', 'Файл', 'File'],
@@ -4040,6 +4696,82 @@ const I18N = {
   gx_comp: ['liefern, montieren, anschließen und betriebsbereit übergeben.', 'поставка, монтаж, подключение и сдача в работу.', 'supply, install, connect and hand over ready for operation.'],
   gx_make: ['Angebotenes Fabrikat/Typ: ............ (vom Bieter einzutragen)', 'Предлагаемый производитель/тип: ............ (заполняет участник)', 'Offered make/type: ............ (to be filled in by the bidder)'],
   gx_pcs: ['Stk', 'шт', 'pcs'],
+  sc_btn: ['Schema', 'Схема', 'Schema'],
+  sc_title: ['Schemata', 'Схемы', 'Schematics'],
+  sc_none: ['Noch kein Schema. „Aus Modell“ erzeugt es aus dem Gebäude, oder wähle ein Symbol und zeichne selbst.', 'Схем пока нет. «Из модели» создаёт её по зданию, либо выберите символ и рисуйте сами.', 'No schematic yet. “From model” builds one from the building, or pick a symbol and draw it yourself.'],
+  sc_new: ['Neu', 'Новая', 'New'],
+  sc_gen: ['Aus Modell', 'Из модели', 'From model'],
+  sc_tomodel: ['→ Modell', '→ Модель', '→ Model'],
+  sc_check: ['Prüfen', 'Проверить', 'Check'],
+  sc_sim: ['Simulation', 'Симуляция', 'Simulation'],
+  sc_svg: ['SVG', 'SVG', 'SVG'],
+  sc_png: ['PNG', 'PNG', 'PNG'],
+  sc_del: ['Schema löschen', 'Удалить схему', 'Delete schematic'],
+  sc_name: ['Name', 'Название', 'Name'],
+  sc_rltfull: ['RLT-Vollklimaanlage (Vorlage)', 'Приточно-вытяжная установка полного кондиционирования (шаблон)', 'Full air-conditioning unit (template)'],
+  sc_dom_heat: ['Heizung', 'Отопление', 'Heating'],
+  sc_dom_vent: ['Lüftung', 'Вентиляция', 'Ventilation'],
+  sc_dom_el: ['Elektro', 'Электрика', 'Electrical'],
+  sc_dom_water: ['Trinkwasser', 'Водоснабжение', 'Drinking water'],
+  sc_made: ['Schema „{0}“ aus dem Modell erzeugt – {1} Teile', 'Схема «{0}» создана из модели – элементов: {1}', 'Schematic “{0}” generated from the model – {1} parts'],
+  sc_nomodel: ['Kein Gebäude im Modell – lade zuerst das Beispielprojekt oder zeichne Räume.', 'В модели нет здания – сначала загрузите пример или нарисуйте помещения.', 'No building in the model – load the sample project or draw rooms first.'],
+  sc_place: ['Tippe in die Zeichnung, um „{0}“ zu setzen', 'Нажмите на чертёж, чтобы поставить «{0}»', 'Tap the drawing to place “{0}”'],
+  sc_link_from: ['Anschluss gewählt – tippe auf den zweiten Anschluss', 'Выбран вывод – нажмите на второй вывод', 'Port selected – tap the second port'],
+  sc_linked: ['Verbunden', 'Соединено', 'Connected'],
+  sc_hint: ['Symbol wählen und setzen · Anschlüsse (Punkte) ziehen oder nacheinander antippen · R dreht · Entf löscht', 'Выберите символ и поставьте · соединяйте выводы (точки) перетаскиванием или двумя нажатиями · R – поворот · Del – удалить', 'Pick a symbol and place it · drag between ports (dots) or tap two in turn · R rotates · Del deletes'],
+  sc_label: ['Beschriftung', 'Подпись', 'Label'],
+  sc_room: ['Raum', 'Помещение', 'Room'],
+  sc_noroomsel: ['– kein Raum –', '– нет помещения –', '– no room –'],
+  sc_rot: ['Drehen', 'Повернуть', 'Rotate'],
+  sc_delitem: ['Entfernen', 'Удалить', 'Remove'],
+  sc_p_w: ['Leistung W', 'Мощность Вт', 'Power W'],
+  sc_p_kw: ['Leistung kW', 'Мощность кВт', 'Power kW'],
+  sc_p_q: ['Volumenstrom', 'Расход', 'Flow rate'],
+  sc_p_h: ['Förderhöhe m', 'Напор м', 'Head m'],
+  sc_p_eta: ['Wärmerückgewinnung %', 'Рекуперация %', 'Heat recovery %'],
+  sc_msgs: ['Prüfergebnis', 'Результат проверки', 'Check result'],
+  sc_legend: ['Bauteile', 'Элементы', 'Parts'],
+  sc_mod_title: ['Schema → Modell', 'Схема → Модель', 'Schematic → model'],
+  sc_mod_none: ['Aus diesem Schema lässt sich nichts ins Modell übernehmen (Elektro wird aus dem Modell abgeleitet).', 'Из этой схемы нечего перенести в модель (электрика выводится из модели).', 'Nothing in this schematic can be applied to the model (electrical is derived from the model).'],
+  sc_mod_err: ['Bitte zuerst die Fehler im Schema beheben (Prüfen).', 'Сначала исправьте ошибки в схеме (Проверить).', 'Fix the schematic errors first (Check).'],
+  sc_mod_heat: ['Heizung: {0} Heizkörper aktualisiert, {1} neu angelegt, {2} entfernt, Wärmeerzeuger {3}', 'Отопление: радиаторов обновлено {0}, добавлено {1}, удалено {2}, генератор: {3}', 'Heating: {0} radiators updated, {1} added, {2} removed, generator {3}'],
+  sc_mod_vent: ['Lüftung: {0} Räume gesetzt, Wärmerückgewinnung {1} %', 'Вентиляция: помещений задано {0}, рекуперация {1} %', 'Ventilation: {0} rooms set, heat recovery {1} %'],
+  sc_mod_water: ['Trinkwasser: {0} Entnahmestellen neu im Modell, {1} im Modell zusätzlich', 'Водоснабжение: новых точек водоразбора {0}, лишних в модели {1}', 'Drinking water: {0} fixtures added to the model, {1} more in the model'],
+  sc_mod_noroom: ['{0} Teile ohne Raum wurden übersprungen', 'Пропущено элементов без помещения: {0}', '{0} parts without a room were skipped'],
+  sc_mod_nonet: ['Heizkörper „{0}“ hat kein Netz in der Nähe – bitte Leitung zeichnen', 'У радиатора «{0}» рядом нет сети – нарисуйте трубу', 'Radiator “{0}” has no pipe network nearby – draw a pipe'],
+  sc_exported: ['Schema exportiert', 'Схема экспортирована', 'Schematic exported'],
+  sc_tpl_name: ['RLT-Vollklimaanlage', 'Приточно-вытяжная установка', 'Full air-conditioning unit'],
+  sck_ok: ['Alles in Ordnung: {0} Teile, {1} Leitungen geprüft.', 'Всё в порядке: проверено элементов {0}, линий {1}.', 'All good: {0} parts and {1} lines checked.'],
+  sck_open: ['„{0}“: Anschluss {1} ist nicht verbunden.', '«{0}»: вывод {1} не подключён.', '“{0}”: port {1} is not connected.'],
+  sck_multi: ['„{0}“: Anschluss {1} hat mehrere Leitungen.', '«{0}»: к выводу {1} подключено несколько линий.', '“{0}”: port {1} has several lines.'],
+  sck_jn: ['Verbindungspunkt mit weniger als zwei Leitungen.', 'Узел с менее чем двумя линиями.', 'Junction with fewer than two lines.'],
+  sck_mix: ['Medien vermischt: {0}.', 'Смешение сред: {0}.', 'Media mixed: {0}.'],
+  sck_noroom: ['„{0}“ ist keinem Raum zugeordnet.', '«{0}» не привязан к помещению.', '“{0}” is not assigned to a room.'],
+  sck_h_gen: ['Kein Wärmeerzeuger im Schema.', 'В схеме нет теплогенератора.', 'No heat generator in the schematic.'],
+  sck_h_short: ['„{0}“: Vor- und Rücklauf sind kurzgeschlossen.', '«{0}»: подача и обратка закорочены.', '“{0}”: flow and return are short-circuited.'],
+  sck_h_pump: ['„{0}“: keine Umwälzpumpe im Vorlauf oder Rücklauf.', '«{0}»: нет циркуляционного насоса.', '“{0}”: no circulation pump in the circuit.'],
+  sck_h_sv: ['„{0}“: Sicherheitsventil fehlt (DIN EN 12828).', '«{0}»: нет предохранительного клапана (DIN EN 12828).', '“{0}”: safety valve missing (DIN EN 12828).'],
+  sck_h_mag: ['„{0}“: Ausdehnungsgefäß fehlt (DIN EN 12828).', '«{0}»: нет расширительного бака (DIN EN 12828).', '“{0}”: expansion vessel missing (DIN EN 12828).'],
+  sck_h_cons: ['„{0}“ ist nicht an Vor- und Rücklauf des Erzeugers angeschlossen.', '«{0}» не подключён к подаче и обратке генератора.', '“{0}” is not connected to the generator’s flow and return.'],
+  sck_h_nocons: ['Keine Heizflächen im Schema.', 'В схеме нет отопительных приборов.', 'No heating surfaces in the schematic.'],
+  sck_h_w: ['„{0}“ hat keine Leistung (W).', 'У «{0}» не задана мощность (Вт).', '“{0}” has no output (W).'],
+  sck_v_fan: ['Kein Ventilator im Schema.', 'В схеме нет вентилятора.', 'No fan in the schematic.'],
+  sck_v_fan1: ['Nur ein Ventilator: Zu- und Abluft brauchen je einen.', 'Только один вентилятор: нужны приточный и вытяжной.', 'Only one fan: supply and extract need one each.'],
+  sck_v_filter: ['Kein Filter in der Außenluft.', 'Нет фильтра в наружном воздухе.', 'No filter in the outdoor air.'],
+  sck_v_q: ['„{0}“ hat keinen Volumenstrom (m³/h).', 'У «{0}» не задан расход (м³/ч).', '“{0}” has no air flow (m³/h).'],
+  sck_v_med: ['„{0}“ hängt weder an Zu- noch an Abluft.', '«{0}» не подключён ни к притоку, ни к вытяжке.', '“{0}” is on neither supply nor extract air.'],
+  sck_v_bal: ['Zu- und Abluft unausgeglichen: {0} / {1} m³/h.', 'Приток и вытяжка не сбалансированы: {0} / {1} м³/ч.', 'Supply and extract unbalanced: {0} / {1} m³/h.'],
+  sck_e_feed: ['Keine Einspeisung im Schema.', 'В схеме нет ввода питания.', 'No incomer in the schematic.'],
+  sck_e_dead: ['„{0}“ ist nicht mit der Einspeisung verbunden.', '«{0}» не связан с вводом питания.', '“{0}” is not connected to the incomer.'],
+  sck_e_rcd: ['„{0}“ liegt hinter keinem FI-Schutzschalter.', '«{0}» не защищён УЗО.', '“{0}” has no RCD upstream.'],
+  sck_e_mcb: ['„{0}“ hat keinen Leitungsschutzschalter.', 'У «{0}» нет автомата защиты.', '“{0}” has no circuit breaker.'],
+  sck_e_six: ['FI „{0}“ schützt {1} Stromkreise (empfohlen: höchstens 6).', 'УЗО «{0}» защищает {1} групп (рекомендуется не более 6).', 'RCD “{0}” protects {1} circuits (recommended: at most 6).'],
+  sck_w_conn: ['Kein Hausanschluss im Schema.', 'В схеме нет водопроводного ввода.', 'No water service connection in the schematic.'],
+  sck_w_meter: ['Kein Wasserzähler.', 'Нет водомера.', 'No water meter.'],
+  sck_w_prv: ['Kein Druckminderer.', 'Нет редуктора давления.', 'No pressure reducing valve.'],
+  sck_w_chk: ['Kein Rückflussverhinderer (DIN EN 1717).', 'Нет обратного клапана (DIN EN 1717).', 'No backflow preventer (DIN EN 1717).'],
+  sck_w_kw: ['„{0}“ hat keinen Kaltwasseranschluss.', 'У «{0}» нет подвода холодной воды.', '“{0}” has no cold water supply.'],
+  sck_w_ww: ['„{0}“ hat keinen Warmwasseranschluss.', 'У «{0}» нет подвода горячей воды.', '“{0}” has no hot water supply.'],
 };
 // ===================================================================
 // OpenTGA 3D view (WebGL 1, no libraries). The 3D model is derived from the
@@ -4689,7 +5421,7 @@ function View3D(canvas, host) {
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -4745,7 +5477,7 @@ const isNarrow = () => window.matchMedia('(max-width: 760px)').matches;
 // ---------------- project model ----------------
 function emptyProject() {
   return { name: t('untitled'), supply_temp_c: 55, return_temp_c: 45, criteria: DEFAULT_CRITERIA(),
-    origin: { x: 0, y: 0 }, nodes: {}, segs: {}, rooms: {}, underlay: null, info: sanitizeInfo({}), issues: [], building: DEFAULT_BUILDING() };
+    origin: { x: 0, y: 0 }, nodes: {}, segs: {}, rooms: {}, underlay: null, info: sanitizeInfo({}), issues: [], building: DEFAULT_BUILDING(), schemes: [] };
 }
 function sanitizeBuilding(b) {
   const D = DEFAULT_BUILDING();
@@ -4876,6 +5608,7 @@ function fromFile(d) {
   if (d.underlay) p.underlay = sanitizeUnderlay(d.underlay);
   p.info = sanitizeInfo(d.info);
   p.building = sanitizeBuilding(d.building);
+  p.schemes = sanitizeSchemes(d.schemes);
   // layer state saved with the project (on/off per group and sub-layer)
   if (d.layers && typeof d.layers === 'object') {
     const g = {}, sl = {};
@@ -4897,7 +5630,7 @@ function toFile(withUnderlay) {
       segments: Object.values(P.segs).map(s => ({ id: s.id, a: s.a, b: s.b, material: s.material, size: s.size,
         zeta_extra: s.zeta_extra, system: 'HEATING' })),
     },
-    criteria: P.criteria, origin: P.origin, rooms: P.rooms, info: P.info, issues: P.issues, building: P.building,
+    criteria: P.criteria, origin: P.origin, rooms: P.rooms, info: P.info, issues: P.issues, building: P.building, schemes: P.schemes || [],
     layers: { g: Object.assign({}, opts.layers || {}), s: Object.assign({}, opts.ly || {}) },
   };
   if (withUnderlay) o.underlay = P.underlay ? { name: P.underlay.name, unit: P.underlay.unit, visible: P.underlay.visible,
@@ -4981,6 +5714,7 @@ function restore(str) {
   resetSeq();
   if (sel && !selExists(sel)) sel = null;
   drawStart = null; updateDrawbar(); commit();
+  if (typeof SCH !== 'undefined' && SCH.open) { SCH.sel = new Set(); SCH.msgs = null; SCH.bad = {}; if (!scCur()) SCH.id = P.schemes.length ? P.schemes[0].id : null; scRefresh(); }
 }
 function undo() {
   if (drawStart) { drawStart = null; updateDrawbar(); render(); }
@@ -8389,6 +9123,7 @@ $('#floorSw').addEventListener('click', e => { const b = e.target.closest('[data
 // ---------------- 3D view and view modes ----------------
 const glCanvas = $('#gl');
 function setView(m) {
+  schemeClose();
   if (isNarrow() && m === 'split') m = '3d';
   viewMode = m; LS.set('otga_view', m);
   stage.classList.toggle('v3d', m === '3d'); stage.classList.toggle('vsplit', m === 'split');
@@ -8476,6 +9211,453 @@ function init() {
   if (first) { scheduleSave(); setTimeout(() => toast(t('welcome'), 5200), 400); }
   window.__otga = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }
+// ===================================================================
+// Schema view: editor for the schematics of scheme.js, both directions
+//   model -> schematic   ("From model": heating, ventilation, electrical, drinking water, textbook AHU)
+//   schematic -> model   ("→ Model": radiators, rooms' air flows, fixtures)
+// Runs in the one global scope of the app (see build.py); the pure logic is in scheme.js.
+// ===================================================================
+const SCH = { open: false, id: null, sel: new Set(), tool: null, pend: null, sim: false, vb: null, msgs: null, bad: {}, drag: null, rub: null, ptr: new Map(), dirty: false };
+const scCur = () => (P && P.schemes || []).find(s => s.id === SCH.id) || null;
+const scLi = () => LI[lang];
+const SC_KINDS = ['heat', 'vent', 'el', 'water', 'rlt'];
+// default values for new symbols (what the inspector offers)
+const SC_PDEF = { rad: { w: 1000, room: '' }, fbh: { w: 1000, room: '' }, konv: { w: 1000, room: '' }, ahx: { w: 1000, room: '' }, outlet: { q: 30, room: '' },
+  fan: { q: 0 }, pump: { q: 0, h: 0 }, boiler: { kw: 10 }, hp: { kw: 8 }, wrg: { eta: 80 } };
+const SC_PFIELD = { w: 'sc_p_w', kw: 'sc_p_kw', q: 'sc_p_q', h: 'sc_p_h', eta: 'sc_p_eta' };
+
+function sanitizeSchemes(a) {
+  if (!Array.isArray(a)) return [];
+  const out = [];
+  for (const s of a.slice(0, 40)) {
+    if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !['heat', 'vent', 'el', 'water'].includes(s.dom)) continue;
+    const ids = new Set(), items = [], pnum = (o) => { const r = {}; for (const k in o || {}) { const v = o[k]; if (k === 'pm' && v && typeof v === 'object') { r.pm = {}; for (const q in v) if (SC_MED[v[q]]) r.pm[String(q).slice(0, 12)] = v[q]; } else if (typeof v === 'number' && Number.isFinite(v)) r[k] = v; else if (typeof v === 'boolean') r[k] = v; else if (typeof v === 'string') r[k] = v.slice(0, 200); } return r; };
+    for (const it of (Array.isArray(s.items) ? s.items : []).slice(0, 2000)) {
+      if (!it || typeof it.id !== 'string' || ids.has(it.id) || !SC_SYM[it.type]) continue;
+      ids.add(it.id);
+      items.push({ id: it.id.slice(0, 20), type: it.type, x: num(it.x), y: num(it.y), rot: [0, 90, 180, 270].includes(+it.rot) ? +it.rot : 0, label: String(it.label ?? '').slice(0, 120),
+        no: it.no == null || it.no === '' ? null : num(it.no), p: pnum(it.p), ref: it.ref && typeof it.ref === 'object' ? pnum(it.ref) : null });
+    }
+    const links = [], lids = new Set();
+    for (const l of (Array.isArray(s.links) ? s.links : []).slice(0, 4000)) {
+      if (!l || typeof l.id !== 'string' || lids.has(l.id) || typeof l.a !== 'string' || typeof l.b !== 'string') continue;
+      const ok = k => { const [i, pn] = k.split(':'); return ids.has(i) && scPorts(items.find(q => q.id === i)).includes(pn); };
+      if (!ok(l.a) || !ok(l.b)) continue;
+      lids.add(l.id);
+      links.push({ id: l.id.slice(0, 20), a: l.a, b: l.b, ...(l.mid != null && Number.isFinite(+l.mid) ? { mid: +l.mid } : {}), ...(SC_MED[l.med] ? { med: l.med } : {}), ...(typeof l.col === 'string' && /^#[0-9a-f]{3,8}$/i.test(l.col) ? { col: l.col } : {}) });
+    }
+    const mx = (a, p) => a.reduce((m, q) => { const r = new RegExp('^' + p + '(\\d+)$').exec(q.id); return r ? Math.max(m, +r[1]) : m; }, 0);
+    out.push({ id: s.id.slice(0, 30), name: String(s.name ?? '').slice(0, 80), dom: s.dom, gen: !!s.gen, kind: SC_KINDS.includes(s.kind) ? s.kind : null,
+      refs: Array.isArray(s.refs) ? s.refs.filter(x => typeof x === 'string').slice(0, 2000) : [], seq: { i: Math.max(num(s.seq && s.seq.i), mx(items, 'i')), l: Math.max(num(s.seq && s.seq.l), mx(links, 'l')) }, items, links });
+  }
+  return out;
+}
+
+// ---------------- generation ----------------
+function scCtx(kind) {
+  const names = { heat: t('sc_dom_heat'), vent: t('sc_dom_vent'), el: t('sc_dom_el'), water: t('sc_dom_water'), rlt: t('sc_tpl_name') };
+  return { P, B: P.building, SYS, EP: EPLAN, li: scLi(), name: names[kind] };
+}
+function scGenerate(kind) {
+  if (kind !== 'rlt' && !P.building.rooms.length) { toast(t('sc_nomodel'), 4500); return null; }
+  const c = scCtx(kind);
+  const s = kind === 'heat' ? schemeHeat(c) : kind === 'vent' ? schemeVent(c) : kind === 'el' ? schemeEl(c) : kind === 'water' ? schemeWater(c) : schemeRltFull(c);
+  s.kind = kind; s.gen = true;
+  s.refs = s.items.filter(i => i.ref && i.ref.node).map(i => i.ref.node);
+  pushUndo();
+  P.schemes = P.schemes || [];
+  const k = P.schemes.findIndex(q => q.gen && q.kind === kind);
+  if (k >= 0) { s.id = P.schemes[k].id; P.schemes[k] = s; } else P.schemes.push(s);
+  SCH.id = s.id; SCH.sel = new Set(); SCH.msgs = null; SCH.bad = {}; SCH.vb = null;
+  scChanged(); toast(t('sc_made', s.name, s.items.length));
+  return s;
+}
+function scNewEmpty(kind) {
+  const dom = kind === 'rlt' ? 'vent' : kind, nm = { heat: t('sc_dom_heat'), vent: t('sc_dom_vent'), el: t('sc_dom_el'), water: t('sc_dom_water') }[dom];
+  pushUndo(); P.schemes = P.schemes || [];
+  const s = scNew(dom, nm + ' ' + (P.schemes.filter(q => q.dom === dom).length + 1)); s.refs = [];
+  P.schemes.push(s); SCH.id = s.id; SCH.sel = new Set(); SCH.msgs = null; SCH.bad = {}; SCH.vb = null;
+  scChanged();
+}
+
+// ---------------- state changes ----------------
+function scChanged(keepMsgs) {
+  if (!keepMsgs) { SCH.msgs = null; SCH.bad = {}; }
+  scheduleSave(); scRefresh();
+}
+function scRefresh() { if (!SCH.open) return; scBar(); scPalette(); scDraw(); scInfo(); }
+
+// ---------------- toolbar, palette ----------------
+function scBar() {
+  const sel = $('#scSel'), list = P.schemes || [];
+  sel.innerHTML = list.map(s => `<option value="${esc(s.id)}"${s.id === SCH.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('') || `<option>–</option>`;
+  const gs = $('#scGenSel'), cur = gs.value || 'heat';
+  gs.innerHTML = SC_KINDS.map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(k === 'rlt' ? t('sc_rltfull') : t('sc_dom_' + k))}</option>`).join('');
+  const s = scCur();
+  $('#scCheckBtn').disabled = !s; $('#scModBtn').disabled = !s; $('#scSvgBtn').disabled = !s; $('#scPngBtn').disabled = !s; $('#scDelBtn').disabled = !s;
+  $('#scSimBtn').classList.toggle('on', SCH.sim); $('#scsvg').classList.toggle('sim', SCH.sim);
+  $('#scempty').textContent = s ? '' : t('sc_none'); $('#schint').textContent = s ? (SCH.tool ? t('sc_place', scLabel(SC_SYM[SCH.tool].n, scLi())) : t('sc_hint')) : '';
+}
+function scMini(id) {
+  const S = SC_SYM[id]; let body = '';
+  try { body = S.draw({ id: 'p', type: id, x: 0, y: 0, rot: 0, label: '', p: {} }); } catch (e) { body = ''; }
+  const w = Math.max(S.w, 20) + 12, h = Math.max(S.h, 20) + 12;
+  return `<svg viewBox="${-w / 2} ${-h / 2} ${w} ${h}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="--scfill:none">${body}</svg>`;
+}
+function scPalette() {
+  const s = scCur(), el = $('#scpal'); if (!s) { el.innerHTML = ''; return; }
+  const by = {};
+  for (const S of Object.values(SC_SYM)) if (S.dom === s.dom || S.dom === 'all') (by[S.grp] = by[S.grp] || []).push(S);
+  const order = Object.keys(SC_GROUPS).filter(g => by[g]);
+  el.innerHTML = order.map(g => `<h4>${esc(scLabel(SC_GROUPS[g], scLi()))}</h4><div class="g">` + by[g].map(S =>
+    `<button data-sym="${S.id}" class="${SCH.tool === S.id ? 'on' : ''}" title="${esc(scLabel(S.n, scLi()))}">${scMini(S.id)}<span>${esc(scLabel(S.n, scLi()))}</span></button>`).join('') + '</div>').join('');
+}
+$('#scpal').addEventListener('click', e => {
+  const b = e.target.closest('[data-sym]'); if (!b) return;
+  SCH.tool = SCH.tool === b.dataset.sym ? null : b.dataset.sym; SCH.pend = null; scBar(); scPalette();
+  if (SCH.tool) toast(t('sc_place', scLabel(SC_SYM[SCH.tool].n, scLi())), 2200);
+});
+
+// ---------------- drawing ----------------
+function scVB() {
+  const s = scCur(), svg = $('#scsvg'), W = svg.clientWidth || 800, H = svg.clientHeight || 500;
+  if (!SCH.vb) {
+    const bb = s ? scBBox(s) : { x: 0, y: 0, w: 800, h: 500 }, k = Math.max(bb.w / W, bb.h / H, 0.2);
+    SCH.vb = { x: bb.x + bb.w / 2 - W * k / 2, y: bb.y + bb.h / 2 - H * k / 2, k };
+  }
+  return { W, H, k: SCH.vb.k, x: SCH.vb.x, y: SCH.vb.y };
+}
+function scDraw() {
+  if (!SCH.open) return;
+  const s = scCur(), svg = $('#scsvg'), V = scVB();
+  svg.setAttribute('viewBox', `${V.x} ${V.y} ${V.W * V.k} ${V.H * V.k}`);
+  if (!s) { svg.innerHTML = ''; return; }
+  const linked = new Set(); for (const l of s.links) { linked.add(l.a); linked.add(l.b); }
+  let g = scDefs + scSvg(s, { li: scLi(), sel: SCH.sel, bad: SCH.bad, sim: SCH.sim, legend: true });
+  const r = 5 * Math.max(0.8, Math.min(2.2, V.k));
+  g += '<g class="scports">';
+  for (const it of s.items) {
+    const S = SC_SYM[it.type]; if (!S || S.plain) continue;
+    const names = it.type === 'jn' ? ['e'] : scPorts(it);
+    for (const pn of names) {
+      const p = scPort(it, pn), key = it.id + ':' + pn;
+      if (it.type !== 'jn' && linked.has(key)) continue;
+      g += `<circle class="scport${SCH.pend === key ? ' hot' : ''}" data-k="${key}" cx="${p.x}" cy="${p.y}" r="${r}"><title>${esc(scLabel(SC_MED[p.m] ? SC_MED[p.m].n : SC_MED.x.n, scLi()))}</title></circle>`;
+    }
+  }
+  g += '</g>';
+  if (SCH.rub) g += `<path d="M${SCH.rub.x0} ${SCH.rub.y0}L${SCH.rub.x1} ${SCH.rub.y1}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" fill="none" pointer-events="none"/>`;
+  svg.innerHTML = g;
+}
+function scXY(e) {
+  const svg = $('#scsvg'), r = svg.getBoundingClientRect(), V = scVB();
+  return { x: V.x + (e.clientX - r.left) * V.k, y: V.y + (e.clientY - r.top) * V.k };
+}
+function scFit() { SCH.vb = null; scDraw(); }
+
+// ---------------- pointer interaction ----------------
+const scSnap = v => Math.round(v / 10) * 10;
+$('#scsvg').addEventListener('pointerdown', e => {
+  const s = scCur(); if (!s) return;
+  const svg = $('#scsvg'); svg.setPointerCapture(e.pointerId);
+  SCH.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (SCH.ptr.size === 2) { SCH.drag = { kind: 'pinch', d0: scPinch(), vb: { ...SCH.vb }, moved: true }; return; }
+  const pt = scXY(e), port = e.target.closest && e.target.closest('.scport'), it = e.target.closest && e.target.closest('[data-i]'), ln = e.target.closest && e.target.closest('[data-l]');
+  if (port) { SCH.drag = { kind: 'port', key: port.dataset.k, x: e.clientX, y: e.clientY, moved: false }; const q = scEndPt(s, port.dataset.k); SCH.rub = { x0: q.x, y0: q.y, x1: q.x, y1: q.y }; return; }
+  if (it) {
+    const id = it.dataset.i;
+    if (e.shiftKey || e.ctrlKey) { SCH.sel.has(id) ? SCH.sel.delete(id) : SCH.sel.add(id); } else if (!SCH.sel.has(id)) SCH.sel = new Set([id]);
+    SCH.drag = { kind: 'items', x: pt.x, y: pt.y, cx: e.clientX, cy: e.clientY, moved: false, start: new Map([...SCH.sel].map(i => { const q = scItem(s, i); return [i, q ? [q.x, q.y] : [0, 0]]; })) };
+    scInfo(); scDraw(); return;
+  }
+  if (ln) { SCH.sel = new Set([ln.dataset.l]); SCH.drag = { kind: 'none', moved: false }; scInfo(); scDraw(); return; }
+  SCH.drag = { kind: 'pan', cx: e.clientX, cy: e.clientY, vb: { ...SCH.vb }, moved: false, x: pt.x, y: pt.y };
+});
+function scEndPt(s, key) { const q = scEnd(s, key); return q || { x: 0, y: 0 }; }
+function scPinch() { const a = [...SCH.ptr.values()]; return { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, cx: (a[0].x + a[1].x) / 2, cy: (a[0].y + a[1].y) / 2 }; }
+$('#scsvg').addEventListener('pointermove', e => {
+  const s = scCur(), D = SCH.drag; if (!s || !D) return;
+  if (SCH.ptr.has(e.pointerId)) SCH.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const V = scVB();
+  if (D.kind === 'pinch' && SCH.ptr.size >= 2) {
+    const c = scPinch(), k = Math.max(0.15, Math.min(8, D.vb.k * D.d0.d / c.d));
+    const r = $('#scsvg').getBoundingClientRect();
+    SCH.vb = { k, x: D.vb.x + (D.d0.cx - r.left) * D.vb.k - (c.cx - r.left) * k, y: D.vb.y + (D.d0.cy - r.top) * D.vb.k - (c.cy - r.top) * k };
+    scDraw(); return;
+  }
+  if (D.kind === 'pan') {
+    const dx = e.clientX - D.cx, dy = e.clientY - D.cy; if (Math.hypot(dx, dy) > 4) D.moved = true;
+    if (D.moved) { SCH.vb = { k: D.vb.k, x: D.vb.x - dx * D.vb.k, y: D.vb.y - dy * D.vb.k }; scDraw(); }
+  } else if (D.kind === 'items') {
+    const pt = scXY(e), dx = pt.x - D.x, dy = pt.y - D.y;
+    if (!D.moved && Math.hypot(e.clientX - D.cx, e.clientY - D.cy) < 4) return;
+    if (!D.moved) { pushUndo(); D.moved = true; }
+    for (const [id, [x, y]] of D.start) { const q = scItem(s, id); if (q) { q.x = scSnap(x + dx); q.y = scSnap(y + dy); } }
+    scDraw();
+  } else if (D.kind === 'port') {
+    const pt = scXY(e); if (Math.hypot(e.clientX - D.x, e.clientY - D.y) > 5) D.moved = true;
+    SCH.rub.x1 = pt.x; SCH.rub.y1 = pt.y; scDraw();
+  }
+});
+function scUp(e) {
+  const s = scCur(), D = SCH.drag; SCH.ptr.delete(e.pointerId);
+  if (SCH.ptr.size < 2 && D && D.kind === 'pinch') { SCH.drag = null; return; }
+  if (!s || !D) { SCH.drag = null; return; }
+  SCH.drag = null;
+  if (D.kind === 'port') {
+    SCH.rub = null;
+    const hit = document.elementFromPoint(e.clientX, e.clientY), tp = hit && hit.closest && hit.closest('.scport');
+    if (D.moved && tp && tp.dataset.k !== D.key) { SCH.pend = null; scLinkPorts(D.key, tp.dataset.k); return; }
+    if (!D.moved) {
+      if (SCH.pend && SCH.pend !== D.key) { const a = SCH.pend; SCH.pend = null; scLinkPorts(a, D.key); return; }
+      SCH.pend = SCH.pend === D.key ? null : D.key; if (SCH.pend) toast(t('sc_link_from'), 1800);
+    }
+    scDraw(); return;
+  }
+  if (D.kind === 'items') { if (D.moved) scChanged(); return; }
+  if (D.kind === 'pan' && !D.moved) {
+    if (SCH.tool) { scPlace(SCH.tool, D.x, D.y); return; }
+    SCH.sel = new Set(); SCH.pend = null; scInfo(); scDraw();
+  }
+}
+$('#scsvg').addEventListener('pointerup', scUp);
+$('#scsvg').addEventListener('pointercancel', e => { SCH.ptr.delete(e.pointerId); SCH.drag = null; SCH.rub = null; scDraw(); });
+$('#scsvg').addEventListener('wheel', e => {
+  if (!scCur()) return; e.preventDefault();
+  const pt = scXY(e), f = Math.exp(e.deltaY * 0.0015), V = scVB(), k = Math.max(0.15, Math.min(8, V.k * f)), r = $('#scsvg').getBoundingClientRect();
+  SCH.vb = { k, x: pt.x - (e.clientX - r.left) * k, y: pt.y - (e.clientY - r.top) * k }; scDraw();
+}, { passive: false });
+$('#scsvg').addEventListener('dblclick', e => { if (!(e.target.closest && (e.target.closest('[data-i]') || e.target.closest('.scport')))) scFit(); });
+
+function scPlace(type, x, y) {
+  const s = scCur(); if (!s) return;
+  pushUndo();
+  const it = scAdd(s, type, x, y, { p: Object.assign({}, SC_PDEF[type] || {}, SC_SYM[type].fx ? { room: '' } : {}), label: '' });
+  if (type === 'txt') { it.label = 'Text'; it.p.text = 'Text'; }
+  else if (SC_SYM[type].cons || SC_SYM[type].fx) it.label = scLabel(SC_SYM[type].n, scLi()) + (SC_SYM[type].cons ? '\n' + scWatt(it.p.w || 0) : '');
+  SCH.sel = new Set([it.id]); scChanged();
+}
+// the two ends of a new pipe; junctions pick the side that faces the other end
+function scJnPort(s, key, other) {
+  const [i, pn] = key.split(':'), it = scItem(s, i); if (!it || it.type !== 'jn') return key;
+  const q = scEnd(s, other); if (!q) return key;
+  const dx = q.x - it.x, dy = q.y - it.y;
+  return i + ':' + (Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'e' : 'w') : (dy >= 0 ? 's' : 'n'));
+}
+function scLinkPorts(a, b) {
+  const s = scCur(); if (!s || a === b) return;
+  if (a.split(':')[0] === b.split(':')[0]) return;
+  const a2 = scJnPort(s, a, b), b2 = scJnPort(s, b, a), isIn = k => /^(in|vli|rli|a|c1)/.test(k.split(':')[1]) && !/^(out)/.test(k.split(':')[1]);
+  let from = a2, to = b2; if (isIn(a2) && !isIn(b2)) { from = b2; to = a2; }
+  if (s.links.some(l => (l.a === from && l.b === to) || (l.a === to && l.b === from))) { toast(t('sc_linked')); return; }
+  pushUndo(); scLink(s, from, to); SCH.sel = new Set(); scChanged();
+}
+function scDeleteSel() {
+  const s = scCur(); if (!s || !SCH.sel.size) return;
+  pushUndo();
+  s.links = s.links.filter(l => !SCH.sel.has(l.id) && ![...SCH.sel].some(i => l.a.startsWith(i + ':') || l.b.startsWith(i + ':')));
+  s.items = s.items.filter(i => !SCH.sel.has(i.id));
+  SCH.sel = new Set(); scChanged();
+}
+function scRotateSel() {
+  const s = scCur(); if (!s) return; const its = [...SCH.sel].map(i => scItem(s, i)).filter(Boolean); if (!its.length) return;
+  pushUndo(); for (const it of its) it.rot = ((it.rot || 0) + 90) % 360; scChanged();
+}
+
+// ---------------- inspector and messages ----------------
+function scRoomOptions(cur) {
+  const B = P.building, fl = Object.fromEntries(B.floors.map(f => [f.id, f.name]));
+  return `<option value="">${esc(t('sc_noroomsel'))}</option>` + B.rooms.map(r => `<option value="${esc(r.id)}"${r.id === cur ? ' selected' : ''}>${esc((r.name || r.id) + ' · ' + (fl[r.floor] || ''))}</option>`).join('');
+}
+function scInfo() {
+  const s = scCur(), el = $('#scinfo'); let h = '';
+  if (s && SCH.msgs) {
+    h += `<div class="hd"><span>${esc(t('sc_msgs'))}</span><button data-sc="closemsg" aria-label="Close">✕</button></div>` +
+      SCH.msgs.map((m, k) => `<button class="msg ${m.lvl}" data-sc="msg" data-k="${k}">${esc(t(m.k, ...m.a))}</button>`).join('');
+  }
+  if (s && SCH.sel.size === 1) {
+    const id = [...SCH.sel][0], it = scItem(s, id), l = s.links.find(q => q.id === id);
+    if (it) {
+      const S = SC_SYM[it.type], p = it.p || (it.p = {});
+      h += `<div class="hd"><span>${esc(scLabel(S.n, scLi()))}</span><span><button data-sc="rot" title="${esc(t('sc_rot'))}">⟳</button><button data-sc="del" title="${esc(t('sc_delitem'))}">🗑</button></span></div>`;
+      if (it.type !== 'jn') h += `<label><span>${esc(t('sc_label'))}</span><textarea data-sc="label">${esc(it.label)}</textarea></label>`;
+      if (S.cons || S.fx || it.type === 'outlet') h += `<label><span>${esc(t('sc_room'))}</span><select data-sc="room">${scRoomOptions(p.room)}</select></label>`;
+      for (const k of Object.keys(SC_PFIELD)) if (k in p) h += `<label><span>${esc(t(SC_PFIELD[k]))}</span><input data-sc="p" data-pk="${k}" inputmode="decimal" value="${esc(p[k])}"></label>`;
+    } else if (l) {
+      const NT = scNets(s), med = l.med || scMedOf(NT, l.a), M = SC_MED[med] || SC_MED.x;
+      h += `<div class="hd"><span>${esc(scLabel(M.n, scLi()))}</span><button data-sc="del" title="${esc(t('sc_delitem'))}">🗑</button></div>`;
+    }
+  } else if (s && SCH.sel.size > 1) h += `<div class="hd"><span>${SCH.sel.size} ×</span><span><button data-sc="rot">⟳</button><button data-sc="del">🗑</button></span></div>`;
+  if (s && !h && s.items.some(i => i.no != null && i.no !== '')) {
+    h += `<div class="hd"><span>${esc(t('sc_legend'))}</span></div>` + scLegend(s, scLi()).map(q => `<div style="font-size:12px"><b>${q.no}</b> ${esc(q.name)}</div>`).join('');
+  }
+  el.innerHTML = h; el.classList.toggle('on', !!h);
+}
+$('#scinfo').addEventListener('click', e => {
+  const b = e.target.closest('[data-sc]'); if (!b) return; const a = b.dataset.sc, s = scCur();
+  if (a === 'del') scDeleteSel(); else if (a === 'rot') scRotateSel();
+  else if (a === 'closemsg') { SCH.msgs = null; SCH.bad = {}; scRefresh(); }
+  else if (a === 'msg' && s) {
+    const m = SCH.msgs[+b.dataset.k], it = m && m.item && scItem(s, m.item);
+    if (it) { SCH.sel = new Set([it.id]); const V = scVB(); SCH.vb = { k: V.k, x: it.x - V.W * V.k / 2, y: it.y - V.H * V.k / 2 }; scDraw(); scInfo(); }
+  }
+});
+$('#scinfo').addEventListener('change', e => {
+  const s = scCur(), a = e.target.dataset.sc; if (!s || !a) return;
+  const it = scItem(s, [...SCH.sel][0]); if (!it) return;
+  pushUndo();
+  if (a === 'label') it.label = e.target.value.slice(0, 120);
+  else if (a === 'room') { it.p.room = e.target.value; }
+  else if (a === 'p') { const v = parseFloat(String(e.target.value).replace(',', '.')); it.p[e.target.dataset.pk] = Number.isFinite(v) ? v : 0; if (it.p.w != null && SC_SYM[it.type].cons) it.label = (it.label || '').split('\n')[0] + '\n' + scWatt(it.p.w); }
+  scChanged(false); scInfo();
+});
+
+// ---------------- check, simulation, export ----------------
+function scRunCheck() {
+  const s = scCur(); if (!s) return;
+  SCH.msgs = scCheck(s); SCH.bad = {};
+  for (const m of SCH.msgs) if (m.item && m.lvl !== 'ok') SCH.bad[m.item] = SCH.bad[m.item] === 'err' || m.lvl === 'err' ? 'err' : 'warn';
+  scDraw(); scInfo();
+}
+function scSvgString() { const s = scCur(); return s ? scSvgFile(s, scLi()) : ''; }
+function scExportSvg() { const s = scCur(); if (!s) return; saveFile(`${s.name.replace(/[^\wÀ-ɏЀ-ӿ .-]+/g, '_')}.svg`, scSvgString()); }
+function scExportPng() {
+  const s = scCur(); if (!s) return; const bb = scBBox(s), k = 2, url = URL.createObjectURL(new Blob([scSvgString()], { type: 'image/svg+xml' })), img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = Math.round(bb.w * k); c.height = Math.round(bb.h * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    c.toBlob(b => saveFile(`${s.name.replace(/[^\wÀ-ɏЀ-ӿ .-]+/g, '_')}.png`, b), 'image/png');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast(t('save_unavail')); };
+  img.src = url;
+}
+
+// ---------------- schematic -> model ----------------
+function scFloorOfRoom(room) { return P.building.floors.find(f => f.id === room.floor); }
+function scLevelZ(room) {
+  const fl = scFloorOfRoom(room), zs = Object.values(P.nodes).filter(n => { const r = n.room && P.building.rooms.find(q => q.id === n.room); return r && r.floor === room.floor; }).map(n => n.z).sort((a, b) => a - b);
+  return zs.length ? zs[zs.length >> 1] : (fl ? fl.elev + 100 : 0);
+}
+function scRadSpot(room) {
+  const sp = typeof windowSpots === 'function' ? windowSpots(room)[0] : null, cx = (room.x0 + room.x1) / 2, cy = (room.y0 + room.y1) / 2;
+  if (!sp) return { x: Math.round(cx / 10) * 10, y: Math.round(cy / 10) * 10 };
+  const mx = (sp.x0 + sp.x1) / 2, my = (sp.y0 + sp.y1) / 2, d = 150;
+  return { x: Math.round((sp.sd === 'W' ? mx + d : sp.sd === 'E' ? mx - d : mx) / 10) * 10, y: Math.round((sp.sd === 'S' ? my + d : sp.sd === 'N' ? my - d : my) / 10) * 10 };
+}
+/** connect a new terminal to the nearest horizontal pipe on its level (orthogonal, with an elbow) */
+function scConnectTerminal(tid) {
+  const T = P.nodes[tid]; let best = null;
+  for (const sg of Object.values(P.segs)) {
+    const A = P.nodes[sg.a], B = P.nodes[sg.b]; if (!A || !B || A.id === tid || B.id === tid) continue;
+    if (Math.abs(A.z - T.z) > 400 || Math.abs(B.z - T.z) > 400 || (A.kind === 'terminal' && B.kind === 'terminal')) continue;
+    if (A.kind === 'terminal' || B.kind === 'terminal') continue;
+    const dx = B.x - A.x, dy = B.y - A.y, L2 = dx * dx + dy * dy; if (!L2) continue;
+    const u = clamp(((T.x - A.x) * dx + (T.y - A.y) * dy) / L2, 0, 1), px = A.x + u * dx, py = A.y + u * dy, d = Math.abs(T.x - px) + Math.abs(T.y - py);
+    if (!best || d < best.d) best = { d, sid: sg.id, px, py };
+  }
+  if (!best) return false;
+  const j = splitSeg(best.sid, Math.round(best.px), Math.round(best.py));
+  const J = P.nodes[j];
+  if (J.x === T.x || J.y === T.y) addSeg(j, tid, P.segs[best.sid]);
+  else { const e = addNode('junction', T.x, J.y, J.z); addSeg(j, e, P.segs[best.sid]); addSeg(e, tid, P.segs[best.sid]); }
+  return true;
+}
+function scApplyHeat(s, rep) {
+  const pl = scHeatPlan(s), B = P.building; let upd = 0, add = 0, del = 0, skip = 0;
+  const seen = new Set();
+  for (const c of pl.consumers) {
+    const it = scItem(s, c.id), n = c.ref && c.ref.node && P.nodes[c.ref.node];
+    if (n) { seen.add(n.id); if (c.w > 0 && Math.round(n.demand_w) !== Math.round(c.w)) { n.demand_w = c.w; n.auto = false; upd++; } continue; }
+    const room = c.room && B.rooms.find(r => r.id === c.room);
+    if (!room) { skip++; continue; }
+    const sp = scRadSpot(room), id = addNode('terminal', sp.x, sp.y, scLevelZ(room)), nd = P.nodes[id];
+    nd.name = String(c.name || '').slice(0, 60) || nd.name; if (c.w > 0) { nd.demand_w = c.w; nd.auto = false; }
+    if (!scConnectTerminal(id)) { rep.warn.push(t('sc_mod_nonet', nd.name)); }
+    it.ref = { node: id }; seen.add(id); add++;
+  }
+  for (const id of (s.refs || [])) {
+    const n = P.nodes[id]; if (!n || seen.has(id) || n.kind !== 'terminal') continue;
+    for (const sg of Object.values(P.segs)) if (sg.a === id || sg.b === id) delete P.segs[sg.id];
+    delete P.nodes[id]; delete P.rooms[id]; del++;
+  }
+  if (del) cleanup();
+  s.refs = [...seen];
+  if (pl.gen && (pl.gen.type === 'gas' || pl.gen.type === 'hp')) B.equip.gen = pl.gen.type;
+  rep.lines.push(t('sc_mod_heat', upd, add, del, pl.gen ? pl.gen.type === 'gas' ? 'Gas' : 'WP' : '–'));
+  if (skip) rep.warn.push(t('sc_mod_noroom', skip));
+}
+function scApplyVent(s, rep) {
+  const pl = scVentPlan(s), B = P.building, by = {}; let n = 0;
+  for (const r of pl.rooms) { const o = by[r.room] = by[r.room] || { sup: 0, ext: 0 }; o[r.kind] += r.q; }
+  for (const id in by) {
+    const room = B.rooms.find(r => r.id === id); if (!room) continue;
+    const o = by[id]; room.role = o.sup >= o.ext ? 'supply' : 'extract'; room.sup = Math.round(o.sup); room.ext = Math.round(o.ext); n++;
+  }
+  B.vent.system = 'mech'; B.vent.hr = clamp(pl.eta, 0, 0.95);
+  rep.lines.push(t('sc_mod_vent', n, Math.round(pl.eta * 100)));
+}
+function scApplyWater(s, rep) {
+  const plan = scWaterPlan(s), B = P.building; let add = 0, extra = 0;
+  const want = {}; for (const f of plan) { const k = f.room + '|' + f.type; want[k] = (want[k] || 0) + 1; }
+  for (const k in want) {
+    const [rid, type] = k.split('|'), room = B.rooms.find(r => r.id === rid), T = FIXTURES[type]; if (!room || !T) continue;
+    const have = B.fixtures.filter(f => f.room === rid && f.type === type).length;
+    for (let i = have; i < want[k]; i++) {
+      const sides = ['S', 'E', 'N', 'W'], side = sides[(B.fixtures.filter(f => f.room === rid).length) % 4], rot = { S: 0, E: 90, N: 180, W: 270 }[side], turned = rot === 90 || rot === 270;
+      const hw = (turned ? T.d : T.w) / 2, hd = (turned ? T.w : T.d) / 2, gap = 10 + (T.pw || 0), g = 50, k2 = B.fixtures.filter(f => f.room === rid).length;
+      let x = clamp(Math.round((room.x0 + (room.x1 - room.x0) * (((k2 * 0.37) % 0.8) + 0.1)) / g) * g, room.x0 + hw, room.x1 - hw), y = clamp(Math.round((room.y0 + (room.y1 - room.y0) * (((k2 * 0.37) % 0.8) + 0.1)) / g) * g, room.y0 + hd, room.y1 - hd);
+      if (side === 'S') y = room.y0 + hd + gap; else if (side === 'N') y = room.y1 - hd - gap; else if (side === 'W') x = room.x0 + hw + gap; else x = room.x1 - hw - gap;
+      let nn = B.fixtures.length + 1; while (B.fixtures.some(f => f.id === 'S' + nn)) nn++;
+      B.fixtures.push({ id: 'S' + nn, type, room: rid, x: Math.round(x), y: Math.round(y), rot }); add++;
+    }
+    if (have > want[k]) extra += have - want[k];
+  }
+  rep.lines.push(t('sc_mod_water', add, extra));
+}
+function scApplyModel() {
+  const s = scCur(); if (!s) return;
+  if (s.dom === 'el' || s.kind === 'rlt') { toast(t('sc_mod_none'), 5000); return; }
+  if (!P.building.rooms.length) { toast(t('sc_nomodel'), 4500); return; }
+  const rep = { lines: [], warn: [] };
+  pushUndo();
+  if (s.dom === 'heat') scApplyHeat(s, rep); else if (s.dom === 'vent') scApplyVent(s, rep); else scApplyWater(s, rep);
+  commit();
+  SCH.msgs = scCheck(s); SCH.bad = {}; scRefresh();
+  toast([...rep.lines, ...rep.warn].join(' · '), 7000);
+}
+
+// ---------------- open / close, wiring ----------------
+function schemeOpen() {
+  SCH.open = true; stage.classList.add('vscheme'); $$('#viewSw button').forEach(b => b.classList.toggle('on', b.id === 'scBtn'));
+  P.schemes = P.schemes || [];
+  if (!scCur()) SCH.id = P.schemes.length ? P.schemes[0].id : null;
+  SCH.vb = null; requestAnimationFrame(() => { scRefresh(); });
+}
+function schemeClose() { if (!SCH.open) return; SCH.open = false; SCH.tool = null; SCH.pend = null; stage.classList.remove('vscheme'); $('#scBtn').classList.remove('on'); }
+$('#scBtn').addEventListener('click', () => { if (SCH.open) { schemeClose(); setView(viewMode); } else schemeOpen(); });
+$('#scSel').addEventListener('change', e => { SCH.id = e.target.value; SCH.sel = new Set(); SCH.msgs = null; SCH.bad = {}; SCH.vb = null; scRefresh(); });
+$('#scNewBtn').onclick = () => scNewEmpty($('#scGenSel').value);
+$('#scGenBtn').onclick = () => scGenerate($('#scGenSel').value);
+$('#scCheckBtn').onclick = scRunCheck;
+$('#scSimBtn').onclick = () => { SCH.sim = !SCH.sim; scBar(); scDraw(); };
+$('#scModBtn').onclick = scApplyModel;
+$('#scSvgBtn').onclick = scExportSvg;
+$('#scPngBtn').onclick = scExportPng;
+$('#scDelBtn').onclick = () => {
+  const s = scCur(); if (!s) return;
+  pushUndo(); P.schemes = P.schemes.filter(q => q.id !== s.id); SCH.id = P.schemes.length ? P.schemes[0].id : null; SCH.sel = new Set(); SCH.msgs = null; scChanged();
+};
+window.addEventListener('keydown', e => {
+  if (!SCH.open || !$('#modal').hidden) return;
+  const tag = e.target.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.ctrlKey || e.metaKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'delete' || k === 'backspace') { e.preventDefault(); scDeleteSel(); } else if (k === 'r') { e.preventDefault(); scRotateSel(); }
+  else if (k === 'escape') { SCH.tool = null; SCH.pend = null; SCH.sel = new Set(); scRefresh(); } else if (k === 'f') scFit();
+  e.stopImmediatePropagation();
+}, true);
+new ResizeObserver(() => { if (SCH.open) scDraw(); }).observe($('#scwrap'));
+
 init();
 }
 </script>

@@ -10,13 +10,17 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "web" / "src"
 OUT = ROOT / "OpenTGA.html"
-SCRIPTS = ["calc.js", "planning.js", "building.js", "site.js", "systems.js", "i18n.js", "view3d.js", "app.js"]  # order matters
+SCRIPTS = ["calc.js", "planning.js", "building.js", "site.js", "systems.js", "scheme.js", "i18n.js", "view3d.js", "app.js"]  # order matters
 
 
 def build() -> str:
     parts = [(SRC / "head.html").read_text(encoding="utf-8"), "<script>\n"]
     for name in SCRIPTS:
-        parts.append((SRC / name).read_text(encoding="utf-8"))
+        src = (SRC / name).read_text(encoding="utf-8")
+        if name == "app.js":  # the schematics editor lives inside the app's block scope
+            assert "//@@SCHEMEUI@@" in src
+            src = src.replace("//@@SCHEMEUI@@", (SRC / "schemeui.js").read_text(encoding="utf-8"))
+        parts.append(src)
     parts.append("</script>\n</body>\n</html>\n")
     return "".join(parts)
 

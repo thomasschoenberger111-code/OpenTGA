@@ -21,7 +21,7 @@ jobs:
       - name: Built app is up to date
         run: python web/build.py --check
       - name: Web app tests
-        run: node --test web/test/calc.test.js
+        run: node --test web/test/calc.test.js web/test/scheme.test.js
       - name: Python core tests (incl. JS/Python parity)
         run: |
           pip install pytest

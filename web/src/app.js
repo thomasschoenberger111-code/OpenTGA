@@ -6,7 +6,7 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -62,7 +62,7 @@ const isNarrow = () => window.matchMedia('(max-width: 760px)').matches;
 // ---------------- project model ----------------
 function emptyProject() {
   return { name: t('untitled'), supply_temp_c: 55, return_temp_c: 45, criteria: DEFAULT_CRITERIA(),
-    origin: { x: 0, y: 0 }, nodes: {}, segs: {}, rooms: {}, underlay: null, info: sanitizeInfo({}), issues: [], building: DEFAULT_BUILDING() };
+    origin: { x: 0, y: 0 }, nodes: {}, segs: {}, rooms: {}, underlay: null, info: sanitizeInfo({}), issues: [], building: DEFAULT_BUILDING(), schemes: [] };
 }
 function sanitizeBuilding(b) {
   const D = DEFAULT_BUILDING();
@@ -193,6 +193,7 @@ function fromFile(d) {
   if (d.underlay) p.underlay = sanitizeUnderlay(d.underlay);
   p.info = sanitizeInfo(d.info);
   p.building = sanitizeBuilding(d.building);
+  p.schemes = sanitizeSchemes(d.schemes);
   // layer state saved with the project (on/off per group and sub-layer)
   if (d.layers && typeof d.layers === 'object') {
     const g = {}, sl = {};
@@ -214,7 +215,7 @@ function toFile(withUnderlay) {
       segments: Object.values(P.segs).map(s => ({ id: s.id, a: s.a, b: s.b, material: s.material, size: s.size,
         zeta_extra: s.zeta_extra, system: 'HEATING' })),
     },
-    criteria: P.criteria, origin: P.origin, rooms: P.rooms, info: P.info, issues: P.issues, building: P.building,
+    criteria: P.criteria, origin: P.origin, rooms: P.rooms, info: P.info, issues: P.issues, building: P.building, schemes: P.schemes || [],
     layers: { g: Object.assign({}, opts.layers || {}), s: Object.assign({}, opts.ly || {}) },
   };
   if (withUnderlay) o.underlay = P.underlay ? { name: P.underlay.name, unit: P.underlay.unit, visible: P.underlay.visible,
@@ -298,6 +299,7 @@ function restore(str) {
   resetSeq();
   if (sel && !selExists(sel)) sel = null;
   drawStart = null; updateDrawbar(); commit();
+  if (typeof SCH !== 'undefined' && SCH.open) { SCH.sel = new Set(); SCH.msgs = null; SCH.bad = {}; if (!scCur()) SCH.id = P.schemes.length ? P.schemes[0].id : null; scRefresh(); }
 }
 function undo() {
   if (drawStart) { drawStart = null; updateDrawbar(); render(); }
@@ -3706,6 +3708,7 @@ $('#floorSw').addEventListener('click', e => { const b = e.target.closest('[data
 // ---------------- 3D view and view modes ----------------
 const glCanvas = $('#gl');
 function setView(m) {
+  schemeClose();
   if (isNarrow() && m === 'split') m = '3d';
   viewMode = m; LS.set('otga_view', m);
   stage.classList.toggle('v3d', m === '3d'); stage.classList.toggle('vsplit', m === 'split');
@@ -3793,5 +3796,6 @@ function init() {
   if (first) { scheduleSave(); setTimeout(() => toast(t('welcome'), 5200), 400); }
   window.__otga = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }
+//@@SCHEMEUI@@
 init();
 }
