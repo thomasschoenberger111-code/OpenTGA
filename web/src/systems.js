@@ -57,6 +57,7 @@ const DRAIN_DN = [[40, 0.5], [50, 0.9], [70, 1.9], [90, 3.3], [100, 4.4], [125, 
 const DRAIN_OD = { 40: 40, 50: 50, 70: 75, 90: 90, 100: 110, 125: 125, 150: 160 };
 const DUCT_DN = [100, 125, 160, 200, 250];
 // maximum support spacing [mm] (typical manufacturer values)
+const UNIT_SPIGOT_X = [-270, -90, 90, 270]; // x offsets of the four spigots on the ventilation unit (used by the 3D view as well)
 const SUPPORT = { floor: 800, duct: 2500, drainPerDN: 10, riser: 1500 };
 
 // ---------------- small helpers ----------------
@@ -637,7 +638,7 @@ function buildSystems(P, B, G0, WL, R) {
   const mech = B.vent.system === 'mech';
   const ductLevel = (st, d) => st.C - 40 - d / 2;
   const unitTop = s0.E + 2050, unitBot = unitTop - PRODUCTS.kwl.h;
-  const uX = [-270, -90, 90, 270], UK = ['aul', 'fol', 'zul', 'abl']; // four spigots on top of the unit
+  const uX = UNIT_SPIGOT_X, UK = ['aul', 'fol', 'zul', 'abl']; // four spigots on top of the unit
   const ventRooms = { zul: B.rooms.filter(r => r.sup > 0), abl: B.rooms.filter(r => r.ext > 0) };
   const qTot = { zul: ventRooms.zul.reduce((s, r) => s + r.sup, 0), abl: ventRooms.abl.reduce((s, r) => s + r.ext, 0) };
   const sizeD = q => { const vmax = q > 100 ? 3.0 : 2.5; for (const dn of DUCT_DN) if (q / 3600 / (Math.PI * (dn / 1000) ** 2 / 4) <= vmax) return dn; return 250; };
@@ -1110,10 +1111,11 @@ function buildSystems(P, B, G0, WL, R) {
     }
     const flat = Math.abs(l.a[2] - l.b[2]) < 1;
     if (l.ceiling || l.out) { // hangers with threaded rods to the slab above
+      if (L < 350) continue; // short pieces (chords of a bend) hang on their neighbours
       const n = Math.max(1, Math.ceil(L / SUPPORT.duct));
       for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, p = [l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t, l.a[2] + (l.b[2] - l.a[2]) * t]; out.sups.push({ kind: 'hanger', at: p, top: st.C, r: l.r, sys: l.sys, dir: [l.b[0] - l.a[0], l.b[1] - l.a[1], l.b[2] - l.a[2]] }); }
     } else if (l.floorLayer || (st && l.a[2] < st.E && l.a[2] > st.slab - 1)) { // pipes on the raw slab: clips with dowel hooks
-      if (!flat) continue;
+      if (!flat || L < 200) continue;
       const n = Math.max(1, Math.round(L / SUPPORT.floor));
       for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; out.sups.push({ kind: 'clip', at: [l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t, l.a[2] - l.r], r: l.r, sys: l.sys, dir: [l.b[0] - l.a[0], l.b[1] - l.a[1]] }); }
     } else if (l.sys === 'ww' && L > 250) { // drain in the pre-wall: pipe clamps on the frame every 10 x DN
@@ -1445,5 +1447,5 @@ function buildElectrical(B, ST, E, fixtures, WL, out) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { FIXTURES, SYSCOL, SYS_GROUPS, PRODUCTS, overlapCheck, peakFlow, wasteFlow, routeTree, routePath, makeGrid, gridPath, accumulate, emitTree, bridgeSegs, clashCheck, buildSystems, buildElectrical, equipOf, storeys, fxConn, fxWorld, DRAIN_DN, DUCT_DN, isServiceRoom };
+  module.exports = { UNIT_SPIGOT_X, FIXTURES, SYSCOL, SYS_GROUPS, PRODUCTS, overlapCheck, peakFlow, wasteFlow, routeTree, routePath, makeGrid, gridPath, accumulate, emitTree, bridgeSegs, clashCheck, buildSystems, buildElectrical, equipOf, storeys, fxConn, fxWorld, DRAIN_DN, DUCT_DN, isServiceRoom };
 }
