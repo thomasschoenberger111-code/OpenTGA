@@ -14,11 +14,14 @@ for (const n of Object.values(P.nodes)) if (n.kind === 'terminal') { const r = B
 const SY = S.buildSystems(P, B, G, WL, C.solveNetwork(P));
 const len = s => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]);
 
-test('the spigots of the ventilation unit sit where the 3D view draws its collars', () => {
-  const u = SY.equip.find(e => e.kind === 'unit'), stubs = SY.segs.filter(s => s.tree && s.tree.startsWith('unit_'));
-  assert.ok(u && stubs.length === 4);
-  assert.deepEqual(stubs.map(s => Math.round(s.a[0] - u.x)).sort((a, b) => a - b), S.UNIT_SPIGOT_X);
-  for (const s of stubs) assert.ok(Math.abs(s.a[0] - s.b[0]) < 1 && Math.abs(s.a[1] - s.b[1]) < 1, 'stubs are vertical');
+test('the unit spigots keep the duct clearance and every stub stands on its spigot', () => {
+  const u = SY.equip.find(e => e.kind === 'unit'), stubs = SY.segs.filter(s => s.tree && /^unit_(aul|fol|zul|abl)$/.test(s.tree));
+  assert.ok(u && stubs.length === 4 && u.spig.length === 4);
+  for (const s of stubs) assert.ok(u.spig.some(([dx, dy]) => Math.abs(s.a[0] - u.x - dx) < 1 && Math.abs(s.a[1] - u.y - dy) < 1), 'stub off its spigot');
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+    const d = Math.hypot(u.spig[i][0] - u.spig[j][0], u.spig[i][1] - u.spig[j][1]);
+    assert.ok(d - stubs[0].d >= S.CLEAR.duct, 'spigots too close: ' + d);
+  }
 });
 
 test('hangers sit on the line they carry, never on the short chord pieces of a bend', () => {
@@ -36,4 +39,48 @@ test('duct bends are closed polylines: neighbouring pieces share their end point
   const short = ducts.filter(s => len(s) < 350 && len(s) > 20);
   assert.ok(short.length > 0, 'the sample house has bends');
   for (const s of short) assert.ok(cnt.get(key(s.a)) >= 2 || cnt.get(key(s.b)) >= 2, 'a bend piece hangs in the air');
+});
+
+test('clearance rules: duct > pipe, electrical and drains tight, pairs of one bundle side by side', () => {
+  assert.equal(S.clearFor('zul', 'abl'), S.CLEAR.duct);
+  assert.equal(S.clearFor('zul', 'vl'), S.CLEAR.ductPipe);
+  assert.equal(S.clearFor('vl', 'rl'), S.CLEAR.pair);
+  assert.equal(S.clearFor('pwc', 'pwh'), S.CLEAR.pair);
+  assert.equal(S.clearFor('el', 'pwc'), S.CLEAR.el);
+  assert.equal(S.clearFor('vl', 'pwc'), S.CLEAR.pipe);
+  assert.equal(S.clearFor('ww', 'pwc'), S.CLEAR.base);
+  assert.equal(S.clearFor('zul', 'zul'), S.CLEAR.base);
+});
+
+test('the sample house has neither overlaps nor clearance shortfalls, and every fixture is connected', () => {
+  assert.equal(SY.clashes.length, 0, JSON.stringify(SY.clashes.map(c => [c.a, c.b, Math.round(c.clear), c.need])));
+  assert.equal(SY.failed.length, 0);
+});
+
+test('varied air flows: no overlaps between lines, no failed route', () => {
+  let seed = 11; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  for (let k = 0; k < 12; k++) {
+    const B2 = Bm.demoBuilding(NAMES);
+    for (const r of B2.rooms) { const f = 0.7 + rnd() * 0.6; if (r.sup > 0) r.sup = Math.round(r.sup * f); if (r.ext > 0) r.ext = Math.round(r.ext * f); }
+    const P2 = { ...P, building: B2 }, G2 = Bm.buildingGeometry(B2), WL2 = Bm.wallLayout(B2, G2), o = S.buildSystems(P2, B2, G2, WL2, C.solveNetwork(P2));
+    assert.equal(o.failed.length, 0, 'run ' + k);
+    assert.equal(o.clashes.filter(c => !c.soft).length, 0, 'run ' + k + ' ' + JSON.stringify(o.clashes.map(c => [c.a, c.b, Math.round(c.clear)])));
+  }
+});
+
+test('lines leave the walls they cross at right angles', () => {
+  const rects = [];
+  for (const f of B.floors) { const w = WL[f.id]; if (!w) continue; const E0 = S.storeys(B).find(s => s.f.id === f.id); for (const r of (w.intCore || [])) rects.push({ r, z0: E0.E, z1: E0.C }); }
+  let n = 0;
+  for (const l of SY.segs) {
+    if (l.sys === 'el' || l.sys === 'pe' || Math.abs(l.a[2] - l.b[2]) > 1) continue;
+    const dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1], L = Math.hypot(dx, dy); if (L < 50) continue;
+    for (const { r, z0, z1 } of rects) {
+      if (l.a[2] < z0 || l.a[2] > z1) continue;
+      const [x0, y0, x1, y1] = r, along = Math.abs(dx) > Math.abs(dy);
+      if (along ? !(Math.min(l.a[0], l.b[0]) < x0 && Math.max(l.a[0], l.b[0]) > x1 && l.a[1] > y0 && l.a[1] < y1) : !(Math.min(l.a[1], l.b[1]) < y0 && Math.max(l.a[1], l.b[1]) > y1 && l.a[0] > x0 && l.a[0] < x1)) continue;
+      n++; assert.ok(along ? Math.abs(dy) < 1 : Math.abs(dx) < 1, 'skew wall crossing');
+    }
+  }
+  assert.ok(n >= 0);
 });

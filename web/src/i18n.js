@@ -544,6 +544,7 @@ const I18N = {
   eq_entry: ['Mehrspartenhauseinführung (Wasser, Strom, Telekom)', 'Многосекционный ввод (вода, электричество, связь)', 'Multi-utility entry (water, power, telecom)'],
   eq_board: ['Zählerschrank mit Unterverteilung', 'Щит учёта и распределения', 'Meter cabinet with distribution board'],
   iss_clash: ['Kollision {0} / {1}', 'Коллизия {0} / {1}', 'Clash {0} / {1}'],
+  iss_clear: ['Abstand {0} / {1}: {2} mm statt mindestens {3} mm', 'Зазор {0} / {1}: {2} мм вместо минимум {3} мм', 'Clearance {0} / {1}: {2} mm instead of at least {3} mm'],
   iss_buildup: ['Fußbodenaufbau an einer Kreuzung um {0} mm zu niedrig', 'Высоты пола на пересечении не хватает на {0} мм', 'Floor build-up too low at a crossing by {0} mm'],
   iss_route: ['{0} Leitungen ohne freien Weg (bitte Objekte oder Schacht verschieben)', '{0} трасс без свободного пути (сдвиньте приборы или шахту)', '{0} lines without a free way (move fixtures or the shaft)'],
   iss_novalve: ['{0}: keine Wand zu einem Flur/Technikraum für das Lüftungsventil', '{0}: нет стены к коридору/техпомещению для вентклапана', '{0}: no wall to a hall or plant room for the air valve'],

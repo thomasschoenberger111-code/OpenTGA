@@ -2038,6 +2038,22 @@ const PRODUCTS = {
   msh: { name: 'Mehrsparten-Hauseinführung für Bodenplatte (Strom, Wasser, Telekom)', note: 'gas- und wasserdicht (DIN 18012); an einer Innenwand max. 3,0 m von der Außenwand' },
 };
 const CLR = 10; // minimum clear distance between the outer surfaces of two lines [mm]
+// Minimum clear distance between the outer surfaces of two lines of different systems [mm] (outer surface = pipe or duct
+// incl. insulation). The router keeps this distance when it lays a run, the clash check reports every shortfall.
+// Defaults of good practice: room for insulation work, hangers and later access (not a code value; the planner can change them).
+const CLEAR = { base: CLR, pair: 20, pipe: 25, ductPipe: 30, duct: 35, drain: CLR, el: 30 };
+const SYS_CLASS = { vl: 'pipe', rl: 'pipe', pwc: 'pipe', pwh: 'pipe', pwhc: 'pipe', ww: 'drain', rw: 'drain', zul: 'duct', abl: 'duct', aul: 'duct', fol: 'duct', el: 'el', pe: 'el' };
+function clearFor(sa, sb) {
+  if (!sa || !sb || sa === sb) return CLEAR.base;
+  const grp = k => Object.keys(SYS_GROUPS).find(g => SYS_GROUPS[g].includes(k));
+  if (grp(sa) === grp(sb) && grp(sa) !== 'lu') return CLEAR.pair; // flow/return and the water lines of one bundle run side by side
+  const ca = SYS_CLASS[sa] || 'pipe', cb = SYS_CLASS[sb] || 'pipe', has = c => ca === c || cb === c;
+  if (ca === 'duct' && cb === 'duct') return CLEAR.duct;
+  if (has('el')) return CLEAR.el;
+  if (has('duct')) return CLEAR.ductPipe;
+  if (has('drain')) return CLEAR.drain; // drain and water lines share the pre-wall and the fixture connection: tight fit
+  return CLEAR.pipe;
+}
 
 // DIN 1988-300, residential buildings: V_S = a * (sum V_R)^b - c
 function peakFlow(sumVR, maxVR) {
@@ -2052,7 +2068,12 @@ const DRAIN_DN = [[40, 0.5], [50, 0.9], [70, 1.9], [90, 3.3], [100, 4.4], [125, 
 const DRAIN_OD = { 40: 40, 50: 50, 70: 75, 90: 90, 100: 110, 125: 125, 150: 160 };
 const DUCT_DN = [100, 125, 160, 200, 250];
 // maximum support spacing [mm] (typical manufacturer values)
-const UNIT_SPIGOT_X = [-270, -90, 90, 270]; // x offsets of the four spigots on the ventilation unit (used by the 3D view as well)
+// The four spigots on top of the ventilation unit sit on a 2 x 2 grid whose pitch grows with the duct size, so neighbouring
+// stubs keep the duct-to-duct clearance (a single row of four would overlap from DN 160 on). Order: aul, fol, zul, abl.
+function unitSpigots(dn, n) { // n: outward normal of the unit (axis aligned); outdoor and exhaust air take the row at the wall
+  const p = Math.max(180, dn + CLEAR.duct + 30), h = p / 2, t = [-n[1], n[0]], at = (lt, ln) => [lt * t[0] + ln * n[0], lt * t[1] + ln * n[1]];
+  return [at(-h, h), at(h, h), at(-h, -h), at(h, -h)];
+}
 const SUPPORT = { floor: 800, duct: 2500, drainPerDN: 10, riser: 1500 };
 
 // ---------------- small helpers ----------------
@@ -2146,8 +2167,8 @@ function blockMask(G, obst, me) {
   const m = new Uint8Array(G.nx * G.ny), s = G.step, h2 = s / 2;
   const d2 = (ax, ay, bx, by, px, py, qx, qy) => segSegClosest([ax, ay, 0], [bx, by, 0], [px, py, 0], [qx, qy, 0]).d;
   for (const o of obst) {
-    const halo = o.r + me.r + CLR;
-    const zl = Math.min(o.a[2], o.b[2]) - o.r - me.r - CLR, zh = Math.max(o.a[2], o.b[2]) + o.r + me.r + CLR;
+    const cl = o.clr != null ? o.clr : clearFor(me.sys, o.sys), halo = o.r + me.r + cl;
+    const zl = Math.min(o.a[2], o.b[2]) - o.r - me.r - cl, zh = Math.max(o.a[2], o.b[2]) + o.r + me.r + cl;
     if (me.z < zl || me.z > zh) continue;
     const vert = isVert(o), alongX = !vert && Math.abs(o.a[1] - o.b[1]) < 1, alongY = !vert && Math.abs(o.a[0] - o.b[0]) < 1;
     const cross = !vert && !o.hard && !me.noCross && (alongX || alongY);
@@ -2408,7 +2429,9 @@ function bridgeSegs(segs, obst, sign, maxTop, clr = CLR) {
     const piece = (a, b, hop) => { if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.5) out.push({ ...s, a, b, hop }); };
     for (const m of merged) {
       const ramp = Math.abs(m.z - z), r0 = Math.max(cur, m.p0 - ramp), r1 = Math.min(L, m.p1 + ramp);
-      const up0 = at(Math.max(r0, cur), z), top0 = at(Math.min(L, Math.max(r0, cur) + ramp), m.z), top1 = at(Math.max(r1 - ramp, Math.min(L, Math.max(r0, cur) + ramp)), m.z), dn = at(r1, r1 >= L - 0.5 ? s.b[2] : z);
+      const d0 = Math.max(r0, cur), up0 = at(d0, z), dn = at(r1, r1 >= L - 0.5 ? s.b[2] : z);
+      // the ramps are 45 degrees where there is room; next to a bend they get steeper, but the line is always at its new level over the whole crossing
+      const top0 = at(Math.min(Math.max(d0, m.p0), Math.max(d0, Math.min(L, d0 + ramp))), m.z), top1 = at(Math.max(Math.min(r1, m.p1), Math.min(r1, Math.max(r1 - ramp, top0 ? Math.hypot(top0[0] - s.a[0], top0[1] - s.a[1]) : 0))), m.z);
       piece(prev, up0, false); piece(up0, top0, true); piece(top0, top1, true); piece(top1, dn, true);
       prev = dn; cur = r1;
       fits.push({ kind: 'bridge', at: at((m.p0 + m.p1) / 2, m.z), d: s.r * 2, sys: s.sys });
@@ -2451,9 +2474,11 @@ function clashCheck(lines, boxes) {
     const a = lines[i], b = lines[j];
     if (Math.min(a.a[2], a.b[2]) - a.r > Math.max(b.a[2], b.b[2]) + b.r + CLR || Math.min(b.a[2], b.b[2]) - b.r > Math.max(a.a[2], a.b[2]) + a.r + CLR) continue;
     const c = segSegClosest(a.a, a.b, b.a, b.b), clear = c.d - a.r - b.r;
-    if (clear >= 0) continue;
+    // hard clash: the outer surfaces overlap; soft clash: closer than the rule for the two systems (long runs only, short pieces are fittings)
+    const need = clearFor(a.sys, b.sys), long = segLen3(a) >= 300 && segLen3(b) >= 300;
+    if (clear >= 0 && (clear >= need || !long || a.user || b.user || a.stub || b.stub || a.riser || b.riser || a.cable || b.cable)) continue;
     if (touch(i, j)) continue;
-    out.push({ a: a.sys, b: b.sys, clear, at: [(c.c1[0] + c.c2[0]) / 2, (c.c1[1] + c.c2[1]) / 2, (c.c1[2] + c.c2[2]) / 2], la: a, lb: b });
+    out.push({ a: a.sys, b: b.sys, clear, soft: clear >= 0, need, at: [(c.c1[0] + c.c2[0]) / 2, (c.c1[1] + c.c2[1]) / 2, (c.c1[2] + c.c2[2]) / 2], la: a, lb: b });
   }
   for (const bx of boxes) {
     const [x0, y0, z0, x1, y1, z1] = bx.box;
@@ -2633,14 +2658,15 @@ function buildSystems(P, B, G0, WL, R) {
   const mech = B.vent.system === 'mech';
   const ductLevel = (st, d) => st.C - 40 - d / 2;
   const unitTop = s0.E + 2050, unitBot = unitTop - PRODUCTS.kwl.h;
-  const uX = UNIT_SPIGOT_X, UK = ['aul', 'fol', 'zul', 'abl']; // four spigots on top of the unit
+  const UK = ['aul', 'fol', 'zul', 'abl'];
   const ventRooms = { zul: B.rooms.filter(r => r.sup > 0), abl: B.rooms.filter(r => r.ext > 0) };
   const qTot = { zul: ventRooms.zul.reduce((s, r) => s + r.sup, 0), abl: ventRooms.abl.reduce((s, r) => s + r.ext, 0) };
   const sizeD = q => { const vmax = q > 100 ? 3.0 : 2.5; for (const dn of DUCT_DN) if (q / 3600 / (Math.PI * (dn / 1000) ** 2 / 4) <= vmax) return dn; return 250; };
   const unitDN = sizeD(Math.max(qTot.zul, qTot.abl, 1));
+  const uS = unitSpigots(unitDN, outward(E.unit)); // four spigots on top of the unit
   const ductRiser = {};
   if (mech && (qTot.zul > 0 || qTot.abl > 0)) {
-    UK.forEach((k, i) => add(k, [E.unit.x + uX[i], E.unit.y, unitTop], [E.unit.x + uX[i], E.unit.y, ductLevel(s0, unitDN)], unitDN, 0, { tree: 'unit_' + k, stub: true, label: `DN ${unitDN}` }));
+    UK.forEach((k, i) => add(k, [E.unit.x + uS[i][0], E.unit.y + uS[i][1], unitTop], [E.unit.x + uS[i][0], E.unit.y + uS[i][1], ductLevel(s0, unitDN)], unitDN, 0, { tree: 'unit_' + k, stub: true, label: `DN ${unitDN}` }));
     for (const k of ['zul', 'abl']) {
       const up = ST.filter(s => s !== s0 && ventRooms[k].some(r => r.floor === s.f.id));
       if (!up.length) continue;
@@ -2674,8 +2700,8 @@ function buildSystems(P, B, G0, WL, R) {
   // routing helper: obstacles at the level z for a line of radius r
   const route = (st, kind, root, targets, rr, z, extraOpt) => {
     const ex = extraOpt && extraOpt.exclude;
-    const G = gridOf(st), obst = lines.concat((extraOpt && extraOpt.extra) || []).filter(l => !(ex && ex(l)) && Math.max(l.a[2], l.b[2]) + l.r > z - rr - 300 && Math.min(l.a[2], l.b[2]) - l.r < z + rr + 300);
-    const opt = Object.assign({ walls: true, bend: 3, crossPen: 8, margin: rr + 30, clearAround: 0, block: blockMask(G, obst, { r: rr, z, noCross: extraOpt && extraOpt.noCross }) }, extraOpt || {});
+    const G = gridOf(st), obst = lines.concat(((extraOpt && extraOpt.extra) || []).map(e => (e.clr == null ? { ...e, clr: CLR } : e))).filter(l => !(ex && ex(l)) && Math.max(l.a[2], l.b[2]) + l.r > z - rr - 300 && Math.min(l.a[2], l.b[2]) - l.r < z + rr + 300);
+    const opt = Object.assign({ walls: true, bend: 3, crossPen: 8, margin: rr + 30, clearAround: 0, block: blockMask(G, obst, { r: rr, z, sys: extraOpt && extraOpt.sys, noCross: extraOpt && extraOpt.noCross }) }, extraOpt || {});
     // openings for stairs: no floor build-up on the floor above, no ceiling zone on the floor below
     const nxt = ST[ST.indexOf(st) + 1], vz = (z <= st.E ? VOIDS[st.f.id] || [] : []).concat(nxt && z >= st.E + 1800 ? VOIDS[nxt.f.id] || [] : []);
     for (const v of vz) { const m = rr + 40; for (let j = G.cj(v[1] - m); j <= G.cj(v[3] + m); j++) for (let i = G.ci(v[0] - m); i <= G.ci(v[2] + m); i++) opt.block[j * G.nx + i] |= 1; }
@@ -2720,7 +2746,7 @@ function buildSystems(P, B, G0, WL, R) {
     const tg = fx0.map(f => { const c = fxConn(f); return { x: c.d.x, y: c.d.y, ref: { f } }; });
     if (upLoad) tg.push({ x: stP.x, y: stP.y, ref: { stack: true } });
     const zR = zUnder - 300, ghost = fx0.map(f => { const c = fxConn(f); return { sys: 'ww', a: [c.d.x, c.d.y, zUnder - 900], b: [c.d.x, c.d.y, s0.E + FIXTURES[f.type].zw], r: (DRAIN_OD[FIXTURES[f.type].dn] || 50) / 2 }; });
-    const res = route(s0, 'tree', { x: E.exit.x, y: E.exit.y }, tg, 80, zR, { walls: 'free', margin: 0, bend: 8, exclude: l => !(l.sys === 'pwc' && l.conn), extra: ghost, clearAround: 80 + 55 + CLR + 50 });
+    const res = route(s0, 'tree', { x: E.exit.x, y: E.exit.y }, tg, 80, zR, { sys: 'ww', walls: 'free', margin: 0, bend: 8, exclude: l => !(l.sys === 'pwc' && l.conn), extra: ghost, clearAround: 80 + 55 + CLR + 50 });
     const nodes = res.nodes; failedAll.push(...res.failed);
     const dist = distTo(nodes), maxD = Math.max(...dist), zFar = zUnder - 100 - 55;
     const zOf = i => zFar - slope * (maxD - dist[i]);
@@ -2764,7 +2790,7 @@ function buildSystems(P, B, G0, WL, R) {
         const tg2 = small.map(f => { const c = fxConn(f); return { x: c.d.x, y: c.d.y, ref: { f } }; });
         const zr = st.slab + 27;
         const ghost2 = small.map(f => { const c = fxConn(f); return { sys: 'ww', a: [c.d.x, c.d.y, st.slab], b: [c.d.x, c.d.y, st.E + FIXTURES[f.type].zw], r: (DRAIN_OD[FIXTURES[f.type].dn] || 50) / 2 }; });
-        const r2 = route(st, 'tree', { x: stP.x, y: stP.y }, tg2, 25, zr + 20, { noCross: true, bend: 6, margin: 60, exclude: l => l === stack, extra: ghost2.concat(corridorsOf(st, null, 700)), clearAround: 25 + 25 + CLR + 50 });
+        const r2 = route(st, 'tree', { x: stP.x, y: stP.y }, tg2, 25, zr + 20, { sys: 'ww', noCross: true, bend: 6, margin: 60, exclude: l => l === stack, extra: ghost2.concat(corridorsOf(st, null, 700)), clearAround: 25 + 25 + CLR + 50 });
         failedAll.push(...r2.failed);
         const nd = r2.nodes, dd = distTo(nd), zOf2 = i => zr + 0.01 * dd[i];
         const ac = accumulate(nd, ref => dLoad(ref.f)), dn2 = nd.map((n, i) => (ac[i] ? dnFor(wasteFlow(ac[i].sum, ac[i].max), Math.max(50, ac[i].maxDN)) : 50));
@@ -2828,7 +2854,7 @@ function buildSystems(P, B, G0, WL, R) {
       if (!tg.length) continue;
       const root = st === s0 ? (key === 'c' ? meterRoot : storeHot) : shaftPt(E, sys);
       const corridors = corridorsOf(st, key);
-      const res = route(st, 'tree', root, tg, 19, zFloor(st), { crossPen: 14, margin: 60, exclude: l => l.sys === sys && (l.stub || l.riser), extra: corridors });
+      const res = route(st, 'tree', root, tg, 19, zFloor(st), { sys, crossPen: 14, margin: 60, exclude: l => l.sys === sys && (l.stub || l.riser), extra: corridors });
       failedAll.push(...res.failed);
       const nodes = res.nodes, acc = accumulate(nodes, ref => (ref.up ? upLoad : ref.store ? hotAll : loadW(key)(ref.f)));
       const size = nodes.map((n, i) => (acc[i] ? sizeW(peakFlow(acc[i].sum, acc[i].max)) : mlcp[0]));
@@ -2877,7 +2903,7 @@ function buildSystems(P, B, G0, WL, R) {
       if (stF === s0) legs.push([s0, storeCirc, endP]); else { legs.push([s0, storeCirc, shaftPt(E, 'pwhc')]); legs.push([stF, shaftPt(E, 'pwhc'), endP]); }
       let Lc = 0;
       for (const [st, A, Bp] of legs) {
-        const res = route(st, 'path', A, Bp, 14, zFloor(st), { crossPen: 10, margin: 60, exclude: l => (l.sys === 'pwhc' && l.riser) });
+        const res = route(st, 'path', A, Bp, 14, zFloor(st), { sys: 'pwhc', crossPen: 10, margin: 60, exclude: l => (l.sys === 'pwhc' && l.riser) });
         if (res.failed) failedAll.push({ circ: true });
         const tr = 'pwhc_' + st.f.id, segs = [];
         for (let k = 1; k < res.pts.length; k++) segs.push({ a: [res.pts[k - 1].x, res.pts[k - 1].y, zFloor(st)], b: [res.pts[k].x, res.pts[k].y, zFloor(st)], sys: 'pwhc', r: 14, tree: tr });
@@ -2920,13 +2946,22 @@ function buildSystems(P, B, G0, WL, R) {
     // the unit stubs and risers end at these levels
     lines.forEach(l => { const k = l.tree && l.tree.startsWith('unit_') ? l.tree.slice(5) : null; if (k === 'zul' || k === 'abl') l.b[2] = zD[s0.f.id + k].z; if (k === 'aul' || k === 'fol') l.b[2] = zD[s0.f.id + 'zul'].z; });
     for (const k of ['zul', 'abl']) if (ductRiser[k]) { const l = lines.find(q => q.tree === k + '_riser'); l.a[2] = zD[s0.f.id + k].z; l.b[2] = zD[ductRiser[k].top.f.id + k].z; }
+    // supply and extract air leave the unit on a short straight run away from the wall, side by side: the routes of the trees start
+    // behind this run and cannot cross each other's stub (independent of the order in which the trees are laid)
+    const nU = outward(E.unit), L0 = Math.round(unitDN / 2 + 285 + 120), starter = {};
+    for (const [i, k] of [[2, 'zul'], [3, 'abl']]) {
+      if (!ductRiser[k] && !ventRooms[k].length) continue;
+      const x = E.unit.x + uS[i][0], y = E.unit.y + uS[i][1], z = zD[s0.f.id + k].z, e = [x - nU[0] * L0, y - nU[1] * L0, z];
+      add(k, [x, y, z], e, unitDN, 0, { tree: 'unit_' + k + '_run', label: `DN ${unitDN}`, ceiling: true, q: Math.max(qTot.zul, qTot.abl) });
+      starter[k] = { x: Math.round(e[0]), y: Math.round(e[1]) };
+    }
     // outdoor and exhaust air straight through the nearest exterior wall
     const uRoom = gridOf(s0).roomAt(E.unit.x, E.unit.y), nrmU = outward(E.unit);
     for (const [i, k] of [[0, 'aul'], [1, 'fol']]) {
-      const x = E.unit.x + uX[i], z = zD[s0.f.id + 'zul'].z, wallIn = nrmU[1] > 0 ? (uRoom ? uRoom.y1 : E.unit.y + 400) : nrmU[1] < 0 ? (uRoom ? uRoom.y0 : E.unit.y - 400) : null;
-      const end = nrmU[1] !== 0 ? [x, wallIn + nrmU[1] * (T + 60), z] : [(nrmU[0] > 0 ? (uRoom ? uRoom.x1 : E.unit.x) : (uRoom ? uRoom.x0 : E.unit.x)) + nrmU[0] * (T + 60), E.unit.y, z];
-      add(k, [x, E.unit.y, z], end, unitDN, 0, { tree: 'out_' + k, label: `DN ${unitDN}`, q: Math.max(qTot.zul, qTot.abl), out: true });
-      out.fits.push({ kind: 'bend90', at: [x, E.unit.y, z], d: unitDN, sys: k }, { kind: 'grille', at: end, d: unitDN, sys: k });
+      const x = E.unit.x + uS[i][0], yU = E.unit.y + uS[i][1], z = zD[s0.f.id + 'zul'].z, wallIn = nrmU[1] > 0 ? (uRoom ? uRoom.y1 : E.unit.y + 400) : nrmU[1] < 0 ? (uRoom ? uRoom.y0 : E.unit.y - 400) : null;
+      const end = nrmU[1] !== 0 ? [x, wallIn + nrmU[1] * (T + 60), z] : [(nrmU[0] > 0 ? (uRoom ? uRoom.x1 : E.unit.x) : (uRoom ? uRoom.x0 : E.unit.x)) + nrmU[0] * (T + 60), yU, z];
+      add(k, [x, yU, z], end, unitDN, 0, { tree: 'out_' + k, label: `DN ${unitDN}`, q: Math.max(qTot.zul, qTot.abl), out: true });
+      out.fits.push({ kind: 'bend90', at: [x, yU, z], d: unitDN, sys: k }, { kind: 'grille', at: end, d: unitDN, sys: k });
       out.equip.push({ kind: 'grille', x: end[0], y: end[1], z: z - 250, floor: s0.f.id, w: nrmU[1] !== 0 ? 400 : 60, d: nrmU[1] !== 0 ? 60 : 400, h: 400, shape: 'box', label: k.toUpperCase(), col: SYSCOL[k], noClash: true });
     }
     for (const k of ['zul', 'abl']) {
@@ -2970,9 +3005,9 @@ function buildSystems(P, B, G0, WL, R) {
         }
         if (st === s0 && ductRiser[k]) tg.push({ ...ductRiser[k].p, ref: { up: true, q: ductRiser[k].q } });
         if (!tg.length) continue;
-        const root = st === s0 ? { x: E.unit.x + uX[UK.indexOf(k)], y: E.unit.y } : ductRiser[k] && ductRiser[k].p;
+        const root = st === s0 ? (starter[k] || { x: E.unit.x + uS[UK.indexOf(k)][0], y: E.unit.y + uS[UK.indexOf(k)][1] }) : ductRiser[k] && ductRiser[k].p;
         if (!root) continue;
-        const rt = route(st, 'tree', root, tg, rr, z, { regions: svc, margin: rr + 70, bend: 6, crossPen: 12, exclude: l => (l.sys === k && (l.stub || l.riser)) || l.tree === 'unit_' + k });
+        const rt = route(st, 'tree', root, tg, rr, z, { sys: k, regions: svc, margin: rr + 70, bend: 6, crossPen: 12, exclude: l => (l.sys === k && (l.stub || l.riser)) || (l.tree && l.tree.startsWith('unit_' + k)) });
         failedAll.push(...rt.failed.map(f => ({ ...f, vent: k })));
         const nodes = rt.nodes, acc = accumulate(nodes, ref => ({ q: ref.q || 0 }));
         const dn = nodes.map((n, i) => (acc[i] ? Math.min(dnMax, sizeD(acc[i].q)) : DUCT_DN[0]));
@@ -2980,7 +3015,7 @@ function buildSystems(P, B, G0, WL, R) {
         const tr = k + '_' + st.f.id;
         let segs = em.segs.map(s => ({ ...s, sys: k, r: dn[s.edge] / 2, tree: tr }));
         if (k === 'abl') { // extract ducts pass under the supply ducts at crossings
-          const br = bridgeSegs(segs, lines.filter(l => l.sys === 'zul' && !isVert(l)), -1, null);
+          const br = bridgeSegs(segs, lines.filter(l => l.sys === 'zul' && !isVert(l)), -1, null, clearFor('abl', 'zul'));
           segs = br.segs; out.fits.push(...br.fits.map(f => ({ ...f, sys: k })));
         }
         segs.forEach(s => add(k, s.a, s.b, dn[s.edge], 0, { tree: tr, label: 'DN ' + dn[s.edge], q: acc[s.edge] ? acc[s.edge].q : 0, hop: s.hop, ceiling: true }));
@@ -3006,7 +3041,7 @@ function buildSystems(P, B, G0, WL, R) {
       res[k] = { q: total, dp: maxPath, n: nT };
     }
     const qN = Math.max(res.zul ? res.zul.q : 0, res.abl ? res.abl.q : 0);
-    out.equip.push({ kind: 'unit', x: E.unit.x, y: E.unit.y, z: unitBot, floor: s0.f.id, w: PRODUCTS.kwl.w, d: PRODUCTS.kwl.d, h: unitTop - unitBot, shape: 'box', label: 'KWL', col: '#cfd8e3', product: 'kwl' });
+    out.equip.push({ kind: 'unit', x: E.unit.x, y: E.unit.y, z: unitBot, floor: s0.f.id, w: PRODUCTS.kwl.w, d: PRODUCTS.kwl.d, h: unitTop - unitBot, shape: 'box', label: 'KWL', col: '#cfd8e3', product: 'kwl', spig: uS });
     vent = { q: qN, dpExt: (res.zul ? res.zul.dp : 0) + (res.abl ? res.abl.dp : 0) + 40, hr: B.vent.hr, zul: res.zul || null, abl: res.abl || null, dn: unitDN, nZ: res.zul ? res.zul.n : 0, nA: res.abl ? res.abl.n : 0 };
     if (Object.keys(ductRiser).length) out.marks.push({ k: 'vshaft', x: E.vshaft.x, y: E.vshaft.y, all: true });
   }
@@ -3121,7 +3156,7 @@ function buildSystems(P, B, G0, WL, R) {
 
   // ---------- 12. clash check and remaining problems ----------
   out.clashes = clashCheck(lines.filter(l => !(l.sys === 'el' && false)), boxes);
-  out.clashes.forEach(c => issue('iss_clash', [c.a.toUpperCase(), c.b.toUpperCase()], c.at));
+  out.clashes.forEach(c => issue(c.soft ? 'iss_clear' : 'iss_clash', c.soft ? [c.a.toUpperCase(), c.b.toUpperCase(), Math.round(c.clear), c.need] : [c.a.toUpperCase(), c.b.toUpperCase()], c.at));
   for (const pb of out.probs) issue('iss_buildup', [fmtSafe(pb.need - pb.top)], pb.at);
   if (failedAll.length) issue('iss_route', [failedAll.length]);
   out.lines = lines; out.boxes = boxes; out.failed = failedAll;
@@ -3442,7 +3477,7 @@ function buildElectrical(B, ST, E, fixtures, WL, out) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { UNIT_SPIGOT_X, FIXTURES, SYSCOL, SYS_GROUPS, PRODUCTS, overlapCheck, peakFlow, wasteFlow, routeTree, routePath, makeGrid, gridPath, accumulate, emitTree, bridgeSegs, clashCheck, buildSystems, buildElectrical, equipOf, storeys, fxConn, fxWorld, DRAIN_DN, DUCT_DN, isServiceRoom };
+  module.exports = { unitSpigots, clearFor, CLEAR, FIXTURES, SYSCOL, SYS_GROUPS, PRODUCTS, overlapCheck, peakFlow, wasteFlow, routeTree, routePath, makeGrid, gridPath, accumulate, emitTree, bridgeSegs, clashCheck, buildSystems, buildElectrical, equipOf, storeys, fxConn, fxWorld, DRAIN_DN, DUCT_DN, isServiceRoom };
 }
 // ===================================================================
 // OpenTGA schematics (Fließ- und Strangschemata): pure functions, no DOM, node-testable.
@@ -4871,6 +4906,7 @@ const I18N = {
   eq_entry: ['Mehrspartenhauseinführung (Wasser, Strom, Telekom)', 'Многосекционный ввод (вода, электричество, связь)', 'Multi-utility entry (water, power, telecom)'],
   eq_board: ['Zählerschrank mit Unterverteilung', 'Щит учёта и распределения', 'Meter cabinet with distribution board'],
   iss_clash: ['Kollision {0} / {1}', 'Коллизия {0} / {1}', 'Clash {0} / {1}'],
+  iss_clear: ['Abstand {0} / {1}: {2} mm statt mindestens {3} mm', 'Зазор {0} / {1}: {2} мм вместо минимум {3} мм', 'Clearance {0} / {1}: {2} mm instead of at least {3} mm'],
   iss_buildup: ['Fußbodenaufbau an einer Kreuzung um {0} mm zu niedrig', 'Высоты пола на пересечении не хватает на {0} мм', 'Floor build-up too low at a crossing by {0} mm'],
   iss_route: ['{0} Leitungen ohne freien Weg (bitte Objekte oder Schacht verschieben)', '{0} трасс без свободного пути (сдвиньте приборы или шахту)', '{0} lines without a free way (move fixtures or the shaft)'],
   iss_novalve: ['{0}: keine Wand zu einem Flur/Technikraum für das Lüftungsventil', '{0}: нет стены к коридору/техпомещению для вентклапана', '{0}: no wall to a hall or plant room for the air valve'],
@@ -5211,7 +5247,7 @@ function View3D(canvas, host) {
       push(arr, a, n, col); push(arr, b, n, col); push(arr, c, n, col);
     };
     const quad = (arr, a, b, c, d, col) => { tri3(arr, a, b, c, col); tri3(arr, a, c, d, col); };
-    const cyl = (pa, pb, r, col, seg = 14) => {
+    const cyl = (pa, pb, r, col, seg = 14, r1 = r) => { // r1: radius at pb (cone)
       const d = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]], len = Math.hypot(...d);
       if (len < 1e-6) return;
       const ax = d.map(q => q / len), ref = Math.abs(ax[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
@@ -5221,7 +5257,7 @@ function View3D(canvas, host) {
         const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
         const n0 = [u[0] * Math.cos(a0) + w[0] * Math.sin(a0), u[1] * Math.cos(a0) + w[1] * Math.sin(a0), u[2] * Math.cos(a0) + w[2] * Math.sin(a0)];
         const n1 = [u[0] * Math.cos(a1) + w[0] * Math.sin(a1), u[1] * Math.cos(a1) + w[1] * Math.sin(a1), u[2] * Math.cos(a1) + w[2] * Math.sin(a1)];
-        const p0 = n0.map((q, k) => pa[k] + q * r), p1 = n1.map((q, k) => pa[k] + q * r), p2 = n1.map((q, k) => pb[k] + q * r), p3 = n0.map((q, k) => pb[k] + q * r);
+        const p0 = n0.map((q, k) => pa[k] + q * r), p1 = n1.map((q, k) => pa[k] + q * r), p2 = n1.map((q, k) => pb[k] + q * r1), p3 = n0.map((q, k) => pb[k] + q * r1);
         push(tri, p0, n0, col); push(tri, p1, n1, col); push(tri, p2, n1, col);
         push(tri, p0, n0, col); push(tri, p2, n1, col); push(tri, p3, n0, col);
       }
@@ -5471,7 +5507,15 @@ function View3D(canvas, host) {
         if (J.length === 1) { J[0].T[J[0].e ? 'cap1' : 'cap0'] = true; continue; }
         if (J.length === 2) {
           const [p, q] = J, da = away(p), db = away(q), c = dotp(da, db);
-          if (Math.abs(p.T.r - q.T.r) > 0.0003 || c < -0.995) continue;                 // reducer or straight run: the pieces simply meet
+          if (Math.abs(p.T.r - q.T.r) > 0.0003) {                                        // change of diameter
+            const [big, sm] = p.T.r > q.T.r ? [p, q] : [q, p];
+            if (c < -0.995) {                                                           // concentric reducer: a cone over the first part of the smaller pipe
+              const smL = Math.hypot(sm.T.b[0] - sm.T.a[0], sm.T.b[1] - sm.T.a[1], sm.T.b[2] - sm.T.a[2]), Lc = Math.min(Math.max(3 * (big.T.r - sm.T.r), 0.05), 0.4 * smL), dd = away(sm);
+              cyl(P0, [P0[0] + dd[0] * Lc, P0[1] + dd[1] * Lc, P0[2] + dd[2] * Lc], big.T.r, big.T.col, big.T.seg, sm.T.r);
+            } else sphere(P0, big.T.r, big.T.col);                                      // a bend where the size changes: one ball
+            continue;
+          }
+          if (c < -0.995) continue;                                                     // straight run: the pieces simply meet
           if (c <= 0.1736) {                                                         // bend up to 100°: both pieces end in the bisector plane
             const kk = nrmz(cross(da, db)), n = nrmz([db[0] - da[0], db[1] - da[1], db[2] - da[2]]);
             for (const j of J) { j.T[j.e ? 'm1' : 'm0'] = { J: P0, n }; if (!j.T.uK) j.T.uK = kk; }
@@ -5537,9 +5581,9 @@ function View3D(canvas, host) {
         boxA(tri, [e.x - e.w / 2, e.y - dd / 2, e.z, e.x + e.w / 2, e.y + dd / 2, e.z + e.h], col);
         if (e.kind === 'gen') { boxA(tri, [e.x - e.w / 2 + 40, e.y - dd / 2 - 4, e.z + e.h - 400, e.x + e.w / 2 - 40, e.y - dd / 2, e.z + e.h - 120], [0.2, 0.22, 0.25]); }
         if (e.kind === 'outdoor') { disc([e.x, e.y - dd / 2 - 2], 0, 0, col, true); cyl(V(e.x, e.y - dd / 2 - 1, e.z + e.h / 2), V(e.x, e.y - dd / 2 - 3, e.z + e.h / 2), 0.34, [0.25, 0.27, 0.3], 24); for (const t of [-0.4, 0.4]) box(e.x + e.w * t - 30, e.y - dd / 2, e.z - 300, 1, 0, 60, dd, 300, steel); }
-        if (e.kind === 'unit') for (const dx of UNIT_SPIGOT_X) { // collars only on spigots that a duct stub really leaves
-          const T = tubes.find(q => q.sys && Math.abs(q.ax[2]) > 0.9 && [q.a, q.b].some(pt => Math.abs(pt[0] - (e.x + dx) / 1000 + center[0]) < 0.02 && Math.abs(pt[1] - e.y / 1000 + center[1]) < 0.02 && Math.abs(pt[2] - (e.z + e.h) / 1000 + center[2]) < 0.03));
-          if (T) cyl(V(e.x + dx, e.y, e.z + e.h), V(e.x + dx, e.y, e.z + e.h + 70), T.r * 1.12, steel, 18);
+        if (e.kind === 'unit') for (const [dx, dy] of e.spig || []) { // collars only on spigots that a duct stub really leaves
+          const T = tubes.find(q => q.sys && Math.abs(q.ax[2]) > 0.9 && [q.a, q.b].some(pt => Math.abs(pt[0] - (e.x + dx) / 1000 + center[0]) < 0.02 && Math.abs(pt[1] - (e.y + dy) / 1000 + center[1]) < 0.02 && Math.abs(pt[2] - (e.z + e.h) / 1000 + center[2]) < 0.03));
+          if (T) cyl(V(e.x + dx, e.y + dy, e.z + e.h), V(e.x + dx, e.y + dy, e.z + e.h + 70), T.r * 1.12, steel, 18);
         }
         if (e.kind === 'board') boxA(tri, [e.x - e.w / 2 + 20, e.y - dd / 2 - 3, e.z + 30, e.x + e.w / 2 - 20, e.y + dd / 2 + 3, e.z + e.h - 30], [0.92, 0.92, 0.93]);
       }
@@ -5554,8 +5598,8 @@ function View3D(canvas, host) {
         boxA(tri, bb, p.kind === 'wall_light' ? [1, 0.93, 0.6] : ec);
       }
       if (sysOn('el') && SY.el && SY.el.earth && m.xray && lay('e_earth')) for (let k = 1; k < SY.el.earth.length; k++) lineSeg(SY.el.earth[k - 1], SY.el.earth[k], [0.35, 0.4, 0.2]);
-      // clashes (should be none)
-      for (const c of SY.clashes || []) sphere(V(...c.at), 0.07, [0.9, 0.1, 0.1]);
+      // clashes and clearance shortfalls (should be none)
+      for (const c of SY.clashes || []) sphere(V(...c.at), c.soft ? 0.045 : 0.07, c.soft ? [0.95, 0.65, 0.1] : [0.9, 0.1, 0.1]); // red: overlap, amber: closer than the clearance rule
     }
     // sanitary fixtures, modelled after the real objects
     const ring = (fx, cu, cv, rings, col, arr = tri) => { // elliptical lathe in the fixture frame: rings [[ru, rv, z]]
