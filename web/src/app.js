@@ -62,7 +62,7 @@ const isNarrow = () => window.matchMedia('(max-width: 760px)').matches;
 // ---------------- project model ----------------
 function emptyProject() {
   return { name: t('untitled'), supply_temp_c: 55, return_temp_c: 45, criteria: DEFAULT_CRITERIA(),
-    origin: { x: 0, y: 0 }, nodes: {}, segs: {}, rooms: {}, underlay: null, info: sanitizeInfo({}), issues: [], building: DEFAULT_BUILDING(), schemes: [] };
+    origin: { x: 0, y: 0 }, nodes: {}, segs: {}, rooms: {}, underlay: null, info: sanitizeInfo({}), issues: [], building: DEFAULT_BUILDING(), schemes: [], stations: [] };
 }
 function sanitizeBuilding(b) {
   const D = DEFAULT_BUILDING();
@@ -194,6 +194,7 @@ function fromFile(d) {
   p.info = sanitizeInfo(d.info);
   p.building = sanitizeBuilding(d.building);
   p.schemes = sanitizeSchemes(d.schemes);
+  p.stations = stationSanitize(d.stations);
   // layer state saved with the project (on/off per group and sub-layer)
   if (d.layers && typeof d.layers === 'object') {
     const g = {}, sl = {};
@@ -215,7 +216,7 @@ function toFile(withUnderlay) {
       segments: Object.values(P.segs).map(s => ({ id: s.id, a: s.a, b: s.b, material: s.material, size: s.size,
         zeta_extra: s.zeta_extra, system: 'HEATING' })),
     },
-    criteria: P.criteria, origin: P.origin, rooms: P.rooms, info: P.info, issues: P.issues, building: P.building, schemes: P.schemes || [],
+    criteria: P.criteria, origin: P.origin, rooms: P.rooms, info: P.info, issues: P.issues, building: P.building, schemes: P.schemes || [], stations: P.stations || [],
     layers: { g: Object.assign({}, opts.layers || {}), s: Object.assign({}, opts.ly || {}) },
   };
   if (withUnderlay) o.underlay = P.underlay ? { name: P.underlay.name, unit: P.underlay.unit, visible: P.underlay.visible,
@@ -300,6 +301,7 @@ function restore(str) {
   if (sel && !selExists(sel)) sel = null;
   drawStart = null; updateDrawbar(); commit();
   if (typeof SCH !== 'undefined' && SCH.open) { SCH.sel = new Set(); SCH.msgs = null; SCH.bad = {}; if (!scCur()) SCH.id = P.schemes.length ? P.schemes[0].id : null; scRefresh(); }
+  if (typeof STN !== 'undefined' && STN.open) { if (!stCur()) STN.id = P.stations.length ? P.stations[0].id : null; stRefresh(); }
 }
 function undo() {
   if (drawStart) { drawStart = null; updateDrawbar(); render(); }
@@ -2754,6 +2756,7 @@ function paneBom() {
     for (const [m, v] of Object.entries(QTY.mat).sort((a, b) => b[1] - a[1])) h += `<tr><td style="text-align:left">${esc(matLabel(m))}</td><td>${fmt(v, 2)}</td></tr>`;
     h += `</tbody></table><p class="note">${esc(t('bom_build_note'))}</p>`;
   }
+  h += stationReportHtml();
   const sb = sysBom();
   if (sb.lines.length) {
     h += `<h3>${esc(t('bom_sys'))}</h3><div class="scroll"><table class="t"><thead><tr><th style="text-align:left">${esc(t('c_sys'))}</th><th>${esc(t('c_dim'))}</th><th>${esc(t('c_len'))}</th></tr></thead><tbody>`;
@@ -3339,6 +3342,7 @@ function reportBody() {
   h += '</tbody></table>';
   for (const sec of sysSummary()) if (sec.rows.length) { h += `<h2>${esc(t(sec.key))}</h2><table class="kv"><tbody>`; for (const [l, v] of sec.rows) h += `<tr><td>${esc(l)}</td><td>${esc(v)}</td></tr>`; h += '</tbody></table>'; }
   const sb = sysBom();
+  h += stationReportHtml();
   if (sb.lines.length) { h += `<h2>${esc(t('bom_sys'))}</h2><table><thead><tr><th>${esc(t('c_sys'))}</th><th>${esc(t('c_dim'))}</th><th>${esc(t('c_len'))}</th></tr></thead><tbody>`; for (const l of sb.lines) h += `<tr><td>${esc(t('sy_' + l.sys))}</td><td>${esc(l.label)}</td><td>${fmt(l.len, 1)} m</td></tr>`; h += '</tbody></table>'; }
   if (sb.comps.length) { h += `<h2>${esc(t('bom_comp'))}</h2><table><thead><tr><th>${esc(t('c_sys'))}</th><th>${esc(t('bom_dev'))}</th><th>${esc(t('c_count'))}</th></tr></thead><tbody>`; for (const c of sb.comps) h += `<tr><td>${esc(t('ly_' + c.sys))}</td><td style="text-align:left;white-space:normal">${esc(c.txt)}</td><td>${fmt(c.n)}</td></tr>`; h += '</tbody></table>'; }
   if (P.issues.length) {
@@ -3708,7 +3712,7 @@ $('#floorSw').addEventListener('click', e => { const b = e.target.closest('[data
 // ---------------- 3D view and view modes ----------------
 const glCanvas = $('#gl');
 function setView(m) {
-  schemeClose();
+  schemeClose(); stationClose();
   if (isNarrow() && m === 'split') m = '3d';
   viewMode = m; LS.set('otga_view', m);
   stage.classList.toggle('v3d', m === '3d'); stage.classList.toggle('vsplit', m === 'split');
@@ -3797,5 +3801,6 @@ function init() {
   window.__otga = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }
 //@@SCHEMEUI@@
+//@@STATIONUI@@
 init();
 }

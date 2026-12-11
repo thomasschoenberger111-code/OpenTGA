@@ -227,7 +227,7 @@ table.t td.w{color:var(--warn)}
 /* ---- schematics (Schema view) ---- */
 #scview{position:absolute;inset:0;z-index:1;display:none;flex-direction:column;background:var(--cv-bg);color:var(--ink);--scfill:var(--cv-bg)}
 #stage.vscheme #scview{display:flex}
-#stage.vscheme #cv,#stage.vscheme #gl,#stage.vscheme #glo,#stage.vscheme #leftSw,#stage.vscheme #v3tools,#stage.vscheme #drawbar,#stage.vscheme #empty,#stage.vscheme #legend,#stage.vscheme #simbar,#stage.vscheme #simBtn{display:none!important}
+#stage.vscheme #cv,#stage.vscheme #gl,#stage.vscheme #glo,#stage.vscheme #leftSw,#stage.vscheme #v3tools,#stage.vscheme #drawbar,#stage.vscheme #empty,#stage.vscheme #legend,#stage.vscheme #simbar,#stage.vscheme #simBtn,#stage.vstation #cv,#stage.vstation #gl,#stage.vstation #glo,#stage.vstation #leftSw,#stage.vstation #v3tools,#stage.vstation #drawbar,#stage.vstation #empty,#stage.vstation #legend,#stage.vstation #simbar,#stage.vstation #simBtn{display:none!important}
 #scbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;padding-top:54px;border-bottom:1px solid var(--line);background:var(--panel)}
 #scbar select{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 6px;max-width:190px}
 #scbar .chip{height:34px;white-space:nowrap}
@@ -261,6 +261,35 @@ table.t td.w{color:var(--warn)}
 #schint{position:absolute;right:10px;bottom:8px;font-size:11.5px;color:var(--sub);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 8px;max-width:46%;pointer-events:none}
 #scempty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--sub);pointer-events:none}
 @media (max-width:760px){#scpal{width:100%;height:84px;border-right:0;border-bottom:1px solid var(--line);display:flex;gap:4px;padding:4px}#scpal h4{display:none}#scpal{overflow-x:auto;overflow-y:hidden}#scpal .g{display:flex;gap:4px;flex:none}#scpal button{width:62px;min-width:62px;flex:none;overflow:hidden}#scmain{flex-direction:column}#schint{display:none}#scinfo{max-height:38%}}
+
+/* ---- plant station view ---- */
+#stview{position:absolute;inset:0;z-index:1;display:none;flex-direction:column;background:var(--cv-bg);color:var(--ink)}
+#stage.vstation #stview{display:flex}
+#stbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;padding-top:54px;border-bottom:1px solid var(--line);background:var(--panel)}
+#stbar select{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 6px;max-width:220px}
+#stbar .sp{flex:1}
+#stmain{flex:1;display:flex;min-height:0}
+#stdraw{flex:1.1;position:relative;min-width:0;border-right:1px solid var(--line)}
+#stsvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#stsvg .stpart{cursor:pointer}#stsvg .stpart.hi{filter:drop-shadow(0 0 10px #ffd23f)}
+#stempty{pointer-events:none;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--sub)}
+#stside{flex:1;min-width:0;max-width:560px;overflow:auto;background:var(--panel);padding:8px 12px;font-size:13px}
+#stside h3{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--sub)}
+#stside label{display:flex;align-items:center;gap:6px;margin:3px 0}
+#stside label>span{flex:1}
+#stside input[type=number],#stside select,#stside input[type=text]{height:28px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);padding:0 6px}
+#stside input[type=number]{width:64px}
+#stside table{width:100%;border-collapse:collapse;font-size:12.5px}
+#stside th{text-align:left;font-weight:600;color:var(--sub);border-bottom:1px solid var(--line);padding:3px 4px}
+#stside td{padding:4px;border-bottom:1px solid var(--line);vertical-align:top}
+#stside tr[data-pos]{cursor:pointer}#stside tr.hi td{background:rgba(255,210,63,.3)}
+#stside .sub{display:block;color:var(--sub);font-size:11.5px}
+#stside .bmk{font-family:ui-monospace,monospace;font-size:11.5px;word-break:break-word}
+#stside .ol{display:flex;gap:6px;align-items:center;margin:2px 0}
+#stside .ol input[type=text]{flex:1}
+#stside .ol button,#stside .add button{height:28px;border:1px solid var(--line);border-radius:6px;background:var(--panel2)}
+#stside .note{color:var(--sub);font-size:11.5px;margin-top:10px}
+@media (max-width:760px){#stmain{flex-direction:column}#stdraw{flex:none;height:46%;border-right:0;border-bottom:1px solid var(--line)}#stside{max-width:none}}
 </style>
 </head>
 <body>
@@ -301,7 +330,7 @@ table.t td.w{color:var(--warn)}
   <canvas id="cv"></canvas>
   <canvas id="gl"></canvas>
   <canvas id="glo"></canvas>
-  <div id="viewSw" role="group" aria-label="2D / 3D"><button data-view="2d">2D</button><button data-view="3d">3D</button><button data-view="split">2D | 3D</button><button id="scBtn" data-i18n="sc_btn"></button><button id="simBtn" data-i18n="sim_btn"></button></div>
+  <div id="viewSw" role="group" aria-label="2D / 3D"><button data-view="2d">2D</button><button data-view="3d">3D</button><button data-view="split">2D | 3D</button><button id="scBtn" data-i18n="sc_btn"></button><button id="stBtn" data-i18n="st_btn"></button><button id="simBtn" data-i18n="sim_btn"></button></div>
   <div id="scview">
    <div id="scbar">
     <select id="scSel" aria-label="Schema"></select>
@@ -319,6 +348,19 @@ table.t td.w{color:var(--warn)}
    <div id="scmain"><div id="scpal"></div>
     <div id="scwrap"><svg id="scsvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="scempty"></div><div id="schint"></div><div id="scinfo"></div></div>
    </div>
+  </div>
+  <div id="stview">
+   <div id="stbar">
+    <select id="stSel" aria-label="Station"></select>
+    <button class="chip" id="stGenBtn" data-i18n="st_gen"></button>
+    <button class="chip" id="stFitBtn">⤢</button>
+    <span class="sp"></span>
+    <button class="chip" id="stCsvBtn" data-i18n="st_csv"></button>
+    <button class="chip" id="stSvgBtn" data-i18n="sc_svg"></button>
+    <button class="chip" id="stPngBtn" data-i18n="sc_png"></button>
+    <button class="chip" id="stDelBtn" aria-label="Delete">🗑</button>
+   </div>
+   <div id="stmain"><div id="stdraw"><svg id="stsvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="stempty"></div></div><div id="stside"></div></div>
   </div>
   <div id="leftSw"><div id="floorSw" role="group" aria-label="Floors"></div><div id="sysSw" role="group" aria-label="Trades"></div></div>
   <div id="v3tools"><button class="chip" id="roofBtn" data-i18n="v3_roof"></button><button class="chip" id="xrayBtn" data-i18n="v3_xray"></button><button class="chip" id="tgaBtn" data-i18n="v3_tga"></button></div>

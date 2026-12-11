@@ -415,6 +415,7 @@ function scApplyModel() {
 
 // ---------------- open / close, wiring ----------------
 function schemeOpen() {
+  if (typeof stationClose === 'function') stationClose();
   SCH.open = true; stage.classList.add('vscheme'); $$('#viewSw button').forEach(b => b.classList.toggle('on', b.id === 'scBtn'));
   P.schemes = P.schemes || [];
   if (!scCur()) SCH.id = P.schemes.length ? P.schemes[0].id : null;
