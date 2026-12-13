@@ -1,0 +1,68 @@
+name: Release
+
+# Tag "app-YYYYMMDD.N"  -> fast release: only the app file (the installed program loads it at start, no reinstall)
+# Tag "vX.Y.Z"          -> Windows installer (OpenTGA-Setup-X.Y.Z.exe); also contains the current app file
+on:
+  push:
+    tags: ["app-*", "v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  app:
+    if: startsWith(github.ref_name, 'app-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Built app is up to date and tests pass
+        run: |
+          python web/build.py --check
+          node --test web/test/calc.test.js web/test/scheme.test.js web/test/station.test.js web/test/geometry.test.js desktop/test/hot.test.js
+      - name: Version file
+        run: |
+          mkdir -p out && cp OpenTGA.html out/OpenTGA.html
+          node -e "const c=require('crypto'),f=require('fs');const b=f.readFileSync('out/OpenTGA.html');f.writeFileSync('out/app-version.json',JSON.stringify({version:process.env.TAG,sha256:c.createHash('sha256').update(b).digest('hex'),size:b.length}))"
+        env: { TAG: "${{ github.ref_name }}" }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/OpenTGA.html
+            out/app-version.json
+          prerelease: true   # keeps the "latest release" for installers
+          generate_release_notes: true
+
+  installer:
+    if: startsWith(github.ref_name, 'v')
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Built app is up to date
+        run: python web/build.py --check
+      - name: Update tests
+        run: node --test desktop/test/hot.test.js
+      - name: Build installer
+        working-directory: desktop
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          npm version "$VER" --no-git-tag-version --allow-same-version
+          export APP_VERSION="app-$(date -u +%Y%m%d).0"
+          npm install --no-audit --no-fund
+          npm run dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            desktop/dist/OpenTGA-Setup-*.exe
+            desktop/dist/latest.yml
+          generate_release_notes: true

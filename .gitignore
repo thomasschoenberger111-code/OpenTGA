@@ -21,3 +21,8 @@ data/vectordb/
 data/quellen/raw/*
 !data/quellen/raw/.gitkeep
 data/quellen/parsed/
+
+# desktop shell
+desktop/node_modules/
+desktop/dist/
+desktop/app/
