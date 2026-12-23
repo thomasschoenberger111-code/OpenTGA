@@ -39,12 +39,37 @@ function View3D(canvas, host) {
 
   // ---------- geometry buffers (meters, model-centred, z up) ----------
   const bufs = { tri: null, wall: null, line: null };
+  let AB = null; // architect's model: { a, center, parts: [{ k, lv, b, n }] }, built once
   let center = [0, 0, 0], radius = 10, dirty = true;
   const cam = { tx: 0, ty: 0, tz: 0, dist: 20, yaw: -0.9, pitch: 0.62 };
   let VP = null, W = 1, H = 1, DPR = 1;
   let SEC = null; // section view: { a, b, depth, flip, cx, cz, hw } (mm, model metres for cx/cz/hw)
   const hex = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return [0.6, 0.6, 0.6]; const n = parseInt(m[1], 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
   const upload = (arr) => { if (!arr.length) return null; const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { b, n: arr.length / 9 }; };
+
+  // meshes of the architect (quantised, indexed) -> buffers per class and storey; devices as boxes
+  function archBuild(a) {
+    if (!a) { if (AB) for (const p of AB.parts) gl.deleteBuffer(p.b); AB = null; return; }
+    if (AB && AB.a === a && AB.center.every((c, i) => c === center[i])) return;
+    if (AB) for (const p of AB.parts) gl.deleteBuffer(p.b);
+    AB = { a, center: center.slice(), parts: [] };
+    const dec = s => { const q = atob(s), u = new Uint8Array(q.length); for (let i = 0; i < q.length; i++) u[i] = q.charCodeAt(i); return new Uint16Array(u.buffer, 0, u.length >> 1); };
+    const [q, ox, oy, oz] = a.q, put = (k, lv, n, P, C) => { const o = new Float32Array(n * 27); let w = 0; // P(i): corner i of the triangle list in mm
+      for (let t = 0; t < n; t++) { const A = P(t * 3), B = P(t * 3 + 1), D = P(t * 3 + 2), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - A[0], vy = D[1] - A[1], vz = D[2] - A[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+        for (const p of [A, B, D]) { o[w++] = p[0] / 1000 - center[0]; o[w++] = p[1] / 1000 - center[1]; o[w++] = p[2] / 1000 - center[2]; o[w++] = x; o[w++] = y; o[w++] = z; o[w++] = C[0]; o[w++] = C[1]; o[w++] = C[2]; } }
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); AB.parts.push({ k, lv, b, n: n * 3 }); };
+    for (const m of a.mesh) { const v = dec(m.v), I = dec(m.i), nv = v.length / 3, ok = I.every(i => i < nv); if (ok) put(m.k, m.lv, Math.floor(I.length / 3), i => { const j = I[i] * 3; return [ox + v[j] * q, oy + v[j + 1] * q, oz + v[j + 2] * q]; }, m.c); }
+    for (const k of ['rad', 'vent']) a.levels.forEach((L, lv) => { const T = [];
+      for (const d of a.devs) if (d.k === k && d.lv === lv) { const c = Math.cos(d.a), s = Math.sin(d.a), z = L.elev + d.z, C = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => [d.x + u * d.w / 2 * c - w * d.d / 2 * s, d.y + u * d.w / 2 * s + w * d.d / 2 * c]), at = (i, h) => [C[i][0], C[i][1], z + h * d.h];
+        for (const f of [[at(0, 0), at(1, 0), at(1, 1), at(0, 1)], [at(1, 0), at(2, 0), at(2, 1), at(1, 1)], [at(2, 0), at(3, 0), at(3, 1), at(2, 1)], [at(3, 0), at(0, 0), at(0, 1), at(3, 1)], [at(0, 1), at(1, 1), at(2, 1), at(3, 1)], [at(3, 0), at(2, 0), at(1, 0), at(0, 0)]]) T.push(f[0], f[1], f[2], f[0], f[2], f[3]); }
+      if (T.length) put(k, lv, T.length / 3, i => T[i], k === 'rad' ? [0.86, 0.3, 0.3] : [0.25, 0.6, 0.92]); });
+  }
+  function archDraw(m) {
+    if (!AB) return; const act = AB.a.levels.findIndex(l => l.id === m.floorId), top = SEC || m.showRoof || act < 0 ? 999 : act, over = SEC || m.showRoof, X = m.xray && !SEC;
+    const see = p => p.lv <= top && (['roof', 'cover', 'beam'].includes(p.k) ? over : true) && (p.k === 'rad' ? m.lay('h_rad') : p.k === 'vent' ? m.lay('l_unit') : m.lay('a_wall') && !m.tga);
+    for (const pass of [0, 1]) for (const p of AB.parts) { const dev = p.k === 'rad' || p.k === 'vent', soft = X && !dev; if (!see(p) || (pass === 1) !== soft) continue; bind(p); gl.depthMask(!soft); gl.uniform1f(U.uA, soft ? 0.13 : 1); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, p.n); }
+    gl.depthMask(true);
+  }
 
   function build() {
     dirty = false;
@@ -67,11 +92,13 @@ function View3D(canvas, host) {
     for (const n of Object.values(P.nodes)) { ext(n.x, n.y, n.z || 0); ext(n.x, n.y, (n.z || 0) + 700); }
     if (m.sys) for (const s of m.sys.segs) { ext(...s.a); ext(...s.b); }
     for (const r of B.rooms) { const f = roomFloor(r); ext(r.x0 - 400, r.y0 - 400, f.elev); ext(r.x1 + 400, r.y1 + 400, f.elev + f.height); }
+    if (m.arch) { const b = m.arch.bbox, T = m.arch.levels[m.arch.levels.length - 1]; ext(b[0], b[1], m.arch.levels[0].elev - 300); ext(b[2], b[3], T.elev + T.height); }
     if (B.rooms.length) ext(x0, y0, -(B.found ? B.found.frost : 800));
     if (P.underlay && P.underlay.visible && P.underlay.bbox) { const b = P.underlay.bbox; ext(b[0], b[1], 0); ext(b[2], b[3], P.criteria.wall_h_mm || 2600); }
     if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; z0 = 0; x1 = 10000; y1 = 8000; z1 = 2600; }
     center = [(x0 + x1) / 2000, (y0 + y1) / 2000, (z0 + z1) / 2000];
     radius = Math.max(2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2000);
+    archBuild(m.arch);
     const V = (x, y, z) => [x / 1000 - center[0], y / 1000 - center[1], z / 1000 - center[2]];
     const push = (arr, p, n, c) => { arr.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2]); };
     const tri3 = (arr, a, b, c, col) => {
@@ -606,6 +633,7 @@ function View3D(canvas, host) {
     gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform3f(U.uEye, e[0], e[1], e[2]);
     gl.depthMask(true);
     if (bufs.tri) { bind(bufs.tri); gl.uniform1f(U.uA, 1); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.tri.n); }
+    archDraw(host.model());
     if (bufs.line) { bind(bufs.line); gl.uniform1f(U.uA, 0.9); gl.uniform1f(U.uFlat, 1); gl.drawArrays(gl.LINES, 0, bufs.line.n); }
     if (bufs.wall) { bind(bufs.wall); gl.depthMask(!!SEC); gl.uniform1f(U.uA, SEC ? 1 : host.model().xray ? 0.16 : 0.35); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, bufs.wall.n); gl.depthMask(true); }
     if (host.overlay) host.overlay(project, W, H, DPR);

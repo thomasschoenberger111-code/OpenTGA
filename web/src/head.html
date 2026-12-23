@@ -425,6 +425,7 @@ table.t td.w{color:var(--warn)}
  <button data-act="open"><span data-i18n="m_open"></span><small>Ctrl+O</small></button>
  <button data-act="save"><span data-i18n="m_save"></span><small>Ctrl+S</small></button>
  <hr>
+ <button data-act="ifcin"><span data-i18n="ar_import"></span></button>
  <button data-act="dxfin"><span data-i18n="import_dxf"></span></button>
  <hr>
  <button data-act="dxf"><span data-i18n="m_dxf"></span></button>
@@ -438,5 +439,5 @@ table.t td.w{color:var(--warn)}
 </div>
 
 <div id="modal" hidden role="dialog" aria-modal="true"><div class="card"><header><h2 id="mTitle"></h2><button class="tb" id="mClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="body" id="mBody"></div><div class="foot" id="mFoot"></div></div></div>
-<input type="file" id="fileIn" accept=".json,.dxf,application/json" hidden>
+<input type="file" id="fileIn" accept=".json,.dxf,.ifc,application/json" hidden>
 <div id="printArea"></div>

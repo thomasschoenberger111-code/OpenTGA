@@ -11,7 +11,7 @@ const RECT = [100, 150, 200, 250, 300, 400, 500, 600, 800, 1000, 1200];
 // flow per person and per m² of a low-polluting building [m³/h] by category of DIN EN 16798-1
 const VENT_CAT = { I: [36, 3.6], II: [25.2, 2.52], III: [14.4, 1.44] };
 // m² per person (null: no permanent occupancy), limit of the plant noise in the room dB(A)
-const VENT_USE = { living: [15, 30], sleep: [10, 30], kid: [10, 30], office: [10, 35], meeting: [2, 35], class: [2, 35], shop: [7, 45], resto: [1.5, 45], work: [15, 50], kitchen: [null, 40], wc: [null, 45], bath: [null, 45], hall: [null, 45], tech: [null, 60], store: [null, 50], other: [10, 40] };
+const VENT_USE = { living: [15, 30], sleep: [10, 30], kid: [10, 30], office: [10, 35], meeting: [2, 35], kita: [2.5, 35], class: [2, 35], shop: [7, 45], resto: [1.5, 45], work: [15, 50], kitchen: [null, 40], wc: [null, 45], bath: [null, 45], hall: [null, 45], tech: [null, 60], store: [null, 50], other: [10, 40] };
 const EXT_DWELL = { kitchen: 40, bath: 40, wc: 20, store: 20, tech: 20 };        // DIN 1946-6, nominal ventilation [m³/h]
 const SUP_DWELL = { living: 3, sleep: 2, kid: 2, office: 1.5, other: 1.5 };       // share of the supply air
 

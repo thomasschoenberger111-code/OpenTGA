@@ -1,0 +1,6 @@
+// packs the IFC reader of OpenTGA (web/ifc/) into web/ifc/reader.b64 and wasm.b64:  node ifcreader.mjs
+import * as esbuild from 'esbuild'; import fs from 'fs'; import path from 'path'; import zlib from 'zlib'; import { fileURLToPath } from 'url';
+const dir = path.dirname(fileURLToPath(import.meta.url)), out = path.join(dir, '..', 'web', 'ifc');
+const ifc = { name: 'ifc', setup(q) { q.onLoad({ filter: /web-ifc-api\.js$/ }, async a => ({ contents: (await fs.promises.readFile(a.path, 'utf8')).replaceAll('noInitialRun: true,', 'noInitialRun: true, wasmBinary: globalThis.__ifcWasm,'), loader: 'js' })); } };
+const js = (await esbuild.build({ entryPoints: [path.join(out, 'worker.js')], bundle: true, write: false, format: 'iife', target: 'es2022', minify: true, legalComments: 'none', nodePaths: [path.join(dir, 'node_modules')], external: ['fs', 'path', 'module', 'crypto', 'node:*'], plugins: [ifc] })).outputFiles[0].contents;
+const gz = b => zlib.gzipSync(b, { level: 9 }).toString('base64'); fs.writeFileSync(path.join(out, 'reader.b64'), gz(js) + '\n'); fs.writeFileSync(path.join(out, 'wasm.b64'), gz(fs.readFileSync(path.join(dir, 'node_modules', 'web-ifc', 'web-ifc.wasm'))) + '\n'); console.log(js.length, fs.statSync(path.join(out, 'reader.b64')).size, fs.statSync(path.join(out, 'wasm.b64')).size);

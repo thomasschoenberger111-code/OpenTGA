@@ -26,7 +26,7 @@ jobs:
       - name: Launcher tests (Windows exe)
         run: cd launcher && cp ../OpenTGA.html app/ && go vet ./... && go test ./... && GOOS=windows go vet ./...
       - name: Web app tests
-        run: node --test launcher/hand/gesture.test.js web/test/calc.test.js web/test/scheme.test.js web/test/station.test.js web/test/geometry.test.js
+        run: node --test launcher/hand/gesture.test.js web/test/calc.test.js web/test/scheme.test.js web/test/station.test.js web/test/geometry.test.js web/test/vent.test.js web/test/arch.test.mjs
       - name: Python core tests (incl. JS/Python parity)
         run: |
           pip install pytest

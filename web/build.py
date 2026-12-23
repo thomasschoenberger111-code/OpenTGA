@@ -14,13 +14,15 @@ SCRIPTS = ["calc.js", "planning.js", "building.js", "site.js", "vent.js", "syste
 
 
 def build() -> str:
-    parts = [(SRC / "head.html").read_text(encoding="utf-8"), "<script>\n"]
+    ifc = "".join(f'<script type="text/plain" id="{i}">{(ROOT / "web" / "ifc" / f).read_text(encoding="ascii").strip()}</script>\n' for i, f in (("ifcjs", "reader.b64"), ("ifcwasm", "wasm.b64")))
+    parts = [(SRC / "head.html").read_text(encoding="utf-8"), ifc, "<script>\n"]
     for name in SCRIPTS:
         src = (SRC / name).read_text(encoding="utf-8")
         if name == "app.js":  # the schematics editor lives inside the app's block scope
             assert "//@@SCHEMEUI@@" in src
             src = src.replace("//@@SCHEMEUI@@", (SRC / "schemeui.js").read_text(encoding="utf-8"))
             src = src.replace("//@@VENTUI@@", (SRC / "ventui.js").read_text(encoding="utf-8"))
+            src = src.replace("//@@ARCHUI@@", (SRC / "archui.js").read_text(encoding="utf-8"))
             src = src.replace("//@@STATIONUI@@", (SRC / "stationui.js").read_text(encoding="utf-8"))
         parts.append(src)
     parts.append("</script>\n</body>\n</html>\n")

@@ -204,10 +204,12 @@ function fromFile(d) {
   }
   p.criteria.auto_rad = c.auto_rad !== false; p.criteria.reserve_pct = clamp(num(c.reserve_pct, 10), 0, 100);
   p.issues = sanitizeIssues(d.issues);
+  const ar = sanitizeArchRef(d.arch); if (ar) p.arch = ar;
+  if (ar && d.archData && !ARCHS.has(ar.id)) { const a = sanitizeArch(d.archData); if (a) { ARCHS.set(ar.id, a); archPut(ar.id, a); } }
   return p;
 }
 // Same schema as the Python core (opentga.core.Project); extra keys are ignored there.
-function toFile(withUnderlay) {
+function toFile(withUnderlay, withArch) {
   const o = {
     schema_version: 1, app: 'OpenTGA ' + VERSION, name: P.name, supply_temp_c: P.supply_temp_c, return_temp_c: P.return_temp_c,
     network: {
@@ -219,6 +221,8 @@ function toFile(withUnderlay) {
     criteria: P.criteria, origin: P.origin, rooms: P.rooms, info: P.info, issues: P.issues, building: P.building, schemes: P.schemes || [], stations: P.stations || [],
     layers: { g: Object.assign({}, opts.layers || {}), s: Object.assign({}, opts.ly || {}) },
   };
+  if (P.arch) o.arch = P.arch;
+  if (withArch && arch()) o.archData = arch();
   if (withUnderlay) o.underlay = P.underlay ? { name: P.underlay.name, unit: P.underlay.unit, visible: P.underlay.visible,
     opacity: P.underlay.opacity, polys: P.underlay.polys, texts: P.underlay.texts } : null;
   return o;
@@ -388,6 +392,7 @@ function bounds() {
   const ext = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
   for (const n of Object.values(P.nodes)) ext(n.x, n.y, n.x, n.y);
   for (const r of P.building.rooms) ext(r.x0, r.y0, r.x1, r.y1);
+  if (arch()) ext(...arch().bbox);
   if (P.underlay && P.underlay.visible && P.underlay.bbox) ext(...P.underlay.bbox);
   if (siteMode() && WL && P.building.rooms.length) { const L = siteLayout(P.building, WL); ext(L.plot[0], L.plot[1], L.plot[2], L.plot[3]); ext(L.road[0], L.road[1], L.road[2], L.road[3]); }
   return b;
@@ -711,7 +716,7 @@ function flushText() {
 const reserve = (x0, y0, x1, y1) => LBL.push([x0 * DPR, y0 * DPR, x1 * DPR, y1 * DPR]);
 
 // ---------------- room stamps (DIN 277 terms: net floor area, perimeter, clear height) ----------------
-const USES = ['living', 'kitchen', 'office', 'sleep', 'kid', 'hall', 'wc', 'bath', 'tech', 'store', 'meeting', 'class', 'shop', 'resto', 'work', 'other'];
+const USES = ['living', 'kitchen', 'office', 'sleep', 'kid', 'hall', 'wc', 'bath', 'tech', 'store', 'kita', 'meeting', 'class', 'shop', 'resto', 'work', 'other'];
 const FINISHES = ['parkett', 'fliesen', 'vinyl', 'estrich', 'teppich'];
 function roomNo(r) {
   const fl = floors(), i = fl.findIndex(f => f.id === r.floor), list = P.building.rooms.filter(q => q.floor === r.floor);
@@ -1308,6 +1313,7 @@ function draw() {
   drawGrid();
   if (siteMode()) { drawSite(); flushText(); drawNorth(); return; }
   drawUnderlay();
+  drawArch();
   const F = simFrame(), act = F ? activeSegsOf(F) : null;
   drawRooms(F);
   drawStairs();
@@ -1866,6 +1872,8 @@ function onTap(sx, sy) {
     if (sc0) { select({ t: 'sec', id: sc0.id }); return; }
     const rm = hitRoom(sx, sy);
     if (rm) { select({ t: 'r', id: rm.id }); return; }
+    const am = hitArch(sx, sy);
+    if (am) { select({ t: 'ar', id: am }); return; }
     if (sel) select(null);
     if (isNarrow()) $('#app').classList.remove('sheet');
     return;
@@ -2128,6 +2136,7 @@ function paneProject() {
   h += fTxt(t('p_name'), 'p.name', P.name);
   h += fIn(t('p_tv'), 'p.supply_temp_c', P.supply_temp_c, '°C') + fIn(t('p_tr'), 'p.return_temp_c', P.return_temp_c, '°C');
   h += ro(t('p_dt'), `${fmt(P.supply_temp_c - P.return_temp_c, 1)} K`);
+  h += paneArch();
   h += paneInfo();
   h += paneBuilding();
   h += `<h3>${esc(t('h_design'))}</h3>`;
@@ -2645,6 +2654,7 @@ function elNavigator() {
   h += `</details></div><p class="note">${esc(t('nav_note'))}</p>`;
   return h;
 }
+//@@ARCHUI@@
 //@@VENTUI@@
 function paneSystems() {
   const B = P.building;
@@ -2777,7 +2787,7 @@ function paneBom() {
   return h;
 }
 const findOpening = id => P.building.windows.find(w => w.id === id) || P.building.doors.find(d => d.id === id);
-const selExists = s => (s.t === 'sec' ? (P.building.sections || []).some(q => q.id === s.id) : s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
+const selExists = s => (s.t === 'ar' ? !!(arch() && arch().rooms.some(q => q.id === s.id)) : s.t === 'sec' ? (P.building.sections || []).some(q => q.id === s.id) : s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
 function updatePanel() {
   if (sel && !selExists(sel)) sel = null;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
@@ -2787,7 +2797,7 @@ function updatePanel() {
   else if (activeTab === 'iss') h = paneIssues();
   else if (activeTab === 'sim') h = paneSim();
   else if (activeTab === 'sys') h = paneSystems();
-  else h = !sel ? paneProject() : sel.t === 'sec' ? paneSection((P.building.sections || []).find(q => q.id === sel.id)) : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
+  else h = !sel ? paneProject() : sel.t === 'ar' ? paneArchRoom(sel.id) : sel.t === 'sec' ? paneSection((P.building.sections || []).find(q => q.id === sel.id)) : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
   const pane = $('#pane'), st = pane.scrollTop;
   pane.innerHTML = h;
   if (activeTab !== 'props') pane.scrollTop = st;
@@ -2885,6 +2895,11 @@ function setField(key, el) {
     else if (f === 'ground') S.ground = clamp(Math.round(nv), -5000, 5000); else if (['front', 'back', 'lateral'].includes(f)) S[f] = clamp(Math.round(nv), 1500, 100000);
     else if (f === 'sys') S.sewer.sys = el.value === 'misch' ? 'misch' : 'trenn'; else if (f === 'swDepth' || f === 'rwDepth') S.sewer[f] = clamp(Math.round(nv), 800, 10000);
     else if (f === 'rain') S.rain = clamp(nv, 50, 1000); else if (f === 'use') S.use = el.value === 'gastro' ? 'gastro' : 'wohnen';
+    commit(); return;
+  }
+  if (o === 'ar') {
+    if (!sel || sel.t !== 'ar') return; const nv = parseNum(el.value), e = P.arch.rooms[sel.id] = { ...(P.arch.rooms[sel.id] || {}) }; pushUndo();
+    if (f === 'name') { if (el.value.trim()) e.name = el.value.trim().slice(0, 60); else delete e.name; } else if (f === 'use') e.use = USES.includes(el.value) ? el.value : 'other'; else if (Number.isFinite(nv)) e[f] = f === 'pers' ? clamp(Math.round(nv), 0, 5000) : clamp(nv, 5, 35); else delete e[f];
     commit(); return;
   }
   if (['b', 'r', 'w', 'fl'].includes(o)) {
@@ -3176,6 +3191,7 @@ function csvExport() {
   const sb = sysBom();
   if (sb.lines.length) { L.push('', q(t('bom_sys')), [t('c_sys'), t('c_dim'), t('c_len') + ' [m]'].map(q).join(';')); for (const l of sb.lines) L.push([q(t('sy_' + l.sys)), q(l.label), N(l.len, 2)].join(';')); }
   if (sb.comps.length) { L.push('', q(t('bom_comp')), [t('c_sys'), t('bom_dev'), t('c_count')].map(q).join(';')); for (const c of sb.comps) L.push([q(t('ly_' + c.sys)), q(c.txt), c.n].join(';')); }
+  if (arch()) L.push(...archCsv(q));
   L.push(...ventCsv(q));
   for (const sec of sysSummary()) if (sec.rows.length) { L.push('', q(t(sec.key))); for (const [l, v] of sec.rows) L.push([q(l), q(v)].join(';')); }
   return '﻿' + L.join('\r\n') + '\r\n';
@@ -3361,6 +3377,7 @@ function reportBody() {
     P.issues.forEach((q, i) => { h += `<tr><td>${i + 1}</td><td style="text-align:left;white-space:normal">${esc(q.title)}${q.desc ? `<br><span class="note">${esc(q.desc)}</span>` : ''}</td><td>${esc(t(q.status === 'open' ? 'is_open' : 'is_closed'))}</td><td>${esc(q.author)}</td></tr>`; });
     h += '</tbody></table>';
   }
+  if (arch()) h += `<h1>${esc(t('ar_list'))}</h1><p class="note">${esc(arch().file)}</p>` + archTable(false);
   if (SYS && SYS.vent && SYS.vent.calc) h += `<h1>${esc(t('vc_title'))}</h1>` + ventCalcHtml(false);
   h += `<p class="note">${esc(t('r_disclaimer'))}</p>`;
   return h;
@@ -3503,13 +3520,14 @@ function decodeText(buf) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { return new TextDecoder('windows-1252').decode(buf); }
 }
 async function openFile(f) {
+  if (/\.ifc$/i.test(f.name)) { importIfc(f); return; }
   try {
     const text = decodeText(await f.arrayBuffer());
     if (/\.dxf$/i.test(f.name)) { importUnderlay(text, f.name); return; }
     const p = fromFile(JSON.parse(text));
     pushUndo(true);
     P = p; resetSeq(); sel = null; drawStart = null; uPath = null; uDirty = true;
-    updateDrawbar(); commit(); fit(); toast(t('opened', f.name));
+    updateDrawbar(); commit(); fit(); if (V3) requestAnimationFrame(() => V3.fit()); archRestore(); toast(t('opened', f.name));
   } catch (err) { toast(`${t('err_open')}: ${err && err.message ? err.message : err}`, 5000); }
 }
 $('#fileIn').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) openFile(f); });
@@ -3547,8 +3565,10 @@ function act(a, el) {
     case 'issuetool': setTool('issue'); if (isNarrow()) $('#app').classList.remove('sheet'); toast(t('iss_place'), 3000); break;
     case 'demo': pushUndo(true); P = demoProject(); resetSeq(); sel = null; drawStart = null; uPath = null; uDirty = true; updateDrawbar(); commit(); fit(); break;
     case 'open': $('#fileIn').accept = '.json,application/json'; $('#fileIn').click(); break;
+    case 'ifcin': $('#fileIn').accept = '.ifc'; $('#fileIn').click(); break;
+    case 'arlist': archListOpen(); break;
     case 'dxfin': $('#fileIn').accept = '.dxf'; $('#fileIn').click(); break;
-    case 'save': saveFile(`${fileBase()}.opentga.json`, JSON.stringify(toFile(true))); break;
+    case 'save': saveFile(`${fileBase()}.opentga.json`, JSON.stringify(toFile(true, true))); break;
     case 'dxf': saveFile(`${fileBase()}.dxf`, dxfExport()); break;
     case 'csv': saveFile(`${fileBase()}.csv`, csvExport()); break;
     case 'report': saveFile(`${fileBase()}_${t('report_file')}.html`, reportDoc()); break;
@@ -3609,7 +3629,7 @@ function updateLegend() {
   lg.hidden = opts.color !== 'vel';
   if (!lg.hidden) lg.innerHTML = `<span>v / v<sub>max</sub></span>` + [[0.3, '< 60 %'], [0.75, '60–90 %'], [0.95, '90–100 %'], [1.3, '> 100 %']].map(([r, l]) => `<span><i style="background:${velColor(r)}"></i>${l}</span>`).join('');
 }
-function updateEmpty() { $('#empty').hidden = !!(Object.keys(P.nodes).length || (P.underlay && P.underlay.polys.length)); }
+function updateEmpty() { $('#empty').hidden = !!(Object.keys(P.nodes).length || (P.underlay && P.underlay.polys.length) || P.arch); }
 new ResizeObserver(() => { resize(); if (V3) V3.render(); }).observe(stage);
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
 new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -3738,7 +3758,7 @@ function setView(m) {
       model: () => ({ P, RES, COL, sel, index: RES && RES.ok ? RES.index : null, walls: opts.walls, BG, floorId,
         F: simFrame(), act: activeSegsOf(simFrame()), tempColor, windowSpots, wallSegs, simRooms: SIM ? SIM.rooms : [],
         WL, openingsOf, openingBox, matColor, xray: !!opts.xray, showRoof: !!opts.roof,
-        sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
+        arch: arch(), sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
         warnSegs: new Set(CLR.flatMap(c => [c.a, c.b])), colorOf: r => (opts.color === 'vel' && r ? velColor(r.v / P.criteria.v_max).match(/\d+/g).map(v => v / 255) : null) }),
       visible: () => viewMode !== '2d',
       pick: s => select(s),
@@ -3813,6 +3833,7 @@ function init() {
   update3Dtools();
   setView(viewMode);
   requestAnimationFrame(() => { resize(); fit(); });
+  archRestore();
   if (first) { scheduleSave(); setTimeout(() => toast(t('welcome'), 5200), 400); }
   window.__otga = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }
