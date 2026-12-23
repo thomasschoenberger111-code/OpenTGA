@@ -629,7 +629,7 @@ const I18N = {
   ck_rad: ['Purmo', 'Purmo', 'Purmo'],
   ck_cov: ['Deckung', 'Покрытие', 'Coverage'],
   ck_typ: ['Typ {0} · {1} × {2} mm', 'тип {0} · {1} × {2} мм', 'type {0} · {1} × {2} mm'],
-  ck_radn: ['Leistung bei {0}/{1} °C nach DIN EN 442, Länge bis zur Fensterbreite.', 'Мощность при {0}/{1} °C по DIN EN 442, длина до ширины окна.', 'Output at {0}/{1} °C after DIN EN 442, length up to the window width.'],
+  ck_radn: ['Leistung bei {0}/{1} °C nach DIN EN 442, Länge bis zur Fensterbreite. Längen in Schritten von 100 mm angenommen: Lieferlänge beim Hersteller prüfen.', 'Мощность при {0}/{1} °C по DIN EN 442, длина до ширины окна. Шаг длины 100 мм принят: наличие длины проверить у производителя.', 'Output at {0}/{1} °C after DIN EN 442, length up to the window width. Lengths in steps of 100 mm are assumed: check availability with the manufacturer.'],
   ck_list: ['Bauteilliste mit Quellen', 'Список деталей с источниками', 'Parts list with sources'],
   ck_f_none: ['keine Brandschutzanforderung', 'пожарных требований нет', 'no fire requirement'],
   ck_f_easy: ['Erleichterung nach LAR möglich', 'возможно облегчение по LAR', 'relief after LAR possible'],

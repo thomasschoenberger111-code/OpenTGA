@@ -37,6 +37,7 @@ Für diese Werte wurde keine Quelle gefunden. Die Funktionen nehmen sie nur an, 
 | zeichen-14034 | Symbole | Freie Vorlagen und Nummern der Zeichen DIN 14034-6 für Feuerwehrpläne | – | – |
 | zeichen-tga | Symbole | Vorlagen für Sanitärobjekte, Elektro (DIN EN 60617) und Lüftung (DIN EN ISO 4067-1); Übereinstimmung der gezeichneten Zeichen mit der Norm | – | – |
 | muffe-press | Bauteile | Außendurchmesser der Pressmuffen (Viega Profipress, Geberit Mepla); in 3D aus Rohrdurchmesser und Wanddicke gezeichnet | mm | da + 2 · s in web/src/parts.js |
+| hk-laengen | Heizung | Lieferbare Baulängen der Purmo-Plattenheizkörper zwischen kleinster und größter Länge | mm | Schritte von 100 mm in web/src/parts.js |
 
 ## Strittige Werte
 

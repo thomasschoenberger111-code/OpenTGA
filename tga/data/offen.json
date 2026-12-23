@@ -328,5 +328,15 @@
   "wert": null,
   "quelle": null,
   "bestaetigt": false
+ },
+ {
+  "id": "hk-laengen",
+  "thema": "Heizung",
+  "frage": "Lieferbare Baulängen der Purmo-Plattenheizkörper zwischen kleinster und größter Länge",
+  "im_programm": "Schritte von 100 mm in web/src/parts.js",
+  "einheit": "mm",
+  "wert": null,
+  "quelle": null,
+  "bestaetigt": false
  }
 ]
