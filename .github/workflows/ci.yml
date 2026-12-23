@@ -22,7 +22,7 @@ jobs:
         run: python web/build.py --check
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
+          go-version: "1.26"
       - name: Launcher tests (Windows exe)
         run: cd launcher && cp ../OpenTGA.html app/ && go vet ./... && go test ./... && GOOS=windows go vet ./...
       - name: Web app tests

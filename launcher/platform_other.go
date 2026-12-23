@@ -33,3 +33,6 @@ func showMessage(title, text string)            { log.Println(title+":", text) }
 
 // the native (WinForms) wizard exists only on Windows; elsewhere the browser wizard is used
 func runNativeWizard(port int, quit <-chan struct{}) bool { return false }
+
+// the built-in window exists only on Windows
+func nativeWindow(url string) bool { return false }

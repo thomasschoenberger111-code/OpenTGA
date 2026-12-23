@@ -77,7 +77,10 @@ func main() {
 		}
 		if isOurs(p) { // already running: just open another window
 			if !*noBrowser {
-				_, _ = launchApp(fmt.Sprintf("http://127.0.0.1:%d/", p), filepath.Join(dir, "profile"), "1440,900")
+				u := fmt.Sprintf("http://127.0.0.1:%d/", p)
+				if !nativeWindow(u) {
+					_, _ = launchApp(u, filepath.Join(dir, "profile"), "1440,900")
+				}
 			}
 			return
 		}
@@ -96,7 +99,11 @@ func main() {
 	if *noBrowser {
 		select {} // tests
 	}
-	wait, err := launchApp(fmt.Sprintf("http://127.0.0.1:%d/", srv.port), filepath.Join(dir, "profile"), "1440,900")
+	appURL := fmt.Sprintf("http://127.0.0.1:%d/", srv.port)
+	if nativeWindow(appURL) { // own program window with the engine built in; ends when the window is closed
+		return
+	}
+	wait, err := launchApp(appURL, filepath.Join(dir, "profile"), "1440,900")
 	if err != nil {
 		log.Println("Fenster:", err)
 		showMessage("OpenTGA", "Das Programmfenster konnte nicht geöffnet werden:\n"+err.Error()+"\n\nOpenTGA braucht Microsoft Edge oder Google Chrome.")
