@@ -649,27 +649,31 @@ const LAYERS = [
   ['lu', '#3fa0e8', ['l_duct', 'l_term', 'l_unit']],
   ['el', '#d4a017', ['e_cable', 'e_dev', 'e_board', 'e_earth']],
   ['bs', '#d93b30', ['b_route', 'b_rwm', 'b_rwmc', 'b_fw']],
+  ['ex', '#a0643c', ['x_heat', 'x_rad', 'x_vent', 'x_dev', 'x_water', 'x_waste', 'x_ground', 'x_um']],
   ['site', '#6e8b3d', ['s_plot', 's_sewer', 's_util']],
   ['gen', '#7d8590', ['g_fit', 'g_sup', 'g_text']],
 ];
 const LGROUP = {}; for (const [g, , subs] of LAYERS) for (const k of subs) LGROUP[k] = g;
-const LAYER_OFF = new Set(['b_rwmc']); // sub-layers that start switched off (monitored areas of the detectors)
+const LAYER_OFF = new Set(['b_rwmc', 'x_ground']); // sub-layers that start switched off (monitored areas of the detectors)
 const subOn = k => (LAYER_OFF.has(k) ? !!(opts.ly && opts.ly[k] === true) : !opts.ly || opts.ly[k] !== false);
 const layerOn = k => { const g = LGROUP[k] || k; if (opts.layers && opts.layers[g] === false) return false; return !LGROUP[k] || subOn(k); };
 const segLayer = s => (s.sys === 'vl' || s.sys === 'rl' ? 'h_pipe' : s.sys === 'ww' ? (s.under ? 'd_ground' : 'd_pipe') : s.sys === 'rw' ? 'd_rain' : s.sys === 'el' ? 'e_cable' : s.sys === 'pe' ? 'e_earth' : LAYER_OF[s.sys] === 'lu' ? 'l_duct' : 't_pipe');
 const eqLayer = k => ({ unit: 'l_unit', zul: 'l_term', abl: 'l_term', grille: 'l_term', vshaft: 'l_duct', gen: 'h_plant', buffer: 'h_plant', mag: 'h_plant', outdoor: 'h_plant', rad: 'h_rad', store: 't_plant', meter: 't_plant', entry: 't_plant', shaft: 't_pipe', board: 'e_board', pit: 'd_ground', exit: 'd_ground' })[k] || 'h_plant';
+const LYCOL = { x_heat: '#d42a3c', x_rad: '#c8323f', x_vent: '#3f9fe8', x_dev: '#4a5fd0', x_water: '#2e9e4f', x_waste: '#96562a', x_ground: '#6b4a2a', x_um: '#e0a800' };
 let lyOpen = null;
 function saveLayers() { LS.set('otga_opts', JSON.stringify(opts)); P.layers = { g: Object.assign({}, opts.layers), s: Object.assign({}, opts.ly || {}) }; scheduleSave(); render(); if (V3) V3.invalidate(); }
 function renderSysSw() {
   const el = $('#sysSw'); if (!el) return;
-  if (!P.building.rooms.length) { el.innerHTML = ''; return; }
+  const xx = exOf(), only = !P.building.rooms.length; if (only && !xx) { el.innerHTML = ''; return; }
   const coll = opts.lyColl ?? isNarrow();
   el.classList.toggle('coll', !!coll);
-  let h = `<div class="lyh"><b data-lcoll="1">${coll ? '▸' : '▾'} ${esc(t('ly_title'))}</b><button data-lall="1" title="${esc(t('ly_all'))}">${esc(t('ly_all'))}</button><button data-lall="0" title="${esc(t('ly_none'))}">${esc(t('ly_none'))}</button></div>`;
+  let h = xx ? `<div class="lph">${['b', 'u', 'n'].map(k => `<button data-xph="${k}" class="${exPhase() === k ? 'on' : ''}" title="${esc(t('ex_ph_' + k + '_n'))}">${esc(t('ex_ph_' + k))}</button>`).join('')}</div>` : '';
+  h += `<div class="lyh"><b data-lcoll="1">${coll ? '▸' : '▾'} ${esc(t('ly_title'))}</b><button data-lall="1" title="${esc(t('ly_all'))}">${esc(t('ly_all'))}</button><button data-lall="0" title="${esc(t('ly_none'))}">${esc(t('ly_none'))}</button></div>`;
   for (const [g, c, subs] of LAYERS) {
-    const on = layerOn(g), open = lyOpen === g;
+    if ((g === 'ex' && !xx) || (only && !['ex', 'arch'].includes(g))) continue;
+    const on = layerOn(g), open = lyOpen === g || (only && g === 'ex' && lyOpen !== '-');
     h += `<div class="lyg"><button data-lg="${g}" class="${on ? 'on' : ''}" title="${esc(t('ly_' + g))}"><i style="color:${c};background:${on ? c : 'transparent'}"></i><span>${esc(t('ly_' + g))}</span></button><button class="lyx" data-lx="${g}" aria-label="${esc(t('ly_sub'))}">${open ? '▾' : '▸'}</button></div>`;
-    if (open) for (const k of subs) { const so = subOn(k); h += `<button class="lys ${so ? 'on' : ''}" data-ly="${k}"><i style="color:${c};background:${so ? c : 'transparent'}"></i><span>${esc(t('ly_' + k))}</span></button>`; }
+    if (open) for (const k of subs) { const so = subOn(k), c = LYCOL[k] || LAYERS.find(q => q[0] === g)[1]; h += `<button class="lys ${so ? 'on' : ''}" data-ly="${k}"><i style="color:${c};background:${so ? c : 'transparent'}"></i><span>${esc(t('ly_' + k))}</span></button>`; }
   }
   el.innerHTML = h;
 }
@@ -677,7 +681,8 @@ $('#sysSw').addEventListener('click', e => {
   if (e.target.closest('[data-lcoll]')) { opts.lyColl = !(opts.lyColl ?? isNarrow()); LS.set('otga_opts', JSON.stringify(opts)); renderSysSw(); return; }
   const b = e.target.closest('button'); if (!b) return;
   opts.layers = Object.assign({}, opts.layers || {}); opts.ly = Object.assign({}, opts.ly || {});
-  if (b.dataset.lx) { lyOpen = lyOpen === b.dataset.lx ? null : b.dataset.lx; renderSysSw(); return; }
+  if (b.dataset.xph) { setPhase(b.dataset.xph); return; }
+  if (b.dataset.lx) { lyOpen = lyOpen === b.dataset.lx || (lyOpen == null && b.dataset.lx === 'ex' && !P.building.rooms.length) ? '-' : b.dataset.lx; renderSysSw(); return; }
   if (b.dataset.lall) { const v = b.dataset.lall === '1'; for (const [g, , subs] of LAYERS) { opts.layers[g] = v; for (const k of subs) opts.ly[k] = true; } }
   else if (b.dataset.lg) opts.layers[b.dataset.lg] = !layerOn(b.dataset.lg);
   else if (b.dataset.ly) { const k = b.dataset.ly; opts.ly[k] = !subOn(k); if (opts.ly[k]) opts.layers[LGROUP[k]] = true; }
@@ -1909,7 +1914,7 @@ function onHover(sx, sy) {
 }
 /** name of the part next to the pointer */
 function tipShow(s, el, x, y) {
-  const T = $('#tip'), a = arch(); let tx = ''; if (s && a) { if (s.t === 'ae' && a.els[s.id]) { const e = a.els[s.id]; tx = `${t('ac_' + e.k)}: ${e.n}`; } else if (s.t === 'ao') tx = `${t('ao_' + archOpen(s.id))} ${fmt(a.openings[s.id].w)} × ${fmt(a.openings[s.id].head - a.openings[s.id].sill)}`; else if (s.t === 'ar') { const r = archRoom(s.id); if (r) tx = `${r.no} ${r.name}`; } }
+  const T = $('#tip'), a = arch(); let tx = ''; if (s && a) { if (s.t === 'ae' && a.els[s.id]) { const e = a.els[s.id]; tx = `${t('ac_' + e.k)}: ${e.n}`; } else if (s.t === 'ao') tx = `${t('ao_' + archOpen(s.id))} ${fmt(a.openings[s.id].w)} × ${fmt(a.openings[s.id].head - a.openings[s.id].sill)}`; else if (s.t === 'ar') { const r = archRoom(s.id); if (r) tx = `${r.no} ${r.name}`; } else if (s.t === 'ax') tx = exTip(s.id); }
   if (!tx) { T.hidden = true; return; } const r = el.getBoundingClientRect(), q = stage.getBoundingClientRect(); T.textContent = tx; T.hidden = false; T.style.left = Math.max(4, Math.min(q.width - T.offsetWidth - 6, r.left - q.left + x + 16)) + 'px'; T.style.top = Math.min(q.height - 30, r.top - q.top + y + 18) + 'px';
 }
 cv.addEventListener('pointerdown', e => {
@@ -2664,6 +2669,7 @@ function elNavigator() {
   return h;
 }
 //@@ARCHUI@@
+//@@EXISTUI@@
 //@@HEATUI@@
 //@@VENTUI@@
 function paneSystems() {
@@ -2797,7 +2803,7 @@ function paneBom() {
   return h;
 }
 const findOpening = id => P.building.windows.find(w => w.id === id) || P.building.doors.find(d => d.id === id);
-const selExists = s => (s.t === 'ae' ? !!(arch() && arch().els[s.id]) : s.t === 'at' ? !!(arch() && arch().els.some(e => arKey(e) === s.id)) : s.t === 'ao' ? !!(arch() && arch().openings[s.id]) : s.t === 'ar' ? !!(arch() && arch().rooms.some(q => q.id === s.id)) : s.t === 'sec' ? (P.building.sections || []).some(q => q.id === s.id) : s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
+const selExists = s => (s.t === 'ax' ? !!(exOf() && (exOf().it[s.id] || exOf().wall[s.id - EX_W0])) : s.t === 'ae' ? !!(arch() && arch().els[s.id]) : s.t === 'at' ? !!(arch() && arch().els.some(e => arKey(e) === s.id)) : s.t === 'ao' ? !!(arch() && arch().openings[s.id]) : s.t === 'ar' ? !!(arch() && arch().rooms.some(q => q.id === s.id)) : s.t === 'sec' ? (P.building.sections || []).some(q => q.id === s.id) : s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
 function updatePanel() {
   if (sel && !selExists(sel)) sel = null;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
@@ -2807,7 +2813,7 @@ function updatePanel() {
   else if (activeTab === 'iss') h = paneIssues();
   else if (activeTab === 'sim') h = paneSim();
   else if (activeTab === 'sys') h = paneSystems();
-  else h = !sel ? paneProject() : sel.t === 'ar' ? paneArchRoom(sel.id) : sel.t === 'ae' ? paneArchEl(sel.id) : sel.t === 'at' ? paneArchType(sel.id) : sel.t === 'ao' ? paneArchOpening(sel.id) : sel.t === 'sec' ? paneSection((P.building.sections || []).find(q => q.id === sel.id)) : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
+  else h = !sel ? paneProject() : sel.t === 'ax' ? paneExist(sel.id) : sel.t === 'ar' ? paneArchRoom(sel.id) : sel.t === 'ae' ? paneArchEl(sel.id) : sel.t === 'at' ? paneArchType(sel.id) : sel.t === 'ao' ? paneArchOpening(sel.id) : sel.t === 'sec' ? paneSection((P.building.sections || []).find(q => q.id === sel.id)) : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
   const pane = $('#pane'), st = pane.scrollTop;
   pane.innerHTML = h;
   if (activeTab !== 'props') pane.scrollTop = st;
@@ -3582,6 +3588,7 @@ function act(a, el) {
     case 'heatroom': if (sel && sel.t === 'ar') heatOpen(sel.id); break;
     case 'arlist': archListOpen(); break;
     case 'artypes': archTypesOpen(); break;
+    case 'exlist': exListOpen(); break;
     case 'artype': if (sel && sel.t === 'ae') select({ t: 'at', id: arKey(arch().els[sel.id]) }); break;
     case 'arhide': if (sel && sel.t === 'ae') { opts.arHide = { ...(opts.arHide || {}), [arch().els[sel.id].k]: true }; LS.set('otga_opts', JSON.stringify(opts)); select(null); } break;
     case 'arfocus': if (sel && sel.t === 'ae') { const e = arch().els[sel.id]; if (floorId !== arch().levels[e.lv].id) { const s = sel; setFloor(arch().levels[e.lv].id); sel = s; updatePanel(); } endSection(); if (viewMode === '2d') setView(isNarrow() ? '3d' : 'split'); centerOn(...e.c); requestAnimationFrame(() => requestAnimationFrame(() => { if (V3) V3.focus(e.c[0], e.c[1], (e.z[0] + e.z[1]) / 2, clamp(Math.max(...e.s) / 1000 * 2.2, 5, 40)); })); } break;
@@ -3785,7 +3792,7 @@ function setView(m) {
       model: () => ({ P, RES, COL, sel, index: RES && RES.ok ? RES.index : null, walls: opts.walls, BG, floorId,
         F: simFrame(), act: activeSegsOf(simFrame()), tempColor, windowSpots, wallSegs, simRooms: SIM ? SIM.rooms : [],
         WL, openingsOf, openingBox, matColor, xray: !!opts.xray, showRoof: !!opts.roof,
-        arch: arch(), arSee, arSel: arSelSet(), arOpens: arch() ? arch().openings.map((o, i) => archOpen(i)) : [], arOpenV: arOpenV, sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
+        arch: arch(), arSee, arSel: arSelSet(), arOpens: arch() ? arch().openings.map((o, i) => archOpen(i)) : [], arOpenV: arOpenV + exPhase(), exMesh, exSee, exHid: exPhase() === 'b' ? exHid() : null, exShut: exPhase() === 'b' ? exShut() : null, exPhase: exPhase(), sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
         warnSegs: new Set(CLR.flatMap(c => [c.a, c.b])), colorOf: r => (opts.color === 'vel' && r ? velColor(r.v / P.criteria.v_max).match(/\d+/g).map(v => v / 255) : null) }),
       visible: () => viewMode !== '2d',
       pick: s => { if (!s && arch() && !arch().els.length) toast(t('ar_old'), 7000); select(s); },

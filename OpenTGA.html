@@ -85,8 +85,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #sysSw button{height:28px;padding:0 9px 0 7px;border:0;border-radius:7px;background:none;color:var(--sub);font-weight:600;font-size:12px;display:flex;align-items:center;gap:6px;text-align:left;white-space:nowrap}
 #sysSw button i{width:12px;height:12px;border-radius:3px;flex:none;opacity:.25;border:2px solid currentColor}
 #sysSw button.on{color:var(--ink)}#sysSw button.on i{opacity:1}
-#stage.v3d #leftSw{top:10px}
+#leftSw{align-items:flex-start}#stage.v3d #leftSw{top:10px}
+@media (max-width:760px){#leftSw,#stage.v3d #leftSw{top:56px}}
 #sysSw{max-height:calc(100% - 140px);overflow:auto;min-width:0}
+#sysSw .lph{display:flex;gap:2px;padding:2px 2px 4px;border-bottom:1px solid var(--line);margin-bottom:2px}#sysSw .lph button{flex:1;justify-content:center;padding:0 8px;height:28px}#sysSw .lph button.on{background:var(--accent);color:#fff}
 #sysSw .lyh{display:flex;align-items:center;gap:4px;padding:3px 4px 4px 7px}
 #sysSw .lyh b{flex:1;font-size:12px;cursor:pointer;color:var(--ink)}
 #sysSw .lyh button{height:22px;padding:0 7px;font-size:11px;border:1px solid var(--line);border-radius:6px}
@@ -4731,6 +4733,7 @@ const I18N = {
   hk_note: ['Raumweise nach dem Verfahren der DIN EN 12831-1 (Standardfall): Φ = Σ A·U·Δϑ + 0,34·q·Δϑ. Außenmaße über halbe Innenwände angenähert, Erdreich mit Faktor 1,45, Nachbarräume ab 4 K. Vereinfachte Planungsrechnung, kein geprüfter Normnachweis.', 'По комнатам по методу DIN EN 12831-1 (стандартный случай): Φ = Σ A·U·Δϑ + 0,34·q·Δϑ. Наружные размеры приближены через половину внутренних стен, грунт с коэффициентом 1,45, соседние комнаты от 4 K. Это упрощённый проектный расчёт, а не проверенный нормативный.', 'Room by room after DIN EN 12831-1 (standard case): Φ = Σ A·U·Δϑ + 0.34·q·Δϑ. Outside dimensions approximated with half inner walls, ground factor 1.45, adjacent rooms from 4 K. Simplified design calculation, not a certified proof.'],
   hk_note_b: ['Vereinfacht nach DIN EN 12831-1 mit den Aufbauten des Projekts.', 'Упрощённо по DIN EN 12831-1, с конструкциями проекта.', 'Simplified after DIN EN 12831-1 with the constructions of the project.'],
   ac_door: ['Türen (aus Öffnungen ergänzt)', 'Двери (добавлены по проёмам)', 'Doors (added from openings)'], ac_window: ['Fenster (aus Öffnungen ergänzt)', 'Окна (добавлены по проёмам)', 'Windows (added from openings)'], ao_door: ['Tür', 'Дверь', 'Door'], ao_pass: ['Durchgang ohne Tür', 'Проход без двери', 'Passage without door'], ao_win: ['Fenster', 'Окно', 'Window'], ao_kind: ['Was ist hier', 'Что здесь', 'What is here'],
+  ex_vert: ['senkrecht, Höhe angenommen', 'вертикально, высота принята', 'vertical, height assumed'], ex_title: ['Bestand', 'Существующее (Bestand)', 'Existing building'], ex_ph_b: ['Bestand', 'Bestand', 'As built'], ex_ph_u: ['Umbau', 'Umbau', 'Conversion'], ex_ph_n: ['Modell', 'Модель', 'Model'], ex_ph_b_n: ['Bestand: Wände, Türen und Technik nach den Ausführungsplänen; Außenwände und Fenster aus dem Modell', 'Bestand: стены, двери и техника по исполнительным чертежам; наружные стены и окна из модели', 'As built: walls, doors and services after the construction drawings; outside walls and windows from the model'], ex_ph_u_n: ['Umbau: Modell des Architekten mit der vorhandenen Technik, Abbruch gelb, Neu rot', 'Umbau: модель архитектора и существующая техника, снос жёлтым, новое красным', 'Conversion: the architect\'s model with the existing services, demolition yellow, new red'], ex_ph_n_n: ['Nur das Modell des Architekten', 'Только модель архитектора', 'The architect\'s model only'], ex_list: ['Bestandsliste', 'Список существующего', 'List of the existing'], ex_file: ['Bestand', 'Bestand', 'existing'], ex_pipes: ['Leitungen', 'Трубы', 'Pipes'], ex_devs: ['Geräte und Heizkörper', 'Приборы и радиаторы', 'Devices and radiators'], ex_rooms: ['Räume im Bestand', 'Помещения до перестройки', 'Rooms as built'], ex_src: ['Quellen', 'Источники', 'Sources'], ex_sys: ['Anlage', 'Система', 'System'], ex_dim: ['Abmessung', 'Размер', 'Size'], ex_read: ['aus dem Plan gelesen', 'прочитано на чертеже', 'read on the drawing'], ex_derived: ['aus dem Netz abgeleitet, prüfen', 'выведено по сети, проверить', 'derived from the network, check'], ex_z: ['Höhe über Fußboden', 'Высота над полом', 'Height above floor'], ex_znote: ['Die Pläne nennen nur „unter Decke“ oder „oberhalb der Fußleiste“. Das genaue Maß ist angenommen.', 'На чертежах указано только «под потолком» или «над плинтусом». Точная высота принята.', 'The drawings only say "below ceiling" or "above skirting". The exact height is assumed.'], ex_rs: ['Rohrsohle Anfang / Ende', 'Лоток трубы, начало / конец', 'Invert start / end'], ex_flow: ['Massenstrom', 'Расход', 'Mass flow'], ex_pow: ['Leistung bei 55/45 °C', 'Мощность при 55/45 °C', 'Output at 55/45 °C'], ex_pow_note: ['Aus dem Massenstrom im Plan und 10 K Spreizung.', 'Из расхода на чертеже и разницы 10 К.', 'From the mass flow on the drawing and 10 K.'], ex_now: ['Raum im Umbau', 'Помещение после перестройки', 'Room after the conversion'], ex_wall: ['Wand im Bestand', 'Существующая стена', 'Wall as built'], ex_wall_note: ['Aus dem Ausführungsplan gemessen. Türhöhe 2,135 m angenommen.', 'Измерено по исполнительному чертежу. Высота дверей 2,135 м принята.', 'Measured on the construction drawing. Door height 2.135 m assumed.'], ly_ex: ['Bestand TGA', 'Bestand ОВК', 'Existing services'], x_heat: ['Heizungsrohre', 'Трубы отопления', 'Heating pipes'], x_rad: ['Heizkörper', 'Радиаторы', 'Radiators'], x_vent: ['Luftkanäle', 'Воздуховоды', 'Ducts'], x_dev: ['Geräte', 'Приборы', 'Units'], x_water: ['Trinkwasser', 'Водопровод', 'Drinking water'], x_waste: ['Schmutzwasser innen', 'Канализация внутри', 'Waste water inside'], x_ground: ['Grundleitungen', 'Канализация под плитой', 'Drains under the slab'], x_um: ['Abbruch / Neu', 'Снос / новое', 'Demolition / new'], xs_hv: ['Heizung Vorlauf', 'Отопление, подача', 'Heating flow'], xs_hr: ['Heizung Rücklauf', 'Отопление, обратка', 'Heating return'], xs_gas: ['Gas', 'Газ', 'Gas'], xs_rad: ['Heizkörper', 'Радиаторы', 'Radiators'], xs_dev: ['Gerät', 'Прибор', 'Unit'], xs_zu: ['Zuluft', 'Приток', 'Supply air'], xs_ab: ['Abluft', 'Вытяжка', 'Extract air'], xs_au: ['Außenluft', 'Наружный воздух', 'Outside air'], xs_fo: ['Fortluft', 'Выброс', 'Exhaust air'], xs_sd: ['Schalldämpfer', 'Шумоглушитель', 'Silencer'], xs_kw: ['Trinkwasser kalt', 'Холодная вода', 'Cold water'], xs_sw: ['Schmutzwasser', 'Канализация', 'Waste water'], xs_sg: ['Schmutzwasser-Grundleitung', 'Канализация под плитой', 'Waste drain under the slab'], xs_rg: ['Regenwasser-Grundleitung', 'Ливневая под плитой', 'Rain drain under the slab'], ly_x_heat: ['Heizungsrohre', 'Трубы отопления', 'Heating pipes'], ly_x_rad: ['Heizkörper', 'Радиаторы', 'Radiators'], ly_x_vent: ['Luftkanäle', 'Воздуховоды', 'Ducts'], ly_x_dev: ['Geräte', 'Приборы', 'Units'], ly_x_water: ['Trinkwasser', 'Водопровод', 'Drinking water'], ly_x_waste: ['Schmutzwasser innen', 'Канализация внутри', 'Waste water inside'], ly_x_ground: ['Grundleitungen', 'Канализация под плитой', 'Drains under the slab'], ly_x_um: ['Abbruch / Neu', 'Снос / новое', 'Demolition / new'],
   ar_place: ['Lage und Norden', 'Место и север', 'Location and north'], ar_addr: ['Adresse laut IFC', 'Адрес из IFC', 'Address in the IFC'], ar_map: ['Adresse auf der Karte', 'Адрес на карте', 'Address on the map'], ar_north_note: ['Nordpfeil in Plan und 3D. Der Winkel stammt aus der Datei; mit dem Lageplan prüfen und hier ändern.', 'Стрелка севера есть на плане и в 3D. Угол взят из файла: сверь с Lageplan и поправь здесь.', 'North arrow in plan and 3D. The angle comes from the file; check it with the site plan and change it here.'], ar_boston: ['Die Koordinaten in der Datei sind die Revit-Voreinstellung (Boston, USA). Der Architekt hat den Standort nicht eingetragen, daher ist auch der Norden nicht gesichert.', 'Координаты в файле стоят по умолчанию Revit (Бостон, США). Архитектор место не задал, поэтому и север не подтверждён.', 'The coordinates in the file are the Revit default (Boston, USA). The architect did not set the location, so north is not confirmed either.'],
   sp_drag: ['Ziehen: Fenster verbreitern. Doppelklick: zurücksetzen', 'Потяни, чтобы изменить ширину. Двойной щелчок: как было', 'Drag to resize. Double-click to reset'],
   file: ['Datei', 'Файл', 'File'],
@@ -5588,37 +5591,40 @@ function View3D(canvas, host) {
 
   // meshes of the architect (quantised, indexed) -> buffers per class and storey; devices as boxes
   function archBuild(a) {
-    if (!a) { if (AB) for (const p of AB.parts) gl.deleteBuffer(p.b); AB = null; return; }
+    const drop = p => { gl.deleteBuffer(p.b); if (p.ln) gl.deleteBuffer(p.ln.b); }; if (!a) { if (AB) AB.parts.forEach(drop); AB = null; return; }
     if (AB && AB.a === a && AB.center.every((c, i) => c === center[i])) return;
-    if (AB) for (const p of AB.parts) gl.deleteBuffer(p.b);
+    if (AB) AB.parts.forEach(drop);
     AB = { a, center: center.slice(), parts: [] };
     const dec = s => { const q = atob(s), u = new Uint8Array(q.length); for (let i = 0; i < q.length; i++) u[i] = q.charCodeAt(i); return new Uint16Array(u.buffer, 0, u.length >> 1); };
-    const [q, ox, oy, oz] = a.q, put = (k, lv, n, P, C, e) => { const o = new Float32Array(n * 27); let w = 0; // P(i): corner i of the triangle list in mm
+    const [q, ox, oy, oz] = a.q, put = (k, lv, n, P, C, e, ex) => { const o = new Float32Array(n * 27); let w = 0; // P(i): corner i of the triangle list in mm
       for (let t = 0; t < n; t++) { const A = P(t * 3), B = P(t * 3 + 1), D = P(t * 3 + 2), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - A[0], vy = D[1] - A[1], vz = D[2] - A[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
         for (const p of [A, B, D]) { o[w++] = p[0] / 1000 - center[0]; o[w++] = p[1] / 1000 - center[1]; o[w++] = p[2] / 1000 - center[2]; o[w++] = x; o[w++] = y; o[w++] = z; o[w++] = C[0]; o[w++] = C[1]; o[w++] = C[2]; } }
-      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); AB.parts.push({ k, lv, b, n: n * 3, o, e: e && e.length ? e : [-1, 0] }); };
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); AB.parts.push({ k, lv, b, n: n * 3, o, ex, col: C, e: e && e.length ? e : [-1, 0] }); };
     for (const m of a.mesh) { const v = dec(m.v), I = dec(m.i), nv = v.length / 3, ok = I.every(i => i < nv); if (ok) put(m.k, m.lv, Math.floor(I.length / 3), i => { const j = I[i] * 3; return [ox + v[j] * q, oy + v[j + 1] * q, oz + v[j + 2] * q]; }, m.c, m.e); }
     for (const k of ['rad', 'vent']) a.levels.forEach((L, lv) => { const T = [], E = [];
       for (const d of a.devs) if (d.k === k && d.lv === lv) { E.push(d.el ?? -1, T.length / 3); const c = Math.cos(d.a), s = Math.sin(d.a), z = L.elev + d.z, C = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => [d.x + u * d.w / 2 * c - w * d.d / 2 * s, d.y + u * d.w / 2 * s + w * d.d / 2 * c]), at = (i, h) => [C[i][0], C[i][1], z + h * d.h];
         for (const f of [[at(0, 0), at(1, 0), at(1, 1), at(0, 1)], [at(1, 0), at(2, 0), at(2, 1), at(1, 1)], [at(2, 0), at(3, 0), at(3, 1), at(2, 1)], [at(3, 0), at(0, 0), at(0, 1), at(3, 1)], [at(0, 1), at(1, 1), at(2, 1), at(3, 1)], [at(3, 0), at(2, 0), at(1, 0), at(0, 0)]]) T.push(f[0], f[1], f[2], f[0], f[2], f[3]); }
       if (T.length) put(k, lv, T.length / 3, i => T[i], k === 'rad' ? [0.86, 0.3, 0.3] : [0.25, 0.6, 0.92], E); });
+    if (a.ex) for (const g of host.model().exMesh(a)) (put('ex', g.lv, g.T.length / 3, i => g.T[i], g.c, g.E, g.y), g.L.length && (AB.parts[AB.parts.length - 1].ln = upload(g.L.flatMap(q => [q[0] / 1000 - center[0], q[1] / 1000 - center[1], q[2] / 1000 - center[2], 0, 0, 1, ...g.c]))));
   }
   /** which parts are shown at the moment */
   function archSee(m) {
     const act = AB.a.levels.findIndex(l => l.id === m.floorId), top = SEC || m.showRoof || act < 0 ? 999 : act, over = !!SEC || m.showRoof;
-    return p => p.lv <= top && m.arSee(p.k) && (['roof', 'cover', 'beam'].includes(p.k) ? over : true) && (p.k === 'rad' ? m.lay('h_rad') : p.k === 'vent' ? m.lay('l_unit') : m.lay('a_wall') && !m.tga);
+    const ph = m.exPhase || 'n';
+    return p => p.ex ? p.lv <= top && m.exSee(p.ex) : p.lv <= top && !(ph === 'b' && p.k === 'furn') && !(ph !== 'n' && (p.k === 'rad' || p.k === 'vent')) && m.arSee(p.k) && (['roof', 'cover', 'beam'].includes(p.k) ? over : true) && (p.k === 'rad' ? m.lay('h_rad') : p.k === 'vent' ? m.lay('l_unit') : m.lay('a_wall') && !m.tga);
   }
   /** doors and windows the file does not hold, drawn into the openings of the walls (id 1e6 + number of the opening) */
   function archOpens(m) {
     if (!AB || (AB.ov === m.arOpenV && AB.oa === m.arch)) return; for (const p of AB.parts.filter(q => q.add)) gl.deleteBuffer(p.b); AB.parts = AB.parts.filter(q => !q.add); AB.ov = m.arOpenV; AB.oa = m.arch;
     AB.a.levels.forEach((L, lv) => { const G = { door: [[], []], window: [[], []], glass: [[], []] };
       const bx = (k, o, u0, u1, v0, v1, z0, z1, id) => { const C = Math.cos(o.a), S = Math.sin(o.a), p = (u, v, z) => [(o.x + u * C - v * S) / 1000 - center[0], (o.y + u * S + v * C) / 1000 - center[1], (L.elev + z) / 1000 - center[2]], q = [[p(u0, v0, z0), p(u1, v0, z0), p(u1, v0, z1), p(u0, v0, z1)], [p(u1, v0, z0), p(u1, v1, z0), p(u1, v1, z1), p(u1, v0, z1)], [p(u1, v1, z0), p(u0, v1, z0), p(u0, v1, z1), p(u1, v1, z1)], [p(u0, v1, z0), p(u0, v0, z0), p(u0, v0, z1), p(u0, v1, z1)], [p(u0, v0, z1), p(u1, v0, z1), p(u1, v1, z1), p(u0, v1, z1)], [p(u0, v1, z0), p(u1, v1, z0), p(u1, v0, z0), p(u0, v0, z0)]]; const [T, E] = G[k]; if (E[E.length - 2] !== id) E.push(id, T.length / 3); for (const f of q) T.push(f[0], f[1], f[2], f[0], f[2], f[3]); };
-      AB.a.openings.forEach((o, i) => { if (o.lv !== lv) return; const kd = m.arOpens[i], w = o.w / 2 - 4, id = 1e6 + i, z0 = o.sill + 4, z1 = o.head - 4, f = 60; if (kd === 'pass') return;
+      AB.a.openings.forEach((o, i) => { if (o.lv !== lv || (m.exPhase === 'b' && (!o.ext || m.exShut.has(i)))) return; const kd = m.arOpens[i], w = o.w / 2 - 4, id = 1e6 + i, z0 = o.sill + 4, z1 = o.head - 4, f = 60; if (kd === 'pass') return;
         if (kd === 'door' && !(o.ext && o.w > 1450)) { const n = o.w > 1450 ? 2 : 1; bx('door', o, -w, -w + f, -45, 45, z0, z1, id); bx('door', o, w - f, w, -45, 45, z0, z1, id); bx('door', o, -w, w, -45, 45, z1 - f, z1, id); for (let j = 0; j < n; j++) { const a = -w + f + j * (2 * w - 2 * f) / n + 5, b = -w + f + (j + 1) * (2 * w - 2 * f) / n - 5; bx('door', o, a, b, -20, 20, z0 + 8, z1 - f, id); const hx = n === 2 ? (j ? a + 60 : b - 60) : b - 70; bx('door', o, hx - 60, hx + 12, -65, 65, 1040, 1062, id); } return; }
         const n = Math.max(1, Math.round(o.w / 1100)); for (let j = 0; j <= n; j++) { const c = -w + f / 2 + j * (2 * w - f) / n; bx('window', o, c - f / 2, c + f / 2, -35, 35, z0, z1, id); } bx('window', o, -w, w, -35, 35, z0, z0 + f, id); bx('window', o, -w, w, -35, 35, z1 - f, z1, id); bx('glass', o, -w + f, w - f, -8, 8, z0 + f, z1 - f, id); });
       for (const [k, c] of [['door', [0.72, 0.55, 0.38]], ['window', [0.93, 0.94, 0.95]], ['glass', [0.55, 0.78, 0.92]]]) { const [T, E] = G[k]; if (!T.length) continue; const n = T.length / 3, o = new Float32Array(n * 27); let w = 0; for (let t = 0; t < n; t++) { const [A, B, D] = [T[t * 3], T[t * 3 + 1], T[t * 3 + 2]], u = [0, 1, 2].map(i => B[i] - A[i]), v = [0, 1, 2].map(i => D[i] - A[i]), N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...N) || 1; for (const p of [A, B, D]) { o.set(p, w); o.set(N.map(q => q / l), w + 3); o.set(c, w + 6); w += 9; } }
         const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); AB.parts.push({ k: k === 'glass' ? 'window' : k, glass: k === 'glass', add: true, lv, b, n: n * 3, o, e: E }); } });
   }
+  const exWall = (m, p) => { if (!m.exHid || p.ex || p.add) return null; if (p.hq !== m.exHid) { p.hq = m.exHid; p.hn = false; for (let i = 0; i < p.e.length; i += 2) if (m.exHid.has(p.e[i])) p.hn = true; } return p.hn ? m.exHid : null; }; // parts that were not there as built
   const eachEl = (p, f) => { for (let i = 0; i < p.e.length; i += 2) { const a = p.e[i + 1], b = i + 3 < p.e.length ? p.e[i + 3] : p.n / 3; if (b > a) f(p.e[i], a, b); } };
   /** even-odd filling of outlines [s1, z1, s2, z2, ...] with strips */
   function fillEO(S, quadOut) {
@@ -5634,8 +5640,8 @@ function View3D(canvas, host) {
       const d = secFrame(), tri = [], ln = [], bg = hex(m.COL['cv-bg']), dark = bg[0] + bg[1] + bg[2] < 1.5, N = [-d.nx, -d.ny, 0], ink = dark ? [1, 1, 1] : [0.08, 0.09, 0.1];
       const C = dark ? { wall: [0.8, 0.82, 0.86], column: [0.85, 0.52, 0.27], beam: [0.85, 0.52, 0.27], slab: [0.6, 0.64, 0.7], roof: [0.66, 0.7, 0.78], cover: [0.45, 0.6, 0.62], rad: [0.95, 0.35, 0.35], vent: [0.3, 0.65, 1] } : { wall: [0.3, 0.32, 0.36], column: [0.7, 0.38, 0.17], beam: [0.7, 0.38, 0.17], slab: [0.45, 0.47, 0.52], roof: [0.38, 0.41, 0.48], cover: [0.55, 0.7, 0.72], rad: [0.8, 0.2, 0.2], vent: [0.2, 0.5, 0.85] };
       const px = d.mx - d.nx * 0.004, py = d.my - d.ny * 0.004, at = (s, z) => [px + d.ux * s, py + d.uy * s, z], half = d.L / 2 + 0.6;
-      for (const p of AB.parts) if (see(p)) eachEl(p, (e, a, b) => { const S = [], o = p.o; for (let t = a; t < b; t++) { const j = t * 27, D = [0, 1, 2].map(q => d.nx * o[j + q * 9] + d.ny * o[j + q * 9 + 1] + d.w || 1e-7); if (D[0] > 0 === D[1] > 0 && D[1] > 0 === D[2] > 0) continue; for (const [g, h] of [[0, 1], [1, 2], [2, 0]]) if (D[g] > 0 !== D[h] > 0) { const u = D[g] / (D[g] - D[h]), P = [0, 1, 2].map(r => o[j + g * 9 + r] + (o[j + h * 9 + r] - o[j + g * 9 + r]) * u); S.push((P[0] - d.mx) * d.ux + (P[1] - d.my) * d.uy, P[2]); } }
-        if (S.length < 8) return; let lo = 1e9, hi = -1e9; for (let i = 0; i < S.length; i += 2) { lo = Math.min(lo, S[i]); hi = Math.max(hi, S[i]); } if (hi < -half || lo > half) return; const c = m.arSel && m.arSel.has(e) ? hex(m.COL.sel) : C[p.k] || (dark ? [0.55, 0.57, 0.6] : [0.6, 0.62, 0.65]), K = v => Math.max(-half, Math.min(half, v));
+      for (const p of AB.parts) if (see(p)) eachEl(p, (e, a, b) => { if (exWall(m, p) && m.exHid.has(e)) return; const S = [], o = p.o; for (let t = a; t < b; t++) { const j = t * 27, D = [0, 1, 2].map(q => d.nx * o[j + q * 9] + d.ny * o[j + q * 9 + 1] + d.w || 1e-7); if (D[0] > 0 === D[1] > 0 && D[1] > 0 === D[2] > 0) continue; for (const [g, h] of [[0, 1], [1, 2], [2, 0]]) if (D[g] > 0 !== D[h] > 0) { const u = D[g] / (D[g] - D[h]), P = [0, 1, 2].map(r => o[j + g * 9 + r] + (o[j + h * 9 + r] - o[j + g * 9 + r]) * u); S.push((P[0] - d.mx) * d.ux + (P[1] - d.my) * d.uy, P[2]); } }
+        if (S.length < 8) return; let lo = 1e9, hi = -1e9; for (let i = 0; i < S.length; i += 2) { lo = Math.min(lo, S[i]); hi = Math.max(hi, S[i]); } if (hi < -half || lo > half) return; const c = m.arSel && m.arSel.has(e) ? hex(m.COL.sel) : (p.ex && p.ex !== 'wall' && p.col) || C[p.ex || p.k] || (dark ? [0.55, 0.57, 0.6] : [0.6, 0.62, 0.65]), K = v => Math.max(-half, Math.min(half, v));
         fillEO(S, (a0, b0, z0, a1, b1, z1) => { const q = [at(K(a0), z0), at(K(b0), z0), at(K(b1), z1), at(K(a1), z1)]; for (const i of [0, 1, 2, 0, 2, 3]) v3(tri, q[i], N, c); }); for (let i = 0; i < S.length; i += 4) if (Math.abs(S[i]) <= half && Math.abs(S[i + 2]) <= half) { v3(ln, at(S[i], S[i + 1]), N, ink); v3(ln, at(S[i + 2], S[i + 3]), N, ink); } });
       const lc = hex(m.COL.accent || '#4a90ff'); for (const l of AB.a.levels) { const z = l.elev / 1000 - center[2]; v3(ln, at(-half - 2.5, z), N, lc); v3(ln, at(-half, z), N, lc); }
       AB.cap = upload(tri); AB.edge = upload(ln);
@@ -5649,25 +5655,25 @@ function View3D(canvas, host) {
   function archPick(sx, sy) {
     if (!AB || !VP) return null; const m = host.model(), see = archSee(m), I = inv4(VP); if (!I) return null;
     const un = z => { const x = sx / W * 2 - 1, y = 1 - sy / H * 2, o = [0, 1, 2, 3].map(i => I[i] * x + I[4 + i] * y + I[8 + i] * z + I[12 + i]); return [o[0] / o[3], o[1] / o[3], o[2] / o[3]]; }, A = un(-1), B = un(1), D = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], d = SEC ? secFrame() : null; let best = null, bt = 2;
-    for (const p of AB.parts) if (see(p)) { const o = p.o, n = p.n / 3; for (let t = 0; t < n; t++) { const j = t * 27, nx = o[j + 3], ny = o[j + 4], nz = o[j + 5], den = nx * D[0] + ny * D[1] + nz * D[2]; if (Math.abs(den) < 1e-9) continue; const u = (nx * (o[j] - A[0]) + ny * (o[j + 1] - A[1]) + nz * (o[j + 2] - A[2])) / den; if (u <= 0 || u >= bt) continue; const X = A[0] + D[0] * u, Y = A[1] + D[1] * u, Z = A[2] + D[2] * u; if (d) { const q = d.nx * X + d.ny * Y + d.w; if (q < 0 || q > SEC.depth / 1000) continue; }
+    for (const p of AB.parts) if (see(p)) { const o = p.o, n = p.n / 3, kw = exWall(m, p); let mk = null; if (kw) { mk = new Uint8Array(n); eachEl(p, (e, q, r) => { if (!kw.has(e)) mk.fill(1, q, r); }); } for (let t = 0; t < n; t++) { if (mk && !mk[t]) continue; const j = t * 27, nx = o[j + 3], ny = o[j + 4], nz = o[j + 5], den = nx * D[0] + ny * D[1] + nz * D[2]; if (Math.abs(den) < 1e-9) continue; const u = (nx * (o[j] - A[0]) + ny * (o[j + 1] - A[1]) + nz * (o[j + 2] - A[2])) / den; if (u <= 0 || u >= bt) continue; const X = A[0] + D[0] * u, Y = A[1] + D[1] * u, Z = A[2] + D[2] * u; if (d) { const q = d.nx * X + d.ny * Y + d.w; if (q < 0 || q > SEC.depth / 1000) continue; }
       let s = 0, ok = true; for (let g = 0; g < 3 && ok; g++) { const a = j + g * 9, b = j + (g + 1) % 3 * 9, ex = o[b] - o[a], ey = o[b + 1] - o[a + 1], ez = o[b + 2] - o[a + 2], fx = X - o[a], fy = Y - o[a + 1], fz = Z - o[a + 2], c = nx * (ey * fz - ez * fy) + ny * (ez * fx - ex * fz) + nz * (ex * fy - ey * fx); if (c < -1e-7) { if (s > 0) ok = false; s = -1; } else if (c > 1e-7) { if (s < 0) ok = false; s = 1; } } if (ok) { bt = u; best = [p, t]; } } }
     if (d) { // the cut face lies in front of everything behind it
       const den = d.nx * D[0] + d.ny * D[1], u = -(d.nx * A[0] + d.ny * A[1] + d.w) / den, s = (A[0] + D[0] * u - d.mx) * d.ux + (A[1] + D[1] * u - d.my) * d.uy, z = A[2] + D[2] * u; let hit = null;
-      for (const p of AB.parts) if (!hit && see(p)) eachEl(p, (e, a, b) => { if (hit != null) return; let c = false; const o = p.o; for (let t = a; t < b; t++) { const j = t * 27, Q = [0, 1, 2].map(q => d.nx * o[j + q * 9] + d.ny * o[j + q * 9 + 1] + d.w || 1e-7); if (Q[0] > 0 === Q[1] > 0 && Q[1] > 0 === Q[2] > 0) continue; const S = []; for (const [g, h] of [[0, 1], [1, 2], [2, 0]]) if (Q[g] > 0 !== Q[h] > 0) { const v = Q[g] / (Q[g] - Q[h]), P = [0, 1, 2].map(r => o[j + g * 9 + r] + (o[j + h * 9 + r] - o[j + g * 9 + r]) * v); S.push((P[0] - d.mx) * d.ux + (P[1] - d.my) * d.uy, P[2]); } if ((S[1] > z) !== (S[3] > z) && s < S[0] + (S[2] - S[0]) * (z - S[1]) / (S[3] - S[1])) c = !c; } if (c) hit = e; });
+      for (const p of AB.parts) if (!hit && see(p)) eachEl(p, (e, a, b) => { if (hit != null || (exWall(m, p) && m.exHid.has(e))) return; let c = false; const o = p.o; for (let t = a; t < b; t++) { const j = t * 27, Q = [0, 1, 2].map(q => d.nx * o[j + q * 9] + d.ny * o[j + q * 9 + 1] + d.w || 1e-7); if (Q[0] > 0 === Q[1] > 0 && Q[1] > 0 === Q[2] > 0) continue; const S = []; for (const [g, h] of [[0, 1], [1, 2], [2, 0]]) if (Q[g] > 0 !== Q[h] > 0) { const v = Q[g] / (Q[g] - Q[h]), P = [0, 1, 2].map(r => o[j + g * 9 + r] + (o[j + h * 9 + r] - o[j + g * 9 + r]) * v); S.push((P[0] - d.mx) * d.ux + (P[1] - d.my) * d.uy, P[2]); } if ((S[1] > z) !== (S[3] > z) && s < S[0] + (S[2] - S[0]) * (z - S[1]) / (S[3] - S[1])) c = !c; } if (c) hit = e; });
       if (hit != null && hit >= 0) return elRef(hit); }
     if (!best) return null; let e = -1; eachEl(best[0], (q, a, b) => { if (best[1] >= a && best[1] < b) e = q; }); return e >= 0 ? elRef(e) : null;
   }
-  const elRef = e => (e >= 1e6 ? { t: 'ao', id: e - 1e6 } : { t: 'ae', id: e });
+  const elRef = e => (e >= 2e6 ? { t: 'ax', id: e - 2e6 } : e >= 1e6 ? { t: 'ao', id: e - 1e6 } : { t: 'ae', id: e });
   /** outline of the part under the pointer */
   function archHover(s) {
     const id = s ? s.t + s.id : null; if (!AB || AB.hid === id) return; AB.hid = id; if (AB.hov) { gl.deleteBuffer(AB.hov.b); AB.hov = null; }
-    if (s) { const e0 = s.t === 'ao' ? 1e6 + s.id : s.id, tri = [], c = hex(host.model().COL.sel); for (const p of AB.parts) eachEl(p, (e, a, b) => { if (e !== e0) return; for (let i = a * 3; i < b * 3; i++) { const j = i * 9; tri.push(p.o[j], p.o[j + 1], p.o[j + 2], p.o[j + 3], p.o[j + 4], p.o[j + 5], c[0], c[1], c[2]); } }); if (tri.length) AB.hov = upload(tri); } render();
+    if (s) { const e0 = s.t === 'ax' ? 2e6 + s.id : s.t === 'ao' ? 1e6 + s.id : s.id, tri = [], c = hex(host.model().COL.sel); for (const p of AB.parts) eachEl(p, (e, a, b) => { if (e !== e0) return; for (let i = a * 3; i < b * 3; i++) { const j = i * 9; tri.push(p.o[j], p.o[j + 1], p.o[j + 2], p.o[j + 3], p.o[j + 4], p.o[j + 5], c[0], c[1], c[2]); } }); if (tri.length) AB.hov = upload(tri); } render();
   }
   function inv4(m) { const a = [...m], o = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; for (let c = 0; c < 4; c++) { let p = c; for (let r = c; r < 4; r++) if (Math.abs(a[r * 4 + c]) > Math.abs(a[p * 4 + c])) p = r; if (Math.abs(a[p * 4 + c]) < 1e-14) return null; for (let k = 0; k < 4; k++) { [a[c * 4 + k], a[p * 4 + k]] = [a[p * 4 + k], a[c * 4 + k]]; [o[c * 4 + k], o[p * 4 + k]] = [o[p * 4 + k], o[c * 4 + k]]; } const f = a[c * 4 + c]; for (let k = 0; k < 4; k++) { a[c * 4 + k] /= f; o[c * 4 + k] /= f; } for (let r = 0; r < 4; r++) if (r !== c) { const g = a[r * 4 + c]; for (let k = 0; k < 4; k++) { a[r * 4 + k] -= g * a[c * 4 + k]; o[r * 4 + k] -= g * o[c * 4 + k]; } } } return o; }
   function archDraw(m) {
     if (!AB) return; const see = archSee(m), X = m.xray && !SEC; if (SEC) gl.uniform4f(U.uVD, 0, 0, 0, 0);
-    for (const pass of [0, 1]) for (const p of AB.parts) { const dev = p.k === 'rad' || p.k === 'vent', soft = !!((X && !dev) || p.glass); if (!see(p) || (pass === 1) !== soft) continue; bind(p); gl.depthMask(!soft); gl.uniform1f(U.uA, p.glass ? (X ? 0.1 : 0.38) : soft ? 0.13 : 1); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, p.n); }
-    gl.depthMask(true); gl.uniform1f(U.uFlat, 1); gl.uniform1f(U.uA, 1);
+    for (const pass of [0, 1]) for (const p of AB.parts) { const dev = p.k === 'rad' || p.k === 'vent' || (p.ex && p.ex !== 'wall'), soft = !!((X && !dev) || p.glass); if (!see(p) || (pass === 1) !== soft) continue; const kw = exWall(m, p); bind(p); gl.depthMask(!soft); gl.uniform1f(U.uA, p.glass ? (X ? 0.1 : 0.38) : soft ? 0.13 : 1); gl.uniform1f(U.uFlat, 0); if (!kw) gl.drawArrays(gl.TRIANGLES, 0, p.n); else eachEl(p, (e, a, b) => { if (!kw.has(e)) gl.drawArrays(gl.TRIANGLES, a * 3, (b - a) * 3); }); }
+    gl.depthMask(true); gl.uniform1f(U.uFlat, 1); gl.uniform1f(U.uA, 1); for (const p of AB.parts) if (p.ln && see(p)) { bind(p.ln); gl.drawArrays(gl.LINES, 0, p.ln.n); }
     if (AB.mark && !SEC) { gl.uniform1f(U.uFlat, 0); if (X) gl.disable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -2); bind(AB.mark); gl.drawArrays(gl.TRIANGLES, 0, AB.mark.n); gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.DEPTH_TEST); gl.uniform1f(U.uFlat, 1); }
     if (AB.hov) { gl.uniform1f(U.uFlat, 0); gl.uniform1f(U.uA, 0.45); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-3, -3); bind(AB.hov); gl.drawArrays(gl.TRIANGLES, 0, AB.hov.n); gl.disable(gl.POLYGON_OFFSET_FILL); gl.uniform1f(U.uFlat, 1); gl.uniform1f(U.uA, 1); }
     if (SEC) { gl.uniform4f(U.uC1, 0, 0, 0, 1); if (AB.cap) { bind(AB.cap); gl.drawArrays(gl.TRIANGLES, 0, AB.cap.n); } if (AB.edge) { gl.depthFunc(gl.LEQUAL); bind(AB.edge); gl.drawArrays(gl.LINES, 0, AB.edge.n); gl.depthFunc(gl.LESS); } const d = secFrame(); gl.uniform4f(U.uC1, d.nx, d.ny, 0, d.w); gl.uniform4f(U.uVD, d.nx, d.ny, 0, 1); }
@@ -6292,7 +6298,7 @@ function View3D(canvas, host) {
   let hvT = 0, hvP = null; canvas.addEventListener('pointerleave', () => { hvP = null; archHover(null); canvas.classList.remove('hit'); if (host.hover) host.hover(null); });
   canvas.addEventListener('pointermove', e => {
     const p = pos(e); if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, p);
-    if (!g && e.pointerType !== 'touch') { hvP = p; if (!hvT) hvT = setTimeout(() => { hvT = 0; if (!hvP || g) return; const s = pick(hvP[0], hvP[1]), a = s && (s.t === 'ae' || s.t === 'ao') ? s : null; archHover(a); canvas.classList.toggle('hit', !!s); if (host.hover) host.hover(a, hvP[0], hvP[1]); }, 45); }
+    if (!g && e.pointerType !== 'touch') { hvP = p; if (!hvT) hvT = setTimeout(() => { hvT = 0; if (!hvP || g) return; const s = pick(hvP[0], hvP[1]), a = s && (s.t === 'ae' || s.t === 'ao' || s.t === 'ax') ? s : null; archHover(a); canvas.classList.toggle('hit', !!s); if (host.hover) host.hover(a, hvP[0], hvP[1]); }, 45); }
     canvas.classList.toggle('mv', !!(g && g.moved)); if (g && g.moved && host.hover) host.hover(null);
     if (!g) return;
     if (g.t === 'pinch') {
@@ -6988,27 +6994,31 @@ const LAYERS = [
   ['lu', '#3fa0e8', ['l_duct', 'l_term', 'l_unit']],
   ['el', '#d4a017', ['e_cable', 'e_dev', 'e_board', 'e_earth']],
   ['bs', '#d93b30', ['b_route', 'b_rwm', 'b_rwmc', 'b_fw']],
+  ['ex', '#a0643c', ['x_heat', 'x_rad', 'x_vent', 'x_dev', 'x_water', 'x_waste', 'x_ground', 'x_um']],
   ['site', '#6e8b3d', ['s_plot', 's_sewer', 's_util']],
   ['gen', '#7d8590', ['g_fit', 'g_sup', 'g_text']],
 ];
 const LGROUP = {}; for (const [g, , subs] of LAYERS) for (const k of subs) LGROUP[k] = g;
-const LAYER_OFF = new Set(['b_rwmc']); // sub-layers that start switched off (monitored areas of the detectors)
+const LAYER_OFF = new Set(['b_rwmc', 'x_ground']); // sub-layers that start switched off (monitored areas of the detectors)
 const subOn = k => (LAYER_OFF.has(k) ? !!(opts.ly && opts.ly[k] === true) : !opts.ly || opts.ly[k] !== false);
 const layerOn = k => { const g = LGROUP[k] || k; if (opts.layers && opts.layers[g] === false) return false; return !LGROUP[k] || subOn(k); };
 const segLayer = s => (s.sys === 'vl' || s.sys === 'rl' ? 'h_pipe' : s.sys === 'ww' ? (s.under ? 'd_ground' : 'd_pipe') : s.sys === 'rw' ? 'd_rain' : s.sys === 'el' ? 'e_cable' : s.sys === 'pe' ? 'e_earth' : LAYER_OF[s.sys] === 'lu' ? 'l_duct' : 't_pipe');
 const eqLayer = k => ({ unit: 'l_unit', zul: 'l_term', abl: 'l_term', grille: 'l_term', vshaft: 'l_duct', gen: 'h_plant', buffer: 'h_plant', mag: 'h_plant', outdoor: 'h_plant', rad: 'h_rad', store: 't_plant', meter: 't_plant', entry: 't_plant', shaft: 't_pipe', board: 'e_board', pit: 'd_ground', exit: 'd_ground' })[k] || 'h_plant';
+const LYCOL = { x_heat: '#d42a3c', x_rad: '#c8323f', x_vent: '#3f9fe8', x_dev: '#4a5fd0', x_water: '#2e9e4f', x_waste: '#96562a', x_ground: '#6b4a2a', x_um: '#e0a800' };
 let lyOpen = null;
 function saveLayers() { LS.set('otga_opts', JSON.stringify(opts)); P.layers = { g: Object.assign({}, opts.layers), s: Object.assign({}, opts.ly || {}) }; scheduleSave(); render(); if (V3) V3.invalidate(); }
 function renderSysSw() {
   const el = $('#sysSw'); if (!el) return;
-  if (!P.building.rooms.length) { el.innerHTML = ''; return; }
+  const xx = exOf(), only = !P.building.rooms.length; if (only && !xx) { el.innerHTML = ''; return; }
   const coll = opts.lyColl ?? isNarrow();
   el.classList.toggle('coll', !!coll);
-  let h = `<div class="lyh"><b data-lcoll="1">${coll ? '▸' : '▾'} ${esc(t('ly_title'))}</b><button data-lall="1" title="${esc(t('ly_all'))}">${esc(t('ly_all'))}</button><button data-lall="0" title="${esc(t('ly_none'))}">${esc(t('ly_none'))}</button></div>`;
+  let h = xx ? `<div class="lph">${['b', 'u', 'n'].map(k => `<button data-xph="${k}" class="${exPhase() === k ? 'on' : ''}" title="${esc(t('ex_ph_' + k + '_n'))}">${esc(t('ex_ph_' + k))}</button>`).join('')}</div>` : '';
+  h += `<div class="lyh"><b data-lcoll="1">${coll ? '▸' : '▾'} ${esc(t('ly_title'))}</b><button data-lall="1" title="${esc(t('ly_all'))}">${esc(t('ly_all'))}</button><button data-lall="0" title="${esc(t('ly_none'))}">${esc(t('ly_none'))}</button></div>`;
   for (const [g, c, subs] of LAYERS) {
-    const on = layerOn(g), open = lyOpen === g;
+    if ((g === 'ex' && !xx) || (only && !['ex', 'arch'].includes(g))) continue;
+    const on = layerOn(g), open = lyOpen === g || (only && g === 'ex' && lyOpen !== '-');
     h += `<div class="lyg"><button data-lg="${g}" class="${on ? 'on' : ''}" title="${esc(t('ly_' + g))}"><i style="color:${c};background:${on ? c : 'transparent'}"></i><span>${esc(t('ly_' + g))}</span></button><button class="lyx" data-lx="${g}" aria-label="${esc(t('ly_sub'))}">${open ? '▾' : '▸'}</button></div>`;
-    if (open) for (const k of subs) { const so = subOn(k); h += `<button class="lys ${so ? 'on' : ''}" data-ly="${k}"><i style="color:${c};background:${so ? c : 'transparent'}"></i><span>${esc(t('ly_' + k))}</span></button>`; }
+    if (open) for (const k of subs) { const so = subOn(k), c = LYCOL[k] || LAYERS.find(q => q[0] === g)[1]; h += `<button class="lys ${so ? 'on' : ''}" data-ly="${k}"><i style="color:${c};background:${so ? c : 'transparent'}"></i><span>${esc(t('ly_' + k))}</span></button>`; }
   }
   el.innerHTML = h;
 }
@@ -7016,7 +7026,8 @@ $('#sysSw').addEventListener('click', e => {
   if (e.target.closest('[data-lcoll]')) { opts.lyColl = !(opts.lyColl ?? isNarrow()); LS.set('otga_opts', JSON.stringify(opts)); renderSysSw(); return; }
   const b = e.target.closest('button'); if (!b) return;
   opts.layers = Object.assign({}, opts.layers || {}); opts.ly = Object.assign({}, opts.ly || {});
-  if (b.dataset.lx) { lyOpen = lyOpen === b.dataset.lx ? null : b.dataset.lx; renderSysSw(); return; }
+  if (b.dataset.xph) { setPhase(b.dataset.xph); return; }
+  if (b.dataset.lx) { lyOpen = lyOpen === b.dataset.lx || (lyOpen == null && b.dataset.lx === 'ex' && !P.building.rooms.length) ? '-' : b.dataset.lx; renderSysSw(); return; }
   if (b.dataset.lall) { const v = b.dataset.lall === '1'; for (const [g, , subs] of LAYERS) { opts.layers[g] = v; for (const k of subs) opts.ly[k] = true; } }
   else if (b.dataset.lg) opts.layers[b.dataset.lg] = !layerOn(b.dataset.lg);
   else if (b.dataset.ly) { const k = b.dataset.ly; opts.ly[k] = !subOn(k); if (opts.ly[k]) opts.layers[LGROUP[k]] = true; }
@@ -8248,7 +8259,7 @@ function onHover(sx, sy) {
 }
 /** name of the part next to the pointer */
 function tipShow(s, el, x, y) {
-  const T = $('#tip'), a = arch(); let tx = ''; if (s && a) { if (s.t === 'ae' && a.els[s.id]) { const e = a.els[s.id]; tx = `${t('ac_' + e.k)}: ${e.n}`; } else if (s.t === 'ao') tx = `${t('ao_' + archOpen(s.id))} ${fmt(a.openings[s.id].w)} × ${fmt(a.openings[s.id].head - a.openings[s.id].sill)}`; else if (s.t === 'ar') { const r = archRoom(s.id); if (r) tx = `${r.no} ${r.name}`; } }
+  const T = $('#tip'), a = arch(); let tx = ''; if (s && a) { if (s.t === 'ae' && a.els[s.id]) { const e = a.els[s.id]; tx = `${t('ac_' + e.k)}: ${e.n}`; } else if (s.t === 'ao') tx = `${t('ao_' + archOpen(s.id))} ${fmt(a.openings[s.id].w)} × ${fmt(a.openings[s.id].head - a.openings[s.id].sill)}`; else if (s.t === 'ar') { const r = archRoom(s.id); if (r) tx = `${r.no} ${r.name}`; } else if (s.t === 'ax') tx = exTip(s.id); }
   if (!tx) { T.hidden = true; return; } const r = el.getBoundingClientRect(), q = stage.getBoundingClientRect(); T.textContent = tx; T.hidden = false; T.style.left = Math.max(4, Math.min(q.width - T.offsetWidth - 6, r.left - q.left + x + 16)) + 'px'; T.style.top = Math.min(q.height - 30, r.top - q.top + y + 18) + 'px';
 }
 cv.addEventListener('pointerdown', e => {
@@ -9019,6 +9030,7 @@ function sanitizeArch(a) {
     openings: (a.openings || []).map(o => ({ k: o.k === 'door' ? 'door' : 'window', lv: L(o.lv), ext: !!o.ext, r: (o.r || []).slice(0, 2).map(q => (q == null ? null : S(q, 20))), x: num(o.x), y: num(o.y), w: num(o.w), d: num(o.d), a: num(o.a), sill: num(o.sill), head: num(o.head) })),
     els: (Array.isArray(a.els) ? a.els : []).map(e => ({ k: S(e.k, 12), f: S(e.f, 80), n: S(e.n, 120), t: S(e.t, 20), g: S(e.g, 30), m: S(e.m, 120), lv: L(e.lv), s: [0, 1, 2].map(i => num(e.s && e.s[i])), z: [0, 1].map(i => num(e.z && e.z[i])), c: [0, 1].map(i => num(e.c && e.c[i])), p: Object.fromEntries(Object.entries(e.p && typeof e.p === 'object' ? e.p : {}).slice(0, 14).map(([k, v]) => [S(k, 40), typeof v === 'number' ? v : S(v, 80)])) })),
     devs: (a.devs || []).map(d => ({ el: Number.isInteger(d.el) ? d.el : -1, k: d.k === 'vent' ? 'vent' : 'rad', name: S(d.name), lv: L(d.lv), x: num(d.x), y: num(d.y), z: num(d.z), w: num(d.w), d: num(d.d), h: num(d.h), a: num(d.a), room: d.room ? S(d.room, 20) : null })),
+    ...(a.ex ? { ex: sanitizeEx(a.ex) } : {}),
     mesh: a.mesh.filter(m => typeof m.v === 'string' && typeof m.i === 'string').map(m => ({ k: S(m.k, 12), lv: L(m.lv), c: [0, 1, 2, 3].map(i => clamp(num(m.c && m.c[i], 0.8), 0, 1)), v: m.v, i: m.i, e: nums(m.e) })) };
 }
 const sanitizeArchRef = r => (r && typeof r.id === 'string' && r.id ? { id: r.id.slice(0, 60), ...(r.heat && typeof r.heat === 'object' ? { heat: Object.fromEntries(Object.entries(r.heat).filter(([k, v]) => (HEAT_IN.includes(k) && Number.isFinite(v)) || (k === 'model' && typeof v === 'boolean'))) } : {}), ...(r.open && typeof r.open === 'object' ? { open: Object.fromEntries(Object.entries(r.open).slice(0, 5000).filter(([, v]) => AR_OPEN.includes(v))) } : {}), rooms: Object.fromEntries(Object.entries(r.rooms && typeof r.rooms === 'object' ? r.rooms : {}).slice(0, 5000).map(([k, v]) => [k.slice(0, 20), { ...(v.name != null ? { name: String(v.name).slice(0, 60) } : {}), ...(USES.includes(v.use) ? { use: v.use } : {}), ...(Number.isFinite(v.pers) ? { pers: clamp(v.pers, 0, 5000) } : {}), ...(Number.isFinite(v.ti) ? { ti: clamp(v.ti, 5, 35) } : {}) }])) } : null);
@@ -9062,25 +9074,26 @@ function drawArch() {
   const a = arch(), k = archLv(); if (!a || k < 0 || !layerOn('a_wall')) return;
   const L = archPath(a)[k], RS = archRooms().filter(r => r.lv === k), by = Object.fromEntries(RS.map(r => [r.id, r])), px = 1 / view.scale;
   ctx.save(); ctx.setTransform(DPR * view.scale, 0, 0, -DPR * view.scale, DPR * (W / 2 - view.cx * view.scale), DPR * (H / 2 + view.cy * view.scale));
-  for (const [id, p] of L.rooms) { const on = sel && sel.t === 'ar' && sel.id === id; ctx.globalAlpha = on ? 0.45 : 0.16; ctx.fillStyle = on ? COL.sel : ARCH_COL[by[id].use] || '#9fb3c8'; ctx.fill(p); }
-  ctx.globalAlpha = 0.55; ctx.lineWidth = px; ctx.strokeStyle = COL.sub; if (arSee('furn')) ctx.stroke(L.furn); if (arSee('stair')) ctx.stroke(L.stair);
-  if (arSee('wall')) { ctx.globalAlpha = 0.72; ctx.fillStyle = COL.ink; ctx.fill(L.wall); ctx.globalAlpha = 1; ctx.lineWidth = 1.2 * px; ctx.strokeStyle = COL.ink; ctx.stroke(L.wall); } ctx.globalAlpha = 1;
+  const bst = exPhase() === 'b', kp = exHid(), shut = exShut(); if (bst) { const q = new Path2D(); a.levels[k].wall.forEach((w, i) => { if (kp.has(a.levels[k].wallE[i])) return; q.moveTo(w[0], w[1]); for (let j = 2; j < w.length; j += 2) q.lineTo(w[j], w[j + 1]); q.closePath(); }); L.wallB = q; }
+  if (!bst) for (const [id, p] of L.rooms) { const on = sel && sel.t === 'ar' && sel.id === id; ctx.globalAlpha = on ? 0.45 : 0.16; ctx.fillStyle = on ? COL.sel : ARCH_COL[by[id].use] || '#9fb3c8'; ctx.fill(p); }
+  ctx.globalAlpha = 0.55; ctx.lineWidth = px; ctx.strokeStyle = COL.sub; if (arSee('furn') && !bst) ctx.stroke(L.furn); if (arSee('stair')) { if (!bst) ctx.stroke(L.stair); else { const l = a.levels[k]; ctx.beginPath(); l.stair.forEach((q, i) => { if (kp.has(l.stairE[i])) return; ctx.moveTo(q[0], q[1]); for (let j = 2; j < q.length; j += 2) ctx.lineTo(q[j], q[j + 1]); }); ctx.stroke(); } }
+  if (arSee('wall')) { ctx.globalAlpha = 0.72; ctx.fillStyle = COL.ink; ctx.fill(bst ? L.wallB : L.wall); ctx.globalAlpha = 1; ctx.lineWidth = 1.2 * px; ctx.strokeStyle = COL.ink; ctx.stroke(bst ? L.wallB : L.wall); } ctx.globalAlpha = 1;
   if (arSee('column')) { ctx.fillStyle = '#b5622b'; ctx.fill(L.col); }
   // openings: glass line in outside walls, clear width in inside walls
-  a.openings.forEach((o, i) => { if (o.lv !== k) return; const kd = archOpen(i), C = Math.cos(o.a), S = Math.sin(o.a), at = (u, v) => [o.x + u * C - v * S, o.y + u * S + v * C]; ctx.strokeStyle = o.ext ? '#2f80c2' : COL.ink;
+  a.openings.forEach((o, i) => { if (o.lv !== k || (bst && (!o.ext || shut.has(i)))) return; const kd = archOpen(i), C = Math.cos(o.a), S = Math.sin(o.a), at = (u, v) => [o.x + u * C - v * S, o.y + u * S + v * C]; ctx.strokeStyle = o.ext ? '#2f80c2' : COL.ink;
     if (kd === 'win') { if (!arSee('window')) return; for (const v of [-0.12, 0.12]) { ctx.beginPath(); ctx.moveTo(...at(-o.w / 2, o.d * v)); ctx.lineTo(...at(o.w / 2, o.d * v)); ctx.lineWidth = 1.4 * px; ctx.stroke(); } return; }
     if (kd === 'pass') { ctx.beginPath(); ctx.moveTo(...at(-o.w / 2, 0)); ctx.lineTo(...at(o.w / 2, 0)); ctx.lineWidth = px; ctx.setLineDash([4 * px, 3 * px]); ctx.stroke(); ctx.setLineDash([]); return; }
     if (!arSee('door')) return; // leaf and swing
     for (const f of archLeaves(o, i)) { const h = f.hinge, e = f.side, r = f.w; ctx.beginPath(); ctx.moveTo(...at(h, e * o.d / 2)); ctx.lineTo(...at(h, e * (o.d / 2 + r))); ctx.lineWidth = 2.4 * px; ctx.stroke(); ctx.beginPath(); for (let q = 0; q <= 14; q++) { const w = q / 14 * Math.PI / 2, p = at(h + f.dir * r * Math.sin(w), e * (o.d / 2 + r * Math.cos(w))); q ? ctx.lineTo(...p) : ctx.moveTo(...p); } ctx.lineWidth = 0.8 * px; ctx.stroke(); } });
   ctx.setLineDash([]); ctx.lineWidth = 1.2 * px;
-  for (const d of a.devs) if (d.lv === k && arSee(d.k) && layerOn(d.k === 'rad' ? 'h_rad' : 'l_unit')) { const C = Math.cos(d.a), S = Math.sin(d.a), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [d.x + u * d.w / 2 * C - v * d.d / 2 * S, d.y + u * d.w / 2 * S + v * d.d / 2 * C]); ctx.beginPath(); q.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fillStyle = d.k === 'rad' ? '#d42a3c' : '#3fa0e8'; ctx.globalAlpha = 0.85; ctx.fill(); if (d.k === 'vent') { ctx.moveTo(...q[0]); ctx.lineTo(...q[2]); ctx.moveTo(...q[1]); ctx.lineTo(...q[3]); } ctx.strokeStyle = COL.ink; ctx.stroke(); ctx.globalAlpha = 1; }
+  if (exPhase() === 'n') for (const d of a.devs) if (d.lv === k && arSee(d.k) && layerOn(d.k === 'rad' ? 'h_rad' : 'l_unit')) { const C = Math.cos(d.a), S = Math.sin(d.a), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [d.x + u * d.w / 2 * C - v * d.d / 2 * S, d.y + u * d.w / 2 * S + v * d.d / 2 * C]); ctx.beginPath(); q.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fillStyle = d.k === 'rad' ? '#d42a3c' : '#3fa0e8'; ctx.globalAlpha = 0.85; ctx.fill(); if (d.k === 'vent') { ctx.moveTo(...q[0]); ctx.lineTo(...q[2]); ctx.moveTo(...q[1]); ctx.lineTo(...q[3]); } ctx.strokeStyle = COL.ink; ctx.stroke(); ctx.globalAlpha = 1; }
   // the selected part or all parts of the selected type
   const on = arSelSet(); if (on) { const l = a.levels[k]; ctx.fillStyle = COL.sel; ctx.strokeStyle = COL.sel; ctx.lineWidth = 3 * px;
     for (const c of ['wall', 'col', 'furn', 'stair']) { const p = new Path2D(); let n = 0; (l[c + 'E'] || []).forEach((e, i) => { if (!on.has(e)) return; const q = l[c][i]; n++; p.moveTo(q[0], q[1]); for (let j = 2; j < q.length; j += 2) p.lineTo(q[j], q[j + 1]); }); if (n) { if (c !== 'stair') ctx.fill(p); ctx.stroke(p); } }
     for (const d of a.devs) if (d.lv === k && on.has(d.el)) { ctx.beginPath(); devRing(d).forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
   if (sel && sel.t === 'ao' && a.openings[sel.id] && a.openings[sel.id].lv === k) { const o = a.openings[sel.id], C = Math.cos(o.a) * o.w / 2, S = Math.sin(o.a) * o.w / 2; ctx.beginPath(); ctx.moveTo(o.x - C, o.y - S); ctx.lineTo(o.x + C, o.y + S); ctx.lineWidth = Math.max(6 * px, o.d * 0.6); ctx.strokeStyle = COL.sel; ctx.globalAlpha = 0.8; ctx.stroke(); }
-  ctx.restore();
-  if (opts.labels && layerOn('a_stamp')) for (const r of RS) { const [x, y] = w2s(r.x, r.y), s = Math.sqrt(r.A) * 1000 * view.scale; if (s < 34 || x < -60 || y < -40 || x > W + 60 || y > H + 40) continue; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const big = s > 78;
+  drawExist(); ctx.restore(); drawExistText();
+  if (opts.labels && layerOn('a_stamp') && !bst) for (const r of RS) { const [x, y] = w2s(r.x, r.y), s = Math.sqrt(r.A) * 1000 * view.scale; if (s < 34 || x < -60 || y < -40 || x > W + 60 || y > H + 40) continue; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const big = s > 78;
     htext(r.no, x, y - (big ? 14 : 0), COL.ink, `700 ${big ? 12 : 10}px ${FONT}`, 'force'); if (big) { htext(s > 110 ? `${r.name}${r.sure || (P.arch.rooms[r.id] || {}).name ? '' : ' ?'}` : `${fmt(r.A, 1)} m²`, x, y + 1, COL.ink, `11px ${FONT}`); if (s > 110) htext(`${fmt(r.A, 1)} m²${r.q ? ` · ${fmt(r.q)} m³/h` : ''}`, x, y + 15, COL.sub, `11px ${FONT}`); } }
 }
 const AR_OPEN = ['door', 'pass', 'win'];
@@ -9092,13 +9105,13 @@ const devRing = d => { const C = Math.cos(d.a), S = Math.sin(d.a); return [[-1, 
 const inRing = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
 /** the part under the pointer: devices, columns, openings, walls, furniture, stairs; the room comes last */
 function hitArch(sx, sy) {
-  const a = arch(), k = archLv(); if (!a || k < 0) return null; const [x, y] = s2w(sx, sy), l = a.levels[k], tol = 5 / view.scale;
+  const a = arch(), k = archLv(); if (!a || k < 0) return null; const [x, y] = s2w(sx, sy), l = a.levels[k], tol = 5 / view.scale, bst = exPhase() === 'b', kp = exHid(), ax = hitExist(x, y, k); if (ax) return ax;
   if (a.els.length) {
-    for (const d of a.devs) if (d.lv === k && d.el >= 0 && arSee(d.k)) { const C = Math.cos(d.a), S = Math.sin(d.a), u = (x - d.x) * C + (y - d.y) * S, v = -(x - d.x) * S + (y - d.y) * C; if (Math.abs(u) < d.w / 2 + tol / 2 && Math.abs(v) < d.d / 2 + tol) return { t: 'ae', id: d.el }; }
-    for (const c of ['col', 'wall']) if (arSee(c === 'col' ? 'column' : c)) { if (c === 'wall') { const i = a.openings.findIndex(o => { if (o.lv !== k) return false; const C = Math.cos(o.a), S = Math.sin(o.a); return Math.abs((x - o.x) * C + (y - o.y) * S) < o.w / 2 && Math.abs(-(x - o.x) * S + (y - o.y) * C) < Math.max(o.d / 2, tol); }); if (i >= 0) return { t: 'ao', id: i }; } for (let i = 0; i < l[c].length; i++) if (l[c + 'E'][i] != null && inRing(l[c][i], x, y)) return { t: 'ae', id: l[c + 'E'][i] }; }
-    if (arSee('furn')) for (let i = 0; i < l.furn.length; i++) { const q = l.furn[i]; for (let j = 0; j + 3 < q.length; j += 2) { const dx = q[j + 2] - q[j], dy = q[j + 3] - q[j + 1], L2 = dx * dx + dy * dy || 1, u = clamp(((x - q[j]) * dx + (y - q[j + 1]) * dy) / L2, 0, 1); if (Math.hypot(x - q[j] - u * dx, y - q[j + 1] - u * dy) < tol) return { t: 'ae', id: l.furnE[i] }; } }
+    if (exPhase() === 'n') for (const d of a.devs) if (d.lv === k && d.el >= 0 && arSee(d.k)) { const C = Math.cos(d.a), S = Math.sin(d.a), u = (x - d.x) * C + (y - d.y) * S, v = -(x - d.x) * S + (y - d.y) * C; if (Math.abs(u) < d.w / 2 + tol / 2 && Math.abs(v) < d.d / 2 + tol) return { t: 'ae', id: d.el }; }
+    for (const c of ['col', 'wall']) if (arSee(c === 'col' ? 'column' : c)) { if (c === 'wall') { const i = a.openings.findIndex((o, i) => { if (o.lv !== k || (bst && (!o.ext || exShut().has(i)))) return false; const C = Math.cos(o.a), S = Math.sin(o.a); return Math.abs((x - o.x) * C + (y - o.y) * S) < o.w / 2 && Math.abs(-(x - o.x) * S + (y - o.y) * C) < Math.max(o.d / 2, tol); }); if (i >= 0) return { t: 'ao', id: i }; } for (let i = 0; i < l[c].length; i++) if (l[c + 'E'][i] != null && (!bst || !kp.has(l[c + 'E'][i])) && inRing(l[c][i], x, y)) return { t: 'ae', id: l[c + 'E'][i] }; }
+    if (arSee('furn') && !bst) for (let i = 0; i < l.furn.length; i++) { const q = l.furn[i]; for (let j = 0; j + 3 < q.length; j += 2) { const dx = q[j + 2] - q[j], dy = q[j + 3] - q[j + 1], L2 = dx * dx + dy * dy || 1, u = clamp(((x - q[j]) * dx + (y - q[j + 1]) * dy) / L2, 0, 1); if (Math.hypot(x - q[j] - u * dx, y - q[j + 1] - u * dy) < tol) return { t: 'ae', id: l.furnE[i] }; } }
   }
-  const r = hitArchRoom(k, x, y); return r ? { t: 'ar', id: r } : null;
+  const r = bst ? null : hitArchRoom(k, x, y); return r ? { t: 'ar', id: r } : null;
 }
 function hitArchRoom(k, x, y) {
   const a = arch();
@@ -9122,6 +9135,7 @@ function paneArch() {
   let h = `<h3>${esc(t('ar_title'))}</h3>` + ro(t('u_file'), a.file) + ro(t('ar_state'), [a.date, a.schema].filter(Boolean).join(' · ')) + ro(t('ar_rooms'), `${R.length} · ${fmt(s(r => r.A))} m²`) + ro(t('ar_ops'), `${a.openings.filter(o => o.k === 'door').length} / ${a.openings.filter(o => o.k === 'window').length}`) + ro(t('ar_devs'), `${a.devs.filter(d => d.k === 'rad').length} / ${a.devs.filter(d => d.k === 'vent').length}`);
   h += ro(t('sy_zul'), `${fmt(s(r => (r.wet ? 0 : r.q)))} m³/h`) + ro(t('ar_heat'), `${fmt(s(r => r.heat) / 1000, 1)} kW`) + ro(t('ar_unsure'), fmt(R.filter(r => !r.sure).length), R.some(r => !r.sure) ? 'w' : '');
   h += ro(t('ar_zero'), `${fmt(a.T.z0, 2)} m`) + ro(t('ar_rot'), `${fmt(a.T.rot, 2)}°`);
+  h += paneExSum();
   h += `<h3>${esc(t('ar_place'))}</h3>` + ro(t('ar_addr'), P.info.address || '–') + fIn(t('si_north'), 'si.north', P.building.site.north || 0, '°') + `<p class="note">${esc(t('ar_north_note'))}${a.latlon && Math.abs(a.latlon[0] - 42.4) < 0.3 && Math.abs(a.latlon[1] + 71.2) < 0.4 ? ' ' + esc(t('ar_boston')) : ''}</p>` + (P.info.address ? `<div class="btnrow"><a class="btn" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://www.openstreetmap.org/search?query=${encodeURIComponent(P.info.address)}">${esc(t('ar_map'))}</a></div>` : '');
   if (a.dup) h += `<p class="note">${esc(t('ar_dup', a.dup))}</p>`; if (!a.cnt.door && !a.cnt.window) h += `<p class="note">${esc(t('ar_nodoor'))}</p>`; if (!a.cnt.space) h += `<p class="note">${esc(t('ar_nospace'))}</p>`;
   return h + `<div class="btnrow"><button class="btn pri" data-act="arlist">${esc(t('ar_list'))}</button><button class="btn" data-act="ifcin">${esc(t('ar_newupd'))}</button></div>` + archParts();
@@ -9144,7 +9158,7 @@ const AR_CLS = ['wall', 'column', 'beam', 'slab', 'roof', 'cover', 'stair', 'rai
 const arSee = k => !(opts.arHide && opts.arHide[k]);
 const arKey = e => e.k + '|' + e.f + '|' + e.n;
 /** indices of the selected parts */
-let arSetC = null; function arSelSet() { const a = arch(); if (!a || !sel || (sel.t !== 'ae' && sel.t !== 'at' && sel.t !== 'ao')) return null; if (arSetC && arSetC.a === a && arSetC.t === sel.t && arSetC.id === sel.id) return arSetC.s; const s = new Set(); if (sel.t === 'ae') s.add(sel.id); else if (sel.t === 'ao') s.add(1e6 + sel.id); else a.els.forEach((e, i) => { if (arKey(e) === sel.id) s.add(i); }); arSetC = { a, t: sel.t, id: sel.id, s }; return s; }
+let arSetC = null; function arSelSet() { const a = arch(); if (!a || !sel || (sel.t !== 'ae' && sel.t !== 'at' && sel.t !== 'ao' && sel.t !== 'ax')) return null; if (arSetC && arSetC.a === a && arSetC.t === sel.t && arSetC.id === sel.id) return arSetC.s; const s = new Set(); if (sel.t === 'ae') s.add(sel.id); else if (sel.t === 'ao') s.add(1e6 + sel.id); else if (sel.t === 'ax') s.add(2e6 + sel.id); else a.els.forEach((e, i) => { if (arKey(e) === sel.id) s.add(i); }); arSetC = { a, t: sel.t, id: sel.id, s }; return s; }
 const arM = z => `${z < 0 ? '−' : z > 0 ? '+' : '±'}${fmt(Math.abs(z) / 1000, 2)} m`;
 function paneArchEl(i) {
   const a = arch(), e = a.els[i], d = a.devs.find(q => q.el === i), n = a.els.filter(q => arKey(q) === arKey(e)).length;
@@ -9180,6 +9194,7 @@ function archSectionLabels(g, project, w, h) {
   const a = arch(), q = SECQ; if (!a || !q) return; const dx = q.b[0] - q.a[0], dy = q.b[1] - q.a[1], L = Math.hypot(dx, dy) || 1, k = q.flip ? -1 : 1, tag = (x, y, s, b, al = 'center') => { g.font = `${b ? 700 : 500} 12px ${FONT}`; g.textAlign = al; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = COL['cv-bg']; g.strokeText(s, x, y); g.fillStyle = b ? COL.ink : COL.sub; g.fillText(s, x, y); };
   const left = k > 0 ? q.a : q.b; void left;
   a.levels.forEach((l, i) => { const p = project(q.a[0], q.a[1], l.elev), r = project(q.b[0], q.b[1], l.elev); if (!p || !r) return; tag(Math.max(8, Math.min(p[0], r[0]) - 118), p[1] - 9, `${arM(l.elev)}  ${archLevelName(a, i)}`, true, 'left');
+    if (exPhase() === 'b') return; // the names of the model belong to the conversion
     let run = null; const N = Math.ceil(L / 100), end = u => { if (!run) return; const m = (run.u + u) / 2, c = project(q.a[0] + dx * m, q.a[1] + dy * m, l.elev + 1500), e = project(q.a[0] + dx * run.u, q.a[1] + dy * run.u, 0), f = project(q.a[0] + dx * u, q.a[1] + dy * u, 0), R = archRoom(run.id); if (c && e && f && R && Math.abs(e[0] - f[0]) > 26) { tag(c[0], c[1] - 7, R.no, true); if (Math.abs(e[0] - f[0]) > 90) tag(c[0], c[1] + 8, R.name, false); } run = null; };
     for (let s = 0; s <= N; s++) { const u = s / N, id = hitArchRoom(i, q.a[0] + dx * u, q.a[1] + dy * u); if (run && run.id !== id) end(u); if (!run && id) run = { id, u }; } end(1); });
 }
@@ -9204,7 +9219,7 @@ async function importIfc(f) {
 function archUpdate(a) {
   pushUndo(true); const o = arch(), id = uuid(), ed = P.arch.rooms, op0 = P.arch.open || {}, rooms = {}; ARCHS.set(id, a); archPut(id, a).then(ok => { if (!ok) toast(t('ar_nostore'), 8000); });
   const rad = Math.PI / 180, to = (T, x, y) => { const u = x / 1000 + T.x0, v = y / 1000 + T.y0, c = Math.cos(-T.rot * rad), s = Math.sin(-T.rot * rad); return [u * c - v * s + T.ox, u * s + v * c + T.oy]; }, back = (T, x, y) => { const c = Math.cos(T.rot * rad), s = Math.sin(T.rot * rad), u = x - T.ox, v = y - T.oy; return [(u * c - v * s - T.x0) * 1000, (u * s + v * c - T.y0) * 1000]; };
-  P.arch = { ...P.arch, id, rooms, open: {} }; if (o) for (const [i, v] of Object.entries(op0)) { const q = o.openings[i]; if (!q) continue; const [x, y] = back(a.T, ...to(o.T, q.x, q.y)), j = a.openings.findIndex(z => z.lv === q.lv && Math.hypot(z.x - x, z.y - y) < 200); if (j >= 0) P.arch.open[j] = v; } if (o) for (const r of o.rooms) if (ed[r.id]) { const [x, y] = back(a.T, ...to(o.T, r.x, r.y)); const k = a.levels.findIndex(l => Math.abs(l.nhn - o.levels[r.lv].nhn) < 1), n = k < 0 ? null : hitArchRoom(k, x, y); if (n) rooms[n] = ed[r.id]; } if (!o) P.arch.rooms = ed;
+  if (o && o.ex && !a.ex && Math.abs(o.bbox[2] - a.bbox[2]) < 60 && Math.abs(o.bbox[3] - a.bbox[3]) < 60 && ['rot', 'x0', 'y0'].every(q => Math.abs(o.T[q] - a.T[q]) < 0.05)) a.ex = { ...o.ex, hid: [], shut: [] }; P.arch = { ...P.arch, id, rooms, open: {} }; if (o) for (const [i, v] of Object.entries(op0)) { const q = o.openings[i]; if (!q) continue; const [x, y] = back(a.T, ...to(o.T, q.x, q.y)), j = a.openings.findIndex(z => z.lv === q.lv && Math.hypot(z.x - x, z.y - y) < 200); if (j >= 0) P.arch.open[j] = v; } if (o) for (const r of o.rooms) if (ed[r.id]) { const [x, y] = back(a.T, ...to(o.T, r.x, r.y)); const k = a.levels.findIndex(l => Math.abs(l.nhn - o.levels[r.lv].nhn) < 1), n = k < 0 ? null : hitArchRoom(k, x, y); if (n) rooms[n] = ed[r.id]; } if (!o) P.arch.rooms = ed;
   sel = null; P.building.floors = a.levels.map((l, k) => ({ ...(P.building.floors[k] || {}), id: l.id, name: (P.building.floors[k] || {}).name || archLevelName(a, k), elev: l.elev, height: l.height })); commit(); fit(); if (V3) { V3.invalidate(); V3.fit(); }
 }
 /** a new project on the architect's model */
@@ -9217,6 +9232,118 @@ function archProject(a) {
 }
 /** model that belongs to a stored project */
 async function archRestore() { if (!P.arch || ARCHS.has(P.arch.id)) return; const id = P.arch.id, a = sanitizeArch(await archGet(id)); if (a && P.arch && P.arch.id === id) { ARCHS.set(id, a); updatePanel(); render(); updateEmpty(); fit(); if (V3) { V3.invalidate(); V3.fit(); } } }
+
+// ===================== existing building inside the architect's model (inside app.js) =====================
+// a.ex holds what older drawings show: pipes, ducts, devices, walls and rooms as built, and the lines of the conversion plan.
+// Three states: 'b' as built · 'u' conversion with the services that are there, new and demolished parts · 'n' the architect's model alone.
+const EX_SYS = { hv: ['x_heat', '#d42a3c'], hr: ['x_heat', '#2f6fdb'], gas: ['x_heat', '#d99a00'], rad: ['x_rad', '#c8323f'], dev: ['x_dev', '#4a5fd0'], zu: ['x_vent', '#3f9fe8'], ab: ['x_vent', '#d9a21b'], au: ['x_vent', '#37b24d'], fo: ['x_vent', '#b5783c'], sd: ['x_vent', '#19a5b4'], kw: ['x_water', '#2e9e4f'], sw: ['x_waste', '#96562a'], sg: ['x_ground', '#96562a'], rg: ['x_ground', '#1f6fb5'] };
+const EX_W0 = 1e5; // number of the first wall as built in the numbering of the parts
+function sanitizeEx(x) {
+  if (!x || typeof x !== 'object' || !Array.isArray(x.it)) return null; const S = (v, n = 160) => String(v ?? '').slice(0, n), nums = l => (Array.isArray(l) ? l.filter(Number.isFinite) : []), lv = v => clamp(Math.round(num(v)), 0, 199);
+  const it = x.it.filter(e => e && EX_SYS[e.y] && 'pdbc'.includes(e.k)).slice(0, 40000).map(e => {
+    const o = { y: e.y, k: e.k, lv: lv(e.lv), ...(e.n ? { n: S(e.n) } : {}) };
+    if (e.k === 'p') { o.p = nums(e.p); o.d = num(e.d, 15); o.ok = !!e.ok; if (Array.isArray(e.rs)) { o.rs = nums(e.rs).slice(0, 2); o.ex = !!e.ex; } if (o.p.length !== 6) return null; }
+    else if (e.k === 'd') { o.p = (Array.isArray(e.p) ? e.p : []).map(nums).filter(q => q.length >= 6); o.z0 = num(e.z0); o.z1 = num(e.z1); if (!o.p.length) return null; }
+    else for (const k of ['x', 'yy', 'w', 'd', 'h', 'a', 'z', 'm', 'W']) if (Number.isFinite(e[k])) o[k] = e[k];
+    if (e.room) o.room = S(e.room, 20); return o; }).filter(Boolean);
+  return { v: 1, it, wall: (x.wall || []).map(w => ({ lv: lv(w.lv), p: nums(w.p).slice(0, 4), t: num(w.t, 100), o: (w.o || []).filter(Array.isArray).map(o => [num(o[0]), num(o[1]), o[2] === 'd' ? 'd' : 'p', num(o[3]), num(o[4])]) })).filter(w => w.p.length === 4), rooms: (x.rooms || []).map(r => ({ lv: lv(r.lv), no: S(r.no, 20), n: S(r.n, 60), ...(['A', 'zu', 'ab'].reduce((o, k) => (Number.isFinite(r[k]) ? { ...o, [k]: r[k] } : o), {})), x: num(r.x), y: num(r.y) })), um: (x.um || []).map(u => ({ lv: lv(u.lv), neu: (u.neu || []).map(nums).filter(q => q.length === 4), ab: (u.ab || []).map(nums).filter(q => q.length === 4) })), hid: nums(x.hid), shut: nums(x.shut), src: (x.src || []).slice(0, 40).map(s => ({ n: S(s.n), d: S(s.d) })), note: S(x.note, 600) };
+}
+const exOf = () => { const a = arch(); return a && a.ex ? a.ex : null; };
+const exPhase = () => (exOf() ? (['b', 'u', 'n'].includes(opts.exPhase) ? opts.exPhase : 'b') : 'n');
+const exOn = y => exPhase() !== 'n' && layerOn(EX_SYS[y][0]);
+const exColor = e => EX_SYS[e.y][1];
+/** parts of the model that were not there: new inside walls, new outside stairs and terraces */
+let exHidC = null; const exHid = () => { const x = exOf(); if (!exHidC || exHidC.x !== x) exHidC = { x, s: new Set(x ? x.hid : []), c: new Set(x ? x.shut : []) }; return exHidC.s; };
+/** openings that were cut only for the conversion */
+const exShut = () => { exHid(); return exHidC.c; };
+/** pieces of a wall as built between its openings: [from, to] along the axis */
+function exWallRuns(w) { const L = Math.hypot(w.p[2] - w.p[0], w.p[3] - w.p[1]), r = []; let s = 0; for (const o of w.o) { if (o[0] > s) r.push([s, o[0]]); s = Math.max(s, o[1]); } if (L > s) r.push([s, L]); return { L, r }; }
+function setPhase(p) { opts.exPhase = p; LS.set('otga_opts', JSON.stringify(opts)); if (sel && ['ax', 'ar', 'ae', 'ao', 'at'].includes(sel.t)) select(null); renderSysSw(); updatePanel(); render(); if (V3) V3.invalidate(); }
+
+// ---------- plan
+function drawExist() { // called with the transform of the plan (mm)
+  const x = exOf(), k = archLv(), ph = exPhase(); if (!x || k < 0 || ph === 'n') return; const px = 1 / view.scale, dev = (e, c) => { const C = Math.cos(e.a || 0), S = Math.sin(e.a || 0); ctx.beginPath(); if (e.k === 'c') ctx.arc(e.x, e.yy, e.w / 2, 0, 7); else { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], i) => { const q = [e.x + u * e.w / 2 * C - v * e.d / 2 * S, e.yy + u * e.w / 2 * S + v * e.d / 2 * C]; i ? ctx.lineTo(...q) : ctx.moveTo(...q); }); ctx.closePath(); } ctx.globalAlpha = 0.75; ctx.fillStyle = c; ctx.fill(); ctx.globalAlpha = 1; ctx.lineWidth = px; ctx.strokeStyle = c; ctx.stroke(); };
+  if (ph === 'b' && layerOn('a_wall') && arSee('wall')) for (const w of x.wall) if (w.lv === k) { const { L, r } = exWallRuns(w), ux = (w.p[2] - w.p[0]) / L, uy = (w.p[3] - w.p[1]) / L, at = (s, v) => [w.p[0] + ux * s - uy * v, w.p[1] + uy * s + ux * v], h = w.t / 2;
+    ctx.globalAlpha = 0.8; ctx.fillStyle = COL.ink; for (const [a, b] of r) { ctx.beginPath(); [at(a, -h), at(b, -h), at(b, h), at(a, h)].forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.fill(); } ctx.globalAlpha = 1; ctx.strokeStyle = COL.ink;
+    for (const [a, b, kd, hg, sd] of w.o) if (kd === 'd') { const s0 = hg > 0 ? a : b, dir = hg > 0 ? 1 : -1, R = b - a; ctx.beginPath(); ctx.moveTo(...at(s0, sd * h)); ctx.lineTo(...at(s0, sd * (h + R))); ctx.lineWidth = 2 * px; ctx.stroke(); ctx.beginPath(); for (let i = 0; i <= 12; i++) { const q = i / 12 * Math.PI / 2, p = at(s0 + dir * R * Math.sin(q), sd * (h + R * Math.cos(q))); i ? ctx.lineTo(...p) : ctx.moveTo(...p); } ctx.lineWidth = 0.7 * px; ctx.stroke(); } }
+  if (ph === 'b' && layerOn('a_wall') && arSee('wall')) for (const i of exShut()) { const o = arch().openings[i]; if (!o || o.lv !== k) continue; const C = Math.cos(o.a), S = Math.sin(o.a); ctx.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], j) => { const q = [o.x + u * o.w / 2 * C - v * o.d / 2 * S, o.y + u * o.w / 2 * S + v * o.d / 2 * C]; j ? ctx.lineTo(...q) : ctx.moveTo(...q); }); ctx.globalAlpha = 0.72; ctx.fillStyle = COL.ink; ctx.fill(); ctx.globalAlpha = 1; }
+  if (ph === 'u' && layerOn('x_um')) for (const u of x.um) if (u.lv === k) for (const [l, c, w] of [[u.ab, '#d9b100', 2.2], [u.neu, '#e02020', 1.3]]) { ctx.beginPath(); for (const q of l) { ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); } ctx.strokeStyle = c; ctx.lineWidth = w * px; ctx.stroke(); }
+  const s = sel && sel.t === 'ax' ? sel.id : -1;
+  for (const pass of ['g', 'd', 'p', 'b']) x.it.forEach((e, i) => { if (e.lv !== k || !exOn(e.y)) return; const gr = e.y === 'sg' || e.y === 'rg'; if ((pass === 'g') !== gr || (!gr && (e.k === 'c' ? 'b' : e.k) !== pass)) return; const on = i === s, c = on ? COL.sel : exColor(e);
+    if (e.k === 'p') { const [x0, y0, , x1, y1] = e.p; if (Math.hypot(x1 - x0, y1 - y0) < 20) { ctx.beginPath(); ctx.arc(x0, y0, Math.max(3.2 * px, e.d * 0.7), 0, 7); ctx.fillStyle = COL['cv-bg']; ctx.fill(); ctx.lineWidth = 1.4 * px; ctx.strokeStyle = c; ctx.stroke(); return; } ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineWidth = Math.max((on ? 4 : e.d >= 40 ? 2.4 : 1.5) * px, gr ? e.d * 0.9 : e.d); ctx.strokeStyle = c; ctx.globalAlpha = gr && !on ? 0.75 : 1; if (gr) ctx.setLineDash([260, 110]); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+    else if (e.k === 'd') { const p = new Path2D(); for (const q of e.p) { p.moveTo(q[0], q[1]); for (let j = 2; j < q.length; j += 2) p.lineTo(q[j], q[j + 1]); p.closePath(); } ctx.globalAlpha = 0.6; ctx.fillStyle = c; ctx.fill(p, 'evenodd'); ctx.globalAlpha = 1; ctx.lineWidth = px; ctx.strokeStyle = c; ctx.stroke(p); }
+    else dev(e, c); });
+}
+/** room stamps as built and pipe sizes */
+function drawExistText() {
+  const x = exOf(), k = archLv(), ph = exPhase(); if (!x || k < 0 || ph === 'n' || !opts.labels) return;
+  if (ph === 'b' && layerOn('a_stamp')) for (const r of x.rooms) { if (r.lv !== k) continue; const [sx, sy] = w2s(r.x, r.y), s = Math.sqrt(r.A || 5) * 1000 * view.scale; if (s < 30 || sx < -60 || sy < -40 || sx > W + 60 || sy > H + 40) continue; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const big = s > 70; htext(r.no, sx, sy - (big ? 14 : 0), COL.ink, `700 ${big ? 12 : 10}px ${FONT}`, 'force'); if (big) { htext(r.n, sx, sy + 1, COL.ink, `11px ${FONT}`); htext([r.A ? `${fmt(r.A, 1)} m²` : '', r.zu || r.ab ? `${fmt(r.zu || r.ab)} m³/h` : ''].filter(Boolean).join(' · '), sx, sy + 15, COL.sub, `11px ${FONT}`); } }
+  if (view.scale < 0.055) return; const seen = [];
+  x.it.forEach(e => { if (e.k !== 'p' || e.lv !== k || !e.ok || !exOn(e.y) || e.y === 'hr') return; const [x0, y0, , x1, y1] = e.p; if (Math.hypot(x1 - x0, y1 - y0) * view.scale < 60) return; const [sx, sy] = w2s((x0 + x1) / 2, (y0 + y1) / 2); if (sx < 0 || sy < 0 || sx > W || sy > H || seen.some(q => Math.hypot(q[0] - sx, q[1] - sy) < 46)) return; seen.push([sx, sy]); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; htext(exDim(e), sx, sy - 8, exColor(e), `600 10.5px ${FONT}`); });
+}
+const EX_DA = { 15: '15 × 1', 18: '18 × 1', 22: '22 × 1,2', 28: '28 × 1,2', 35: '35 × 1,5', 42: '42 × 1,5', 54: '54 × 1,5', 64: '64 × 2', 63: '63 × 5,8' };
+const exDim = e => (e.y === 'gas' ? '28 × 1,5' : ['sw', 'sg', 'rg'].includes(e.y) ? `DN ${e.d}` : EX_DA[e.d] || `${e.d}`);
+const exVert = e => Math.hypot(e.p[3] - e.p[0], e.p[4] - e.p[1]) < 20; // rises and drops: heights are assumed, listed apart
+const exLen = e => Math.hypot(e.p[3] - e.p[0], e.p[4] - e.p[1], e.p[5] - e.p[2]);
+function hitExist(x, y, k) {
+  const q = exOf(); if (!q || exPhase() === 'n') return null; const tol = 6 / view.scale; let b = null;
+  q.it.forEach((e, i) => { if (e.lv !== k || !exOn(e.y)) return; let d = 1e9;
+    if (e.k === 'p') { const dx = e.p[3] - e.p[0], dy = e.p[4] - e.p[1], L2 = dx * dx + dy * dy, u = L2 ? clamp(((x - e.p[0]) * dx + (y - e.p[1]) * dy) / L2, 0, 1) : 0; d = Math.hypot(x - e.p[0] - u * dx, y - e.p[1] - u * dy) - e.d / 2 + (e.y === 'sg' || e.y === 'rg' ? tol * 0.4 : 0); }
+    else if (e.k === 'd') { let c = false; for (const r of e.p) if (inRing(r, x, y)) c = !c; d = c ? tol * 0.8 : 1e9; }
+    else { const C = Math.cos(e.a || 0), S = Math.sin(e.a || 0), u = Math.abs((x - e.x) * C + (y - e.yy) * S) - e.w / 2, v = Math.abs(-(x - e.x) * S + (y - e.yy) * C) - e.d / 2; d = Math.max(u, v, 0); }
+    if (d < tol && (!b || d < b[0])) b = [d, i]; });
+  if (b) return { t: 'ax', id: b[1] };
+  if (exPhase() === 'b') { const i = q.wall.findIndex(w => { if (w.lv !== k) return false; const L = Math.hypot(w.p[2] - w.p[0], w.p[3] - w.p[1]), ux = (w.p[2] - w.p[0]) / L, uy = (w.p[3] - w.p[1]) / L, s = (x - w.p[0]) * ux + (y - w.p[1]) * uy, v = -(x - w.p[0]) * uy + (y - w.p[1]) * ux; return s > 0 && s < L && Math.abs(v) < w.t / 2 && !w.o.some(o => s > o[0] && s < o[1]); }); if (i >= 0) return { t: 'ax', id: EX_W0 + i }; }
+  return null;
+}
+const exTip = id => { const x = exOf(); if (!x) return ''; if (id >= EX_W0) return t('ex_wall'); const e = x.it[id]; return !e ? '' : e.k === 'p' ? `${t('xs_' + e.y)} ${exDim(e)}` : e.n || t('xs_' + e.y); };
+
+// ---------- panels
+function paneExist(id) {
+  const x = exOf(), a = arch(); if (!x) return ''; if (id >= EX_W0) { const w = x.wall[id - EX_W0]; if (!w) return ''; return `<h2>${esc(t('ex_wall'))}</h2>` + ro(t('ar_state0'), archLevelName(a, w.lv)) + ro(t('ar_len'), `${fmt(Math.hypot(w.p[2] - w.p[0], w.p[3] - w.p[1]))} mm`) + ro(t('ar_thick'), `${fmt(w.t)} mm`) + ro(t('ac_door'), fmt(w.o.filter(o => o[2] === 'd').length)) + `<p class="note">${esc(t('ex_wall_note'))}</p>`; }
+  const e = x.it[id]; if (!e) return ''; let h = `<h2>${esc(t('xs_' + e.y))}</h2>` + (e.n ? `<p class="note">${esc(e.n)}</p>` : '') + ro(t('ar_state0'), archLevelName(a, e.lv));
+  if (e.k === 'p') { h += ro(t('ex_dim'), exDim(e), 'hl') + ro('', t(e.ok ? 'ex_read' : 'ex_derived')) + ro(t('ar_len'), `${fmt(exLen(e) / 1000, 2)} m`); if (e.rs) h += ro(t('ex_rs'), `${fmt(e.rs[0], 2)} / ${fmt(e.rs[1], 2)} m ü. NN`) + ro('', t(e.ex ? 'ex_read' : 'ex_derived')); else h += ro(t('ex_z'), e.p[2] === e.p[5] ? `${fmt(e.p[2] / 1000, 2)} m` : `${fmt(e.p[2] / 1000, 2)} … ${fmt(e.p[5] / 1000, 2)} m`) + `<p class="note">${esc(t('ex_znote'))}</p>`; }
+  else { if (e.w) h += ro(t('ar_len') + ' × ' + t('ar_wid') + ' × ' + t('ar_hei'), `${fmt(e.w)} × ${fmt(e.d)} × ${fmt(e.h || 0)} mm`); if (e.m) h += ro(t('ex_flow'), `${fmt(e.m, 1)} kg/h`, 'hl') + ro(t('ex_pow'), `${fmt(e.W)} W`, 'hl') + `<p class="note">${esc(t('ex_pow_note'))}</p>`; if (e.room) { const r = archRoom(e.room); if (r) h += ro(t('ex_now'), `${r.no} · ${r.name}`); } }
+  return h;
+}
+/** quantities as built: lengths per system and size, devices, radiators per room */
+function exBom() {
+  const x = exOf(), L = new Map(), D = new Map(); for (const e of x.it) if (e.k === 'p') { const k = e.y + '|' + (exVert(e) ? 'v' : e.d); L.set(k, (L.get(k) || 0) + exLen(e) / 1000); } else if (e.k !== 'd' && e.n) { const k = e.y + '|' + e.n; D.set(k, (D.get(k) || 0) + 1); }
+  const o = Object.keys(EX_SYS), by = (p, q) => o.indexOf(p[0].split('|')[0]) - o.indexOf(q[0].split('|')[0]) || (parseFloat(p[0].split('|')[1]) || 999) - (parseFloat(q[0].split('|')[1]) || 999) || p[0].localeCompare(q[0]);
+  return { L: [...L].sort(by).map(([k, v]) => { const [y, d] = k.split('|'); return [t('xs_' + y), d === 'v' ? t('ex_vert') : exDim({ y, d: +d }), v]; }), D: [...D].sort(by).map(([k, v]) => { const [y, n] = k.split('|'); return [t('xs_' + y), n, v]; }) };
+}
+function paneExSum() {
+  const x = exOf(); if (!x) return ''; const R = x.it.filter(e => e.y === 'rad'), m = R.reduce((s, e) => s + (e.m || 0), 0), ln = y => x.it.filter(e => e.k === 'p' && y.includes(e.y) && !exVert(e)).reduce((s, e) => s + exLen(e), 0) / 1000;
+  return `<h3>${esc(t('ex_title'))}</h3><p class="note">${esc(t('ex_ph_' + exPhase() + '_n'))}</p>` + ro(t('xs_rad'), `${fmt(R.length)} · ${fmt(m)} kg/h · ${fmt(R.reduce((s, e) => s + (e.W || 0), 0) / 1000, 1)} kW`, 'hl') + ro(t('x_heat'), `${fmt(ln(['hv', 'hr']))} m`) + ro(t('x_water'), `${fmt(ln(['kw']))} m`) + ro(t('x_waste'), `${fmt(ln(['sw']))} m`) + ro(t('x_ground'), `${fmt(ln(['sg', 'rg']))} m`) + ro(t('x_dev'), fmt(x.it.filter(e => e.y === 'dev').length)) + (x.note ? `<p class="note">${esc(x.note)}</p>` : '') + `<div class="btnrow"><button class="btn pri" data-act="exlist">${esc(t('ex_list'))}</button></div>`;
+}
+function exListOpen() {
+  const x = exOf(); if (!x) return; const B = exBom(), tb = (hd, R, f) => `<div class="scroll"><table class="t"><thead><tr>${hd.map((q, i) => `<th${i < 2 ? ' style="text-align:left"' : ''}>${esc(q)}</th>`).join('')}</tr></thead><tbody>${R.map(r => `<tr>${f(r).map((q, i) => `<td${i < 2 ? ' style="text-align:left"' : ''}>${esc(q)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`, h2 = s => `<h2 style="font-size:15px;margin:16px 0 4px">${esc(s)}</h2>`, a = arch();
+  openModal(t('ex_list'), h2(t('ex_pipes')) + tb([t('ex_sys'), t('ex_dim'), 'm'], B.L, r => [r[0], r[1], fmt(r[2], 1)]) + h2(t('ex_devs')) + tb([t('ex_sys'), t('ar_type'), '×'], B.D, r => [r[0], r[1], fmt(r[2])]) + a.levels.map((l, k) => h2(`${t('ex_rooms')} · ${archLevelName(a, k)}`) + tb(['Nr.', t('room'), 'm²', t('sy_zul') + ' m³/h', t('sy_abl') + ' m³/h'], x.rooms.filter(r => r.lv === k), r => [r.no, r.n, r.A ? fmt(r.A, 2) : '–', r.zu ? fmt(r.zu) : '–', r.ab ? fmt(r.ab) : '–'])).join('') + h2(t('ex_src')) + `<ul>${x.src.map(s => `<li>${esc(s.n)} – ${esc(s.d)}</li>`).join('')}</ul>`, [
+    { label: 'CSV', fn: () => { const q = s => '"' + String(s).replace(/"/g, '""') + '"', L = [[t('ex_sys'), t('ex_dim'), 'm'], ...B.L.map(r => [r[0], r[1], fmt(r[2], 1)]), [], [t('ex_sys'), t('ar_type'), '×'], ...B.D.map(r => [r[0], r[1], r[2]]), [], ['Nr.', t('room'), 'm²', t('sy_zul'), t('sy_abl')], ...x.rooms.map(r => [r.no, r.n, r.A ? fmt(r.A, 2) : '', r.zu || '', r.ab || ''])]; saveFile(`${fileBase()}_${t('ex_file')}.csv`, '\ufeff' + L.map(r => r.map(q).join(';')).join('\r\n') + '\r\n'); } }, { label: t('close'), cls: 'pri', fn: closeModal }], () => $('#modal').classList.remove('wide'));
+  $('#modal').classList.add('wide');
+}
+/** triangles for the 3D view, one list per system and storey: { y, lv, c, T: [corner …] in mm, E: [part number, first triangle …] } */
+function exMesh(a) {
+  const x = a.ex, G = new Map(); if (!x) return []; const get = (y, lv, c) => { const k = y + lv; if (!G.has(k)) G.set(k, { y, lv, c, T: [], E: [], L: [] }); return G.get(k); }, hexc = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  const quad = (g, p, q, r, s) => g.T.push(p, q, r, p, r, s), prism = (g, B, z0, z1) => { const n = B.length, lo = B.map(p => [p[0], p[1], z0]), hi = B.map(p => [p[0], p[1], z1]); for (let i = 0; i < n; i++) { const j = (i + 1) % n; quad(g, lo[i], lo[j], hi[j], hi[i]); } for (let i = 1; i + 1 < n; i++) g.T.push(hi[0], hi[i], hi[i + 1], lo[0], lo[i + 1], lo[i]); };
+  const rectB = (cx, cy, w, d, an) => { const C = Math.cos(an), S = Math.sin(an); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [cx + u * w / 2 * C - v * d / 2 * S, cy + u * w / 2 * S + v * d / 2 * C]); };
+  x.it.forEach((e, i) => { const ev = a.levels[e.lv] ? a.levels[e.lv].elev : 0, g = get(e.y, e.lv, hexc(EX_SYS[e.y][1])); if (e.k === 'p') g.L.push([e.p[0], e.p[1], e.p[2] + ev], [e.p[3], e.p[4], e.p[5] + ev]); // centre line: thin pipes stay visible from far away
+    g.E.push(2e6 + i, g.T.length / 3);
+    if (e.k === 'p') { const A = [e.p[0], e.p[1], e.p[2] + ev], B = [e.p[3], e.p[4], e.p[5] + ev], d = [0, 1, 2].map(q => B[q] - A[q]), L = Math.hypot(...d) || 1, w = d.map(q => q / L), u = Math.abs(w[2]) > 0.9 ? [1, 0, 0] : [-w[1], w[0], 0], ul = Math.hypot(...u) || 1; for (let q = 0; q < 3; q++) u[q] /= ul; const v = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]], n = e.d > 60 ? 12 : 8, r = Math.max(9, e.d / 2), ring = P => Array.from({ length: n }, (_, j) => { const f = j / n * 2 * Math.PI, c = Math.cos(f) * r, s = Math.sin(f) * r; return [P[0] + u[0] * c + v[0] * s, P[1] + u[1] * c + v[1] * s, P[2] + u[2] * c + v[2] * s]; }), a0 = ring(A), b0 = ring(B); for (let j = 0; j < n; j++) quad(g, a0[j], a0[(j + 1) % n], b0[(j + 1) % n], b0[j]); for (let j = 1; j + 1 < n; j++) g.T.push(a0[0], a0[j + 1], a0[j], b0[0], b0[j], b0[j + 1]); }
+    else if (e.k === 'd') { const z0 = ev + e.z0, z1 = ev + e.z1; for (const q of e.p) for (let j = 0; j < q.length; j += 2) { const m = (j + 2) % q.length; quad(g, [q[j], q[j + 1], z0], [q[m], q[m + 1], z0], [q[m], q[m + 1], z1], [q[j], q[j + 1], z1]); } exFill(e.p, (p, q, r, s) => { quad(g, [...p, z1], [...q, z1], [...r, z1], [...s, z1]); quad(g, [...s, z0], [...r, z0], [...q, z0], [...p, z0]); }); }
+    else prism(g, e.k === 'c' ? Array.from({ length: 20 }, (_, j) => [e.x + e.w / 2 * Math.cos(j * Math.PI / 10), e.yy + e.w / 2 * Math.sin(j * Math.PI / 10)]) : rectB(e.x, e.yy, e.w, e.d, e.a || 0), ev + e.z, ev + e.z + e.h); });
+  x.wall.forEach((w, i) => { const l = a.levels[w.lv]; if (!l) return; const g = get('wall', w.lv, [0.86, 0.84, 0.8]), { L, r } = exWallRuns(w), ux = (w.p[2] - w.p[0]) / L, uy = (w.p[3] - w.p[1]) / L, an = Math.atan2(uy, ux), top = l.elev + 3120, box = (s0, s1, z0, z1) => prism(g, rectB(w.p[0] + ux * (s0 + s1) / 2, w.p[1] + uy * (s0 + s1) / 2, s1 - s0, w.t, an), z0, z1); g.E.push(2e6 + EX_W0 + i, g.T.length / 3); for (const [p, q] of r) box(p, q, l.elev, top); for (const o of w.o) box(o[0], o[1], l.elev + (o[2] === 'd' ? 2135 : 2500), top); });
+  for (const i of x.shut) { const o = a.openings[i], l = o && a.levels[o.lv]; if (!l) continue; const g = get('wall', o.lv, [0.86, 0.84, 0.8]); g.E.push(-1, g.T.length / 3); prism(g, rectB(o.x, o.y, o.w, o.d, o.a), l.elev + o.sill, l.elev + o.head); }
+  for (const u of x.um) { const l = a.levels[u.lv]; if (l) for (const [k, L, c, w] of [['neu', u.neu, [0.88, 0.12, 0.12], 25], ['abr', u.ab, [0.95, 0.76, 0.05], 40]]) { const g = get(k, u.lv, c); g.E.push(-1, 0); for (const q of L) prism(g, rectB((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, Math.hypot(q[2] - q[0], q[3] - q[1]), w, Math.atan2(q[3] - q[1], q[2] - q[0])), l.elev + 8, l.elev + (k === 'neu' ? 26 : 34)); } }
+  return [...G.values()].filter(g => g.T.length);
+}
+/** even-odd filling of rings with strips (plan) */
+function exFill(R, out) {
+  const ys = [...new Set(R.flatMap(q => q.filter((_, i) => i % 2)))].sort((a, b) => a - b);
+  for (let k = 0; k + 1 < ys.length; k++) { const a = ys[k], b = ys[k + 1]; if (b - a < 0.5) continue; const m = (a + b) / 2, X = []; for (const q of R) for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > m) !== (q[j + 1] > m)) { const f = y => q[j] + (q[i] - q[j]) * (y - q[j + 1]) / (q[i + 1] - q[j + 1]); X.push([f(m), f(a), f(b)]); } X.sort((p, q) => p[0] - q[0]); for (let i = 0; i + 1 < X.length; i += 2) out([X[i][1], a], [X[i + 1][1], a], [X[i + 1][2], b], [X[i][2], b]); }
+}
+/** which list of exMesh is visible */
+const exSee = y => { const ph = exPhase(); return y === 'wall' ? ph === 'b' && layerOn('a_wall') && arSee('wall') && !opts.tga : y === 'neu' || y === 'abr' ? ph === 'u' && layerOn('x_um') : exOn(y); };
 
 // ===================== heat load: window with all rooms and the way of calculation (inside app.js) =====================
 let heatEdgeC = null; const heatEdgesOf = a => { if (!heatEdgeC || heatEdgeC.a !== a) heatEdgeC = { a, e: heatEdges(a) }; return heatEdgeC.e; };
@@ -9452,7 +9579,7 @@ function paneBom() {
   return h;
 }
 const findOpening = id => P.building.windows.find(w => w.id === id) || P.building.doors.find(d => d.id === id);
-const selExists = s => (s.t === 'ae' ? !!(arch() && arch().els[s.id]) : s.t === 'at' ? !!(arch() && arch().els.some(e => arKey(e) === s.id)) : s.t === 'ao' ? !!(arch() && arch().openings[s.id]) : s.t === 'ar' ? !!(arch() && arch().rooms.some(q => q.id === s.id)) : s.t === 'sec' ? (P.building.sections || []).some(q => q.id === s.id) : s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
+const selExists = s => (s.t === 'ax' ? !!(exOf() && (exOf().it[s.id] || exOf().wall[s.id - EX_W0])) : s.t === 'ae' ? !!(arch() && arch().els[s.id]) : s.t === 'at' ? !!(arch() && arch().els.some(e => arKey(e) === s.id)) : s.t === 'ao' ? !!(arch() && arch().openings[s.id]) : s.t === 'ar' ? !!(arch() && arch().rooms.some(q => q.id === s.id)) : s.t === 'sec' ? (P.building.sections || []).some(q => q.id === s.id) : s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
 function updatePanel() {
   if (sel && !selExists(sel)) sel = null;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
@@ -9462,7 +9589,7 @@ function updatePanel() {
   else if (activeTab === 'iss') h = paneIssues();
   else if (activeTab === 'sim') h = paneSim();
   else if (activeTab === 'sys') h = paneSystems();
-  else h = !sel ? paneProject() : sel.t === 'ar' ? paneArchRoom(sel.id) : sel.t === 'ae' ? paneArchEl(sel.id) : sel.t === 'at' ? paneArchType(sel.id) : sel.t === 'ao' ? paneArchOpening(sel.id) : sel.t === 'sec' ? paneSection((P.building.sections || []).find(q => q.id === sel.id)) : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
+  else h = !sel ? paneProject() : sel.t === 'ax' ? paneExist(sel.id) : sel.t === 'ar' ? paneArchRoom(sel.id) : sel.t === 'ae' ? paneArchEl(sel.id) : sel.t === 'at' ? paneArchType(sel.id) : sel.t === 'ao' ? paneArchOpening(sel.id) : sel.t === 'sec' ? paneSection((P.building.sections || []).find(q => q.id === sel.id)) : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
   const pane = $('#pane'), st = pane.scrollTop;
   pane.innerHTML = h;
   if (activeTab !== 'props') pane.scrollTop = st;
@@ -10237,6 +10364,7 @@ function act(a, el) {
     case 'heatroom': if (sel && sel.t === 'ar') heatOpen(sel.id); break;
     case 'arlist': archListOpen(); break;
     case 'artypes': archTypesOpen(); break;
+    case 'exlist': exListOpen(); break;
     case 'artype': if (sel && sel.t === 'ae') select({ t: 'at', id: arKey(arch().els[sel.id]) }); break;
     case 'arhide': if (sel && sel.t === 'ae') { opts.arHide = { ...(opts.arHide || {}), [arch().els[sel.id].k]: true }; LS.set('otga_opts', JSON.stringify(opts)); select(null); } break;
     case 'arfocus': if (sel && sel.t === 'ae') { const e = arch().els[sel.id]; if (floorId !== arch().levels[e.lv].id) { const s = sel; setFloor(arch().levels[e.lv].id); sel = s; updatePanel(); } endSection(); if (viewMode === '2d') setView(isNarrow() ? '3d' : 'split'); centerOn(...e.c); requestAnimationFrame(() => requestAnimationFrame(() => { if (V3) V3.focus(e.c[0], e.c[1], (e.z[0] + e.z[1]) / 2, clamp(Math.max(...e.s) / 1000 * 2.2, 5, 40)); })); } break;
@@ -10440,7 +10568,7 @@ function setView(m) {
       model: () => ({ P, RES, COL, sel, index: RES && RES.ok ? RES.index : null, walls: opts.walls, BG, floorId,
         F: simFrame(), act: activeSegsOf(simFrame()), tempColor, windowSpots, wallSegs, simRooms: SIM ? SIM.rooms : [],
         WL, openingsOf, openingBox, matColor, xray: !!opts.xray, showRoof: !!opts.roof,
-        arch: arch(), arSee, arSel: arSelSet(), arOpens: arch() ? arch().openings.map((o, i) => archOpen(i)) : [], arOpenV: arOpenV, sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
+        arch: arch(), arSee, arSel: arSelSet(), arOpens: arch() ? arch().openings.map((o, i) => archOpen(i)) : [], arOpenV: arOpenV + exPhase(), exMesh, exSee, exHid: exPhase() === 'b' ? exHid() : null, exShut: exPhase() === 'b' ? exShut() : null, exPhase: exPhase(), sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
         warnSegs: new Set(CLR.flatMap(c => [c.a, c.b])), colorOf: r => (opts.color === 'vel' && r ? velColor(r.v / P.criteria.v_max).match(/\d+/g).map(v => v / 255) : null) }),
       visible: () => viewMode !== '2d',
       pick: s => { if (!s && arch() && !arch().els.length) toast(t('ar_old'), 7000); select(s); },

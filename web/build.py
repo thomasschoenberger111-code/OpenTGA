@@ -23,6 +23,7 @@ def build() -> str:
             src = src.replace("//@@SCHEMEUI@@", (SRC / "schemeui.js").read_text(encoding="utf-8"))
             src = src.replace("//@@VENTUI@@", (SRC / "ventui.js").read_text(encoding="utf-8"))
             src = src.replace("//@@ARCHUI@@", (SRC / "archui.js").read_text(encoding="utf-8"))
+            src = src.replace("//@@EXISTUI@@", (SRC / "existui.js").read_text(encoding="utf-8"))
             src = src.replace("//@@HEATUI@@", (SRC / "heatui.js").read_text(encoding="utf-8"))
             src = src.replace("//@@STATIONUI@@", (SRC / "stationui.js").read_text(encoding="utf-8"))
         parts.append(src)

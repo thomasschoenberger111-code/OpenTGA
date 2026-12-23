@@ -85,8 +85,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #sysSw button{height:28px;padding:0 9px 0 7px;border:0;border-radius:7px;background:none;color:var(--sub);font-weight:600;font-size:12px;display:flex;align-items:center;gap:6px;text-align:left;white-space:nowrap}
 #sysSw button i{width:12px;height:12px;border-radius:3px;flex:none;opacity:.25;border:2px solid currentColor}
 #sysSw button.on{color:var(--ink)}#sysSw button.on i{opacity:1}
-#stage.v3d #leftSw{top:10px}
+#leftSw{align-items:flex-start}#stage.v3d #leftSw{top:10px}
+@media (max-width:760px){#leftSw,#stage.v3d #leftSw{top:56px}}
 #sysSw{max-height:calc(100% - 140px);overflow:auto;min-width:0}
+#sysSw .lph{display:flex;gap:2px;padding:2px 2px 4px;border-bottom:1px solid var(--line);margin-bottom:2px}#sysSw .lph button{flex:1;justify-content:center;padding:0 8px;height:28px}#sysSw .lph button.on{background:var(--accent);color:#fff}
 #sysSw .lyh{display:flex;align-items:center;gap:4px;padding:3px 4px 4px 7px}
 #sysSw .lyh b{flex:1;font-size:12px;cursor:pointer;color:var(--ink)}
 #sysSw .lyh button{height:22px;padding:0 7px;font-size:11px;border:1px solid var(--line);border-radius:6px}
