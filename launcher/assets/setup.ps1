@@ -162,17 +162,17 @@ $eHint = NewLabel $pE 36 170 570 44 $fontN (RGB 61 68 75)
 
 function ApplyLang {
     $t = $T[$script:L]
-    $wTitle.Text = $t.title; $wIntro.Text = $t.intro
+    $wTitle.Text = $t['title']; $wIntro.Text = $t['intro']
     if ($script:info) {
-        $wVer.Text = ($t.ver -f $script:info.version)
-        if ($script:info.existing) { $wNote.Text = ($t.upd -f $script:info.existing) } else { $wNote.Text = '' }
+        $wVer.Text = ($t['ver'] -f $script:info.version)
+        if ($script:info.existing) { $wNote.Text = ($t['upd'] -f $script:info.existing) } else { $wNote.Text = '' }
     }
-    $lnkPortable.Text = $t.portable
-    $bBack.Text = $t.back; $bCancel.Text = $t.cancel
-    $oTitle.Text = $t.h2; $oFolder.Text = $t.folder; $oBrowse.Text = $t.browse; $oDesk.Text = $t.desk; $oStart.Text = $t.start; $oKeep.Text = $t.keep
-    $pTitle.Text = $t.h3
-    $dTitle.Text = $t.h4; $dText.Text = $t.done; $dLaunch.Text = $t.launch
-    $eTitle.Text = $t.h5; $eHint.Text = $t.errhint
+    $lnkPortable.Text = $t['portable']
+    $bBack.Text = $t['back']; $bCancel.Text = $t['cancel']
+    $oTitle.Text = $t['h2']; $oFolder.Text = $t['folder']; $oBrowse.Text = $t['browse']; $oDesk.Text = $t['desk']; $oStart.Text = $t['start']; $oKeep.Text = $t['keep']
+    $pTitle.Text = $t['h3']
+    $dTitle.Text = $t['h4']; $dText.Text = $t['done']; $dLaunch.Text = $t['launch']
+    $eTitle.Text = $t['h5']; $eHint.Text = $t['errhint']
     if ($script:prog -and $script:prog.step) { $pStep.Text = $t[('s_' + $script:prog.step)] }
     ShowPage $script:page
 }
@@ -183,12 +183,19 @@ function ShowPage([string]$name) {
     foreach ($p in @($pW, $pO, $pP, $pD, $pE)) { $p.Visible = $false }
     $bBack.Visible = $false; $bNext.Visible = $true; $bCancel.Visible = $true; $lnkPortable.Visible = $false
     switch ($name) {
-        'welcome' { $pW.Visible = $true; $bNext.Text = $t.next; $lnkPortable.Visible = $true }
-        'options' { $pO.Visible = $true; $bNext.Text = $t.install; $bBack.Visible = $true }
+        'welcome' { $pW.Visible = $true; $lnkPortable.Visible = $true }
+        'options' { $pO.Visible = $true; $bBack.Visible = $true }
         'progress' { $pP.Visible = $true; $bNext.Visible = $false; $bCancel.Visible = $false }
-        'done' { $pD.Visible = $true; $bNext.Text = $t.finish; $bCancel.Visible = $false }
+        'done' { $pD.Visible = $true; $bCancel.Visible = $false }
         'error' { $pE.Visible = $true; $bNext.Visible = $false; $bBack.Visible = $true }
     }
+    $nt = $t['next']
+    if ($name -eq 'options') { $nt = $t['install'] }
+    if ($name -eq 'done') { $nt = $t['finish'] }
+    $bNext.Text = [string]$nt
+    $bBack.Text = [string]$t['back']
+    $bCancel.Text = [string]$t['cancel']
+    $bNext.Refresh()
 }
 
 function Quit-Setup { try { Api 'close' @{} | Out-Null } catch { }; $f.Close() }
@@ -228,7 +235,7 @@ $bNext.Add_Click({
         'welcome' { ShowPage 'options' }
         'options' {
             $dir = $oDir.Text.Trim()
-            if ($dir -notmatch '^[A-Za-z]:[\\/]' -and $dir -notmatch '^\\\\') { $oErr.Text = $T[$script:L].bad; return }
+            if ($dir -notmatch '^[A-Za-z]:[\\/]' -and $dir -notmatch '^\\\\') { $oErr.Text = $T[$script:L]['bad']; return }
             $oErr.Text = ''
             $script:prog = $null
             try {
