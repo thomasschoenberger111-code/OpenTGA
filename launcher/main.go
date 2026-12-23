@@ -9,14 +9,13 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 )
 
 var (
-	shellVersion  = "1.0.0"
+	shellVersion  = "1.2.0"
 	buildTime     = "" // RFC 3339, set when building
 	bundledCommit = "" // last commit that changed OpenTGA.html, set when building
 )
@@ -42,7 +41,7 @@ func isOurs(port int) bool {
 
 func main() {
 	uninstallF := flag.Bool("uninstall", false, "OpenTGA entfernen (Projekte bleiben)")
-	noInstall := flag.Bool("no-install", false, "nicht in den Programmordner kopieren")
+	noInstall := flag.Bool("no-install", false, "ohne Installation starten (ohne Setup-Fenster)")
 	noBrowser := flag.Bool("no-browser", false, "kein Fenster öffnen (Test)")
 	portF := flag.Int("port", 0, "Port (Test)")
 	flag.Parse()
@@ -55,16 +54,12 @@ func main() {
 	log.SetFlags(log.LstdFlags)
 
 	if *uninstallF {
-		doUninstall()
+		doUninstall(selfDir())
 		return
 	}
-	if !*noInstall {
-		if target, ok := selfInstall(); ok { // first start from another folder: copy, make shortcuts, start the copy
-			if err := exec.Command(target).Start(); err == nil {
-				return
-			}
-			log.Println("installierte Kopie startet nicht, laufe vom aktuellen Ort")
-		}
+	if !*noInstall && !installedHere() { // not installed yet (or the downloaded setup file): show the setup wizard
+		runSetup()
+		return
 	}
 
 	cfg := loadConfig(dir)
@@ -82,7 +77,7 @@ func main() {
 		}
 		if isOurs(p) { // already running: just open another window
 			if !*noBrowser {
-				_, _ = launchApp(fmt.Sprintf("http://127.0.0.1:%d/", p), filepath.Join(dir, "profile"))
+				_, _ = launchApp(fmt.Sprintf("http://127.0.0.1:%d/", p), filepath.Join(dir, "profile"), "1440,900")
 			}
 			return
 		}
@@ -101,7 +96,7 @@ func main() {
 	if *noBrowser {
 		select {} // tests
 	}
-	wait, err := launchApp(fmt.Sprintf("http://127.0.0.1:%d/", srv.port), filepath.Join(dir, "profile"))
+	wait, err := launchApp(fmt.Sprintf("http://127.0.0.1:%d/", srv.port), filepath.Join(dir, "profile"), "1440,900")
 	if err != nil {
 		log.Println("Fenster:", err)
 		showMessage("OpenTGA", "Das Programmfenster konnte nicht geöffnet werden:\n"+err.Error()+"\n\nOpenTGA braucht Microsoft Edge oder Google Chrome.")

@@ -6,10 +6,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A fake GitHub with two versions of OpenTGA.html on a branch.
@@ -231,5 +234,91 @@ func TestSummarize(t *testing.T) {
 	}
 	if len([]rune(summarize(strings.Repeat("ä", 2000)))) > 901 {
 		t.Fatal("not shortened")
+	}
+}
+
+func TestSetupInstallFlow(t *testing.T) {
+	s := newSetup()
+	s.port = 1
+	ts := httptest.NewServer(s.handler())
+	defer ts.Close()
+	u, _ := url.Parse(ts.URL)
+	s.port, _ = strconv.Atoi(u.Port())
+	do := func(method, path, body string, hdr bool) (int, string) {
+		req, _ := http.NewRequest(method, ts.URL+path, strings.NewReader(body))
+		if hdr {
+			req.Header.Set("X-OpenTGA", "1")
+		}
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		b, _ := io.ReadAll(r.Body)
+		return r.StatusCode, string(b)
+	}
+	if c, b := do("GET", "/", "", false); c != 200 || !strings.Contains(b, "OpenTGA") {
+		t.Fatal("page", c)
+	}
+	if c, _ := do("GET", "/logo.svg", "", false); c != 200 {
+		t.Fatal("logo")
+	}
+	if c, _ := do("GET", "/api/info", "", false); c != 403 {
+		t.Fatal("api without header must be refused, got", c)
+	}
+	if c, _ := do("POST", "/api/install", `{"dir":"relative/x"}`, true); c != 200 {
+		t.Fatal("start")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, b := do("GET", "/api/progress", "", true); strings.Contains(b, `"error"`) {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if _, b := do("GET", "/api/progress", "", true); !strings.Contains(b, `"state":"error"`) {
+		t.Fatalf("relative folder must fail: %s", b)
+	}
+	dir := filepath.Join(t.TempDir(), "Pfad mit Leerzeichen", "OpenTGA")
+	body, _ := json.Marshal(setupReq{Dir: dir, Desktop: true, StartMenu: true})
+	if c, _ := do("POST", "/api/install", string(body), true); c != 200 {
+		t.Fatal("start 2")
+	}
+	for time.Now().Before(deadline.Add(5 * time.Second)) {
+		if _, b := do("GET", "/api/progress", "", true); strings.Contains(b, `"state":"done"`) {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if _, b := do("GET", "/api/progress", "", true); !strings.Contains(b, `"state":"done"`) {
+		t.Fatalf("not done: %s", b)
+	}
+	self, _ := os.ReadFile(s.self)
+	got, err := os.ReadFile(filepath.Join(dir, "OpenTGA.exe"))
+	if err != nil || len(got) != len(self) {
+		t.Fatal("program file not copied", err)
+	}
+	for _, f := range []string{"OpenTGA.ico", markerName} {
+		if !fileExists(filepath.Join(dir, f)) {
+			t.Fatal("missing", f)
+		}
+	}
+	// installing again over the same folder (update) works
+	if c, _ := do("POST", "/api/install", string(body), true); c != 200 {
+		t.Fatal("update start")
+	}
+	time.Sleep(300 * time.Millisecond)
+	end := time.Now().Add(3 * time.Second)
+	for time.Now().Before(end) {
+		if _, b := do("GET", "/api/progress", "", true); strings.Contains(b, `"state":"done"`) {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if _, b := do("GET", "/api/progress", "", true); !strings.Contains(b, `"state":"done"`) {
+		t.Fatalf("update not done: %s", b)
+	}
+	if fileExists(filepath.Join(dir, "OpenTGA.exe.old")) || fileExists(filepath.Join(dir, "OpenTGA.exe.new")) {
+		t.Fatal("leftover temp files")
 	}
 }

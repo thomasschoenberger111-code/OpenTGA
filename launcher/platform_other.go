@@ -6,10 +6,12 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 )
 
 // Development and test builds on Linux/macOS: no window, no installation.
-func launchApp(url, profileDir string) (func() error, error) {
+func launchApp(url, profileDir, size string) (func() error, error) {
 	fmt.Println("OpenTGA läuft auf", url)
 	return nil, nil
 }
@@ -18,6 +20,13 @@ func unprotect(s string) (string, error) {
 	b, err := base64.StdEncoding.DecodeString(s)
 	return string(b), err
 }
-func selfInstall() (string, bool)    { return "", false }
-func doUninstall()                   {}
-func showMessage(title, text string) { log.Println(title+":", text) }
+func defaultInstallDir() string                 { return filepath.Join(os.TempDir(), "opentga-default") }
+func existingInstall() string                   { return "" }
+func stopRunning()                              {}
+func makeShortcuts(dir string, d, s bool) error { return nil }
+func removeShortcuts()                          {}
+func registerUninstall(dir string) error        { return nil }
+func browseFolder(initial string) string        { return "" }
+func confirm(title, text string) bool           { return true }
+func doUninstall(dir string)                    { log.Println("uninstall", dir) }
+func showMessage(title, text string)            { log.Println(title+":", text) }
