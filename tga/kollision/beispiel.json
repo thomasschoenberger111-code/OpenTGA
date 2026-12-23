@@ -1,0 +1,296 @@
+{
+ "format": "opentga-kollision",
+ "version": 1,
+ "einheit": "mm",
+ "projekt": "Testmodell",
+ "zusammenfassung": {
+  "kollisionen": 2,
+  "im_bauteil": 0,
+  "abstand": 0,
+  "durchgaenge": 4,
+  "mit_oeffnung": 1,
+  "brandschutz": 2
+ },
+ "hinweis": "Maschinell ermittelt, vom Planer zu prüfen",
+ "ergebnisse": [
+  {
+   "art": "kollision",
+   "ort": [
+    5300,
+    1000,
+    2410
+   ],
+   "elemente": [
+    "HV-1",
+    "TW-1"
+   ],
+   "tiefe": 74.15,
+   "text": "HV-1 (HZ-VL) und TW-1 (TW-K) überschneiden sich um 74 mm",
+   "massnahme": "Eine Leitung in anderer Höhe führen",
+   "nr": 1
+  },
+  {
+   "art": "kollision",
+   "ort": [
+    4600,
+    3000,
+    2650
+   ],
+   "elemente": [
+    "ZU-1",
+    "B1"
+   ],
+   "bauteilart": "balken",
+   "text": "ZU-1 geht durch Unterzug 200/480",
+   "massnahme": "Leitung umlegen; Durchbruch nur mit Nachweis des Tragwerksplaners",
+   "nr": 2
+  },
+  {
+   "art": "durchgang",
+   "ort": [
+    3058,
+    1000,
+    2400
+   ],
+   "elemente": [
+    "HV-1",
+    "W1"
+   ],
+   "bauteilart": "wand",
+   "winkel": 90,
+   "oeffnung": {
+    "vorhanden": "O1"
+   },
+   "brandschutz": {
+    "klasse": "keine Anforderung",
+    "status": "keine Anforderung",
+    "massnahme": "Bauteil ohne Anforderung an den Feuerwiderstand",
+    "bedingungen": [],
+    "pruefen": [],
+    "hinweise": [],
+    "norm": "LAR / MLAR",
+    "nachweis": []
+   },
+   "text": "HV-1 durch Innenwand 115, Öffnung O1",
+   "massnahme": "nichts zu tun",
+   "nr": 3
+  },
+  {
+   "art": "durchgang",
+   "ort": [
+    6120,
+    1000,
+    2400
+   ],
+   "elemente": [
+    "HV-1",
+    "W2"
+   ],
+   "bauteilart": "wand",
+   "winkel": 90,
+   "oeffnung": {
+    "vorschlag": [
+     161,
+     161
+    ],
+    "zugabe": "fehlt (OFFENE_FRAGEN: durchbruch-zugabe)",
+    "senkrecht": {
+     "kernbohrung": 161
+    }
+   },
+   "brandschutz": {
+    "klasse": "feuerbeständig",
+    "status": "Erleichterung möglich",
+    "massnahme": "Durchführung nach Abschnitt 4.3.3 ohne geprüfte Abschottung",
+    "bedingungen": [
+     "im Durchgang nichtbrennbare Dämmung über 1000 °C, weiterführende brennbare Dämmung beidseits auf 500 mm schützen",
+     "Restspalt bis 50 mm mit Mineralfaser über 1000 °C oder bis 15 mm mit aufschäumendem Baustoff, sonst Mörtel oder Beton in Bauteildicke prüfen"
+    ],
+    "pruefen": [],
+    "hinweise": [],
+    "norm": "LAR / MLAR",
+    "nachweis": [
+     {
+      "id": "lar-dicke",
+      "norm": "LAR / MLAR",
+      "source": [
+       {
+        "q": "LAR-BW-2025",
+        "stelle": "Abschnitt 4.3.1, S. 6"
+       }
+      ],
+      "geprueft": false
+     },
+     {
+      "id": "lar-abstand",
+      "norm": "LAR / MLAR",
+      "source": [
+       {
+        "q": "LAR-BW-2025",
+        "stelle": "Abschnitt 4.1.3, S. 5"
+       }
+      ],
+      "geprueft": false
+     },
+     {
+      "id": "lar-daemm",
+      "norm": "LAR / MLAR",
+      "source": [
+       {
+        "q": "LAR-BW-2025",
+        "stelle": "Abschnitt 4.3.3, S. 6"
+       }
+      ],
+      "geprueft": false
+     },
+     {
+      "id": "lar-daemm-br",
+      "norm": "LAR / MLAR",
+      "source": [
+       {
+        "q": "LAR-BW-2025",
+        "stelle": "Abschnitt 4.3.3, S. 6"
+       }
+      ],
+      "geprueft": false
+     },
+     {
+      "id": "lar-rohr-nb",
+      "norm": "LAR / MLAR",
+      "source": [
+       {
+        "q": "LAR-BW-2025",
+        "stelle": "Abschnitt 4.3.1, S. 6"
+       }
+      ],
+      "geprueft": false
+     },
+     {
+      "id": "lar-spalt",
+      "norm": "LAR / MLAR",
+      "source": [
+       {
+        "q": "LAR-BW-2025",
+        "stelle": "Abschnitt 4.3.2, S. 6"
+       }
+      ],
+      "geprueft": false
+     }
+    ]
+   },
+   "text": "HV-1 durch Brandschutzwand 240, keine Öffnung",
+   "massnahme": "Öffnung mindestens 161 × 161 mm ohne Zugabe; Erleichterung möglich: Durchführung nach Abschnitt 4.3.3 ohne geprüfte Abschottung",
+   "nr": 4
+  },
+  {
+   "art": "durchgang",
+   "ort": [
+    3058,
+    3000,
+    2650
+   ],
+   "elemente": [
+    "ZU-1",
+    "W1"
+   ],
+   "bauteilart": "wand",
+   "winkel": 90,
+   "oeffnung": {
+    "vorschlag": [
+     161,
+     161
+    ],
+    "zugabe": "fehlt (OFFENE_FRAGEN: durchbruch-zugabe)",
+    "senkrecht": {
+     "kernbohrung": 161
+    }
+   },
+   "brandschutz": {
+    "klasse": "keine Anforderung",
+    "status": "keine Anforderung",
+    "massnahme": "Bauteil ohne Anforderung an den Feuerwiderstand",
+    "bedingungen": [],
+    "pruefen": [],
+    "hinweise": [],
+    "norm": "M-LüAR",
+    "nachweis": []
+   },
+   "text": "ZU-1 durch Innenwand 115, keine Öffnung",
+   "massnahme": "Öffnung mindestens 161 × 161 mm ohne Zugabe",
+   "nr": 5
+  },
+  {
+   "art": "durchgang",
+   "ort": [
+    6120,
+    3000,
+    2650
+   ],
+   "elemente": [
+    "ZU-1",
+    "W2"
+   ],
+   "bauteilart": "wand",
+   "winkel": 90,
+   "oeffnung": {
+    "vorschlag": [
+     161,
+     161
+    ],
+    "zugabe": "fehlt (OFFENE_FRAGEN: durchbruch-zugabe)",
+    "senkrecht": {
+     "kernbohrung": 161
+    }
+   },
+   "brandschutz": {
+    "klasse": "feuerbeständig",
+    "status": "Brandschutzklappe nötig",
+    "massnahme": "Brandschutzklappe für ein feuerbeständiges Bauteil, Einbau nach Verwendbarkeitsnachweis",
+    "bedingungen": [
+     "Restöffnung mit Mineralfaser bis 50 mm, Schmelzpunkt über 1000 °C"
+    ],
+    "pruefen": [],
+    "hinweise": [],
+    "norm": "M-LüAR",
+    "nachweis": [
+     {
+      "id": "lue-klappe",
+      "norm": "M-LüAR",
+      "source": [
+       {
+        "q": "MLUEAR-2020",
+        "stelle": "Abschnitt 3.2.1, S. 6–7"
+       }
+      ],
+      "geprueft": false
+     },
+     {
+      "id": "lue-ausloesung",
+      "norm": "M-LüAR",
+      "source": [
+       {
+        "q": "MLUEAR-2020",
+        "stelle": "Abschnitt 4.2, S. 8"
+       }
+      ],
+      "geprueft": false
+     },
+     {
+      "id": "lue-rest",
+      "norm": "M-LüAR",
+      "source": [
+       {
+        "q": "MLUEAR-2020",
+        "stelle": "Abschnitt 5.2.1.2, S. 11"
+       }
+      ],
+      "geprueft": false
+     }
+    ]
+   },
+   "text": "ZU-1 durch Brandschutzwand 240, keine Öffnung",
+   "massnahme": "Öffnung mindestens 161 × 161 mm ohne Zugabe; Brandschutzklappe nötig: Brandschutzklappe für ein feuerbeständiges Bauteil, Einbau nach Verwendbarkeitsnachweis",
+   "nr": 6
+  }
+ ]
+}
