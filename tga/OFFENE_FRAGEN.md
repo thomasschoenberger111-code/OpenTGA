@@ -29,6 +29,13 @@ Für diese Werte wurde keine Quelle gefunden. Die Funktionen nehmen sie nur an, 
 | bsk-klassen | Brandschutz | Zuordnung feuerhemmend / hochfeuerhemmend / feuerbeständig zu EI-Klassen nach DIN EN 13501 und DIN 4102 | – | – |
 | durchbruch-zugabe | Kollision | Zugabe für Durchbrüche um Rohr und Kanal (Montagespalt) | mm | – |
 | montage-abstand | Kollision | Mindestabstände zwischen Rohren und zu Wänden für die Montage | mm | – |
+| anschlussart | Bauteile | Verbindungsart je Rohrreihe (Gewinde, Schweißen, Pressen, Löten, Stecken) steht in tga/src/modell.js, VERBINDUNG, aus der Bezeichnung der Reihe abgeleitet | – | – |
+| nichtbrennbar | Kollision | Nachweis, dass Stahl, Kupfer, Edelstahl und verzinktes Blech als nichtbrennbar gelten (DIN 4102-4); so setzt es tga/kollision/kollision.js an | – | – |
+| symbolgroesse-plan | Pläne | Größe der Zeichen auf Flucht- und Rettungsplan, Feuerwehrplan und Laufkarte | mm | – |
+| planfarben | Pläne | Genaue Farbtöne für Grün, Blau, Grau und Rot auf den Plänen (nur die Farbnamen sind belegt) | – | – |
+| zeichen-7010 | Symbole | Freie Vorlagen der Sicherheitszeichen DIN EN ISO 7010 und Bestätigung der Zeichennummern im Katalog | – | – |
+| zeichen-14034 | Symbole | Freie Vorlagen und Nummern der Zeichen DIN 14034-6 für Feuerwehrpläne | – | – |
+| zeichen-tga | Symbole | Vorlagen für Sanitärobjekte, Elektro (DIN EN 60617) und Lüftung (DIN EN ISO 4067-1); Übereinstimmung der gezeichneten Zeichen mit der Norm | – | – |
 
 ## Strittige Werte
 
