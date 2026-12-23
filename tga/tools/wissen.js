@@ -93,7 +93,18 @@ ${tab(['Feld', 'Regel'], B.plaene.feuerwehr, r => [r.feld, r.regel])}
 ${tab(['Feld', 'Regel'], B.plaene.laufkarte, r => [r.feld, r.regel])}
 ## Rohre und Luftleitungen
 
-${tab(['Bezeichnung', 'Typ', 'Material', 'da mm', 's mm', 'di mm', 'kg/m', 'l/m'], D.details, r => [r.bezeichnung, r.typ, r.material, r.da, r.s, r.di, r.gewicht_kg_m ?? r.masse_kg, r.inhalt_l_m])}
+${tab(['Bezeichnung', 'Typ', 'Material', 'da mm', 's mm', 'di mm', 'kg/m', 'l/m'], D.details.filter(r => /^(Rohr|Luftkanal)/.test(r.typ)), r => [r.bezeichnung, r.typ, r.material, r.da, r.s, r.di, r.gewicht_kg_m, r.inhalt_l_m])}
+## Formstücke
+
+z = Achse bis Rohranschlag, l = Achse bis Ende des Formstücks. Bei T-Stück und Abzweig gilt 1 und 3 für den Durchgang, 2 für den Abgang.
+
+${tab(['Bezeichnung', 'Winkel', 'r mm', 'z mm', 'l mm', 'Hinweis'], D.details.filter(r => r.typ === 'Bogen'), r => [r.bezeichnung, r.winkel, r.r, r.z ?? [r.z1, r.z2].filter(v => v != null), r.l, r.strittig || r.hinweis])}
+${tab(['Bezeichnung', 'z1 / z2 / z3', 'l1 / l2 / l3 oder l', 'Hinweis'], D.details.filter(r => /^(T-Stück|Abzweig)/.test(r.typ)), r => [r.bezeichnung, [r.z1, r.z2, r.z3].filter(v => v != null).join(' / '), r.l1 != null ? [r.l1, r.l2, r.l3].join(' / ') : r.l, r.strittig || r.hinweis])}
+${tab(['Bezeichnung', 'l mm'], D.details.filter(r => r.typ === 'Reduzierung'), r => [r.bezeichnung, r.l])}
+## Heizkörper, Armaturen, Pumpe
+
+${tab(['Heizkörper', 'Höhe', 'Tiefe', 'W/m bei 75/65/20', 'n', 'kg/m', 'l/m', 'Hinweis'], D.details.filter(r => r.typ === 'Heizkörper'), r => [r.bezeichnung, r.hoehe, r.tiefe, r.q_n_w_m, r.n, r.gewicht_kg_m, r.inhalt_l_m, r.strittig || r.hinweis])}
+${tab(['Teil', 'DN', 'l mm', 'Höhe mm', 'kvs m³/h'], D.details.filter(r => /^(Kugelhahn|Pumpe)/.test(r.typ)), r => [r.bezeichnung, r.dn, r.l, r.h ?? r.h2, r.kvs])}
 ## Normen aus der Aufgabe: Stand
 
 | Norm | Hinweis | Quelle |

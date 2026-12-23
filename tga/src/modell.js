@@ -12,7 +12,11 @@ const SYSTEME = {
   ZUL: { name: 'Zuluft', kategorie: 'Lüftung', art: 'kanal' }, ABL: { name: 'Abluft', kategorie: 'Lüftung', art: 'kanal' }, AUL: { name: 'Außenluft', kategorie: 'Lüftung', art: 'kanal' }, FOL: { name: 'Fortluft', kategorie: 'Lüftung', art: 'kanal' },
 };
 /** kind of joint by series, taken from what the product or its standard is made for (DIN EN 10255: pipe suitable for welding and threading) */
-const VERBINDUNG = { 'gewinderohr-m': ['Gewinde', 'Schweißen'], 'stahl-nahtlos': ['Schweißen'], 'stahl-geschweisst': ['Schweißen'], kupfer: ['Pressen', 'Löten'], 'edelstahl-press': ['Pressen'], wickelfalz: ['Stecken'], 'bogen-gepresst': ['Stecken'] };
+const VERBINDUNG = { 'gewinderohr-m': ['Gewinde', 'Schweißen'], 'stahl-nahtlos': ['Schweißen'], 'stahl-geschweisst': ['Schweißen'], kupfer: ['Pressen', 'Löten'], 'edelstahl-press': ['Pressen'], wickelfalz: ['Stecken'], 'bogen-gepresst': ['Stecken'], 'bogen-segment': ['Stecken'], tcpu: ['Stecken'], rcu: ['Stecken'], profipress: ['Pressen'], 'stahl-schweiss': ['Schweißen'], mepla: ['Pressen'], ht: ['Stecken'] };
+/** series of fittings that belong to a series of pipes */
+const FORMSTUECK = { wickelfalz: ['bogen-gepresst', 'bogen-segment', 'tcpu', 'rcu'], kupfer: ['profipress'], 'stahl-nahtlos': ['stahl-schweiss'], 'stahl-geschweisst': ['stahl-schweiss'], 'gewinderohr-m': ['stahl-schweiss'], mepla: ['mepla'], ht: ['ht'] };
+/** library bend for a pipe and an angle, or null */
+const bogenFuer = (rohr, winkel) => D.details.find(b => b.typ === 'Bogen' && (FORMSTUECK[rohr.reihe] || []).includes(b.reihe) && Math.abs(b.winkel - winkel) <= 0.5 && b.l && (rohr.typ === 'Luftkanal rund' ? b.dn === rohr.dn : b.da === rohr.da)) || null;
 const FLUSS = ['ein', 'aus'];
 
 /** the library line of a part, or null for a marker without a part */
@@ -30,10 +34,10 @@ function anschluesse(t) {
 /** geometry of a part: axis, radius with and without insulation. Built from the parameters every time. */
 function geometrie(t) {
   if (t.platzhalter) return { id: t.id, zeichen: t.platzhalter, orte: anschluesse(t).map(a => a.ort) };
-  const d = detail(t), ra = (d.da ?? d.di) / 2, daemm = zahl(t.daemmung ?? 0, `${t.id}: Dämmung`, { min: 0 }), g = { id: t.id, ra, ri: d.di / 2, rMitDaemmung: ra + daemm };
+  const d = detail(t), ra = (d.da ?? d.di) / 2, daemm = zahl(t.daemmung ?? 0, `${t.id}: Dämmung`, { min: 0 }), g = { id: t.id, ra, ...(d.di ? { ri: d.di / 2 } : {}), rMitDaemmung: ra + daemm };
   if (d.typ !== 'Bogen') return { ...g, achse: [t.ort, add(t.ort, einheit(t.richtung), positiv(t.laenge, `${t.id}: Länge`))], laenge: t.laenge };
-  const [e, a] = bogenRichtungen(t, d), ecke = add(t.ort, e, d.l), m = add(add(ecke, e, -d.r), a, d.r), N = 8, achse = [t.ort]; for (let i = 0; i <= N; i++) { const w = i / N * d.winkel * Math.PI / 180; achse.push(add(add(m, a, -d.r * Math.cos(w)), e, d.r * Math.sin(w))); } achse.push(add(ecke, a, d.l));
-  const kurz = achse.filter((p, i) => !i || norm(sub(p, achse[i - 1])) > 1e-6); return { ...g, achse: kurz, laenge: 2 * (d.l - d.r) + d.r * d.winkel * Math.PI / 180 };
+  const [e, a] = bogenRichtungen(t, d), ecke = add(t.ort, e, d.l), W = d.winkel * Math.PI / 180, T = Math.min(d.r ? d.r * Math.tan(W / 2) : d.z ?? d.l, d.l), rr = T / Math.tan(W / 2), q = einheit(add(a, e, -dot(a, e))), anf = add(ecke, e, -T), m = add(anf, q, rr), N = 8, achse = [t.ort]; for (let i = 0; i <= N; i++) { const w = i / N * W; achse.push(add(add(m, q, -rr * Math.cos(w)), e, rr * Math.sin(w))); } achse.push(add(ecke, a, d.l));
+  const kurz = achse.filter((p, i) => !i || norm(sub(p, achse[i - 1])) > 1e-6); return { ...g, achse: kurz, laenge: 2 * (d.l - T) + rr * W };
 }
 
 /** reasons why two connections do not fit; an empty list means they do */
@@ -77,7 +81,7 @@ function leitung(modell, { praefix, detail: id, system, punkte, daemmung = 0 }) 
   const setze = (t, i = 0) => { modell.dazu(t); neu.push(t.id); if (ende) modell.verbinde(ende, [t.id, i]); ende = [t.id, 1]; };
   for (let i = 1; i < n; i++) {
     const e = einheit(sub(punkte[i], punkte[i - 1])), last = i === n - 1; let ab = 0, bogen = null, a = null;
-    if (!last) { a = einheit(sub(punkte[i + 1], punkte[i])); const w = Math.acos(Math.max(-1, Math.min(1, dot(e, a)))) * 180 / Math.PI; if (w < 0.5) throw new Error('Zwei gerade Stücke hintereinander: Punkt weglassen'); bogen = D.details.find(b => b.typ === 'Bogen' && b.dn != null && b.dn === d.dn && d.typ === 'Luftkanal rund' && Math.abs(b.winkel - w) <= 0.5) || null; ab = bogen ? bogen.l : 0; bogen ||= { fehlt: w }; }
+    if (!last) { a = einheit(sub(punkte[i + 1], punkte[i])); const w = Math.acos(Math.max(-1, Math.min(1, dot(e, a)))) * 180 / Math.PI; if (w < 0.5) throw new Error('Zwei gerade Stücke hintereinander: Punkt weglassen'); bogen = bogenFuer(d, w); ab = bogen ? bogen.l : 0; bogen ||= { fehlt: w }; }
     const ziel = add(punkte[i], e, -ab), l = dot(sub(ziel, start), e); if (l < -1e-6) throw new Error(`Zu wenig Platz für den Bogen bei Punkt ${i}`);
     if (l > 1e-6) setze({ id: `${praefix}-${++nr}`, detail: id, system, ort: start, richtung: e, laenge: l, daemmung });
     if (last) break; start = ziel;
@@ -88,4 +92,4 @@ function leitung(modell, { praefix, detail: id, system, punkte, daemmung = 0 }) 
 }
 /** what the calculations need of a part: always from the same parameters as the geometry */
 const rechenwerte = t => { const d = detail(t); if (!d) throw new Error(`${t.id}: Platzhalter ohne Maße kann nicht gerechnet werden`); return { teil: d, laenge_m: geometrie(t).laenge / 1000, daemmung: t.daemmung ?? 0, nachweis: nachweis(d.id) }; };
-module.exports = { SYSTEME, VERBINDUNG, FLUSS, Modell, anschluesse, geometrie, detail, passt, leitung, rechenwerte, vek: { add, sub, dot, norm, einheit, neg } };
+module.exports = { SYSTEME, VERBINDUNG, FORMSTUECK, bogenFuer, FLUSS, Modell, anschluesse, geometrie, detail, passt, leitung, rechenwerte, vek: { add, sub, dot, norm, einheit, neg } };

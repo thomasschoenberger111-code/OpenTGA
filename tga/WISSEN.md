@@ -366,11 +366,374 @@ Gelesen wurde die LAR Baden-Württemberg vom November 2025. Sie beruht auf der M
 | DN 800 | Luftkanal rund | Stahl verzinkt | 801,6 | 0,8 | 800 |  |  | DIN EN 1506 | [LINDAB-SR](#lindab-sr), Maßtabelle; [VDE-1506](#vde-1506), S. 84 |
 | DN 1000 | Luftkanal rund | Stahl verzinkt | 1001,8 | 0,9 | 1000 |  |  | DIN EN 1506 | [LINDAB-SR](#lindab-sr), Maßtabelle; [VDE-1506](#vde-1506), S. 84 |
 | DN 1250 | Luftkanal rund | Stahl verzinkt | 1251,8 | 0,9 | 1250 |  |  | DIN EN 1506 | [LINDAB-SR](#lindab-sr), Maßtabelle; [VDE-1506](#vde-1506), S. 84 |
-| Bogen 90° DN 80 | Bogen | Stahl verzinkt |  |  | 80 | 0,26 |  | DIN EN 1506 | [LINDAB-BU](#lindab-bu), BU 90°; [LINDAB-MT](#lindab-mt), S. 9 |
-| Bogen 90° DN 100 | Bogen | Stahl verzinkt |  |  | 100 | 0,31 |  | DIN EN 1506 | [LINDAB-BU](#lindab-bu), BU 90°; [LINDAB-MT](#lindab-mt), S. 9 |
-| Bogen 90° DN 125 | Bogen | Stahl verzinkt |  |  | 125 | 0,48 |  | DIN EN 1506 | [LINDAB-BU](#lindab-bu), BU 90°; [LINDAB-MT](#lindab-mt), S. 9 |
-| Bogen 90° DN 160 | Bogen | Stahl verzinkt |  |  | 160 | 0,66 |  | DIN EN 1506 | [LINDAB-BU](#lindab-bu), BU 90°; [LINDAB-MT](#lindab-mt), S. 9 |
-| Bogen 90° DN 200 | Bogen | Stahl verzinkt |  |  | 200 | 1,12 |  | DIN EN 1506 | [LINDAB-BU](#lindab-bu), BU 90°; [LINDAB-MT](#lindab-mt), S. 9 |
+| 16x2,25 | Rohr | Verbundrohr | 16 | 2,25 | 11,5 |  |  | Herstellermaß | [MEPLA-TD](#mepla-td), Tabelle 18 |
+| 20x2,5 | Rohr | Verbundrohr | 20 | 2,5 | 15 |  |  | Herstellermaß | [MEPLA-TD](#mepla-td), Tabelle 18 |
+| 26x3 | Rohr | Verbundrohr | 26 | 3 | 20 |  |  | Herstellermaß | [MEPLA-TD](#mepla-td), Tabelle 18; [MEPLA-DBL](#mepla-dbl), Tabelle 68 |
+| 32x3 | Rohr | Verbundrohr | 32 | 3 | 26 |  |  | Herstellermaß | [MEPLA-TD](#mepla-td), Tabelle 18; [MEPLA-DBL](#mepla-dbl), Tabelle 68 |
+| 40x3,5 | Rohr | Verbundrohr | 40 | 3,5 | 33 |  |  | Herstellermaß | [MEPLA-TD](#mepla-td), Tabelle 18; [MEPLA-DBL](#mepla-dbl), Tabelle 68 |
+| 50x4 | Rohr | Verbundrohr | 50 | 4 | 42 |  |  | Herstellermaß | [MEPLA-TD](#mepla-td), Tabelle 18; [MEPLA-DBL](#mepla-dbl), Tabelle 68 |
+| 63x4,5 | Rohr | Verbundrohr | 63 | 4,5 | 54 |  |  | Herstellermaß | [MEPLA-TD](#mepla-td), Tabelle 18; [MEPLA-DBL](#mepla-dbl), Tabelle 68 |
+| HT DN/OD 32 | Rohr | PP | 32 | 1,8 | 28,4 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEM |
+| HT DN/OD 40 | Rohr | PP | 40 | 1,8 | 36,4 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEM |
+| HT DN/OD 50 | Rohr | PP | 50 | 1,8 | 46,4 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEM |
+| HT DN/OD 75 | Rohr | PP | 75 | 1,9 | 71,2 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEM |
+| HT DN/OD 90 | Rohr | PP | 90 | 2,2 | 85,6 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEM |
+| HT DN/OD 110 | Rohr | PP | 110 | 2,7 | 104,6 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEM |
+| HT DN/OD 125 | Rohr | PP | 125 | 3,1 | 118,8 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEM |
+| HT DN/OD 160 | Rohr | PP | 160 | 3,9 | 152,2 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEM |
+
+## Formstücke
+
+z = Achse bis Rohranschlag, l = Achse bis Ende des Formstücks. Bei T-Stück und Abzweig gilt 1 und 3 für den Durchgang, 2 für den Abgang.
+
+| Bezeichnung | Winkel | r mm | z mm | l mm | Hinweis | Norm | Quelle |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Bogen 90° DN 80 | 90 | 100 |  | 105 |  | DIN EN 1506 | [LINDAB-BU](#lindab-bu), BU 90°; [LINDAB-MT](#lindab-mt), S. 9 |
+| Bogen 90° DN 100 | 90 | 100 |  | 100 |  | DIN EN 1506 | [LINDAB-BU](#lindab-bu), BU 90°; [LINDAB-MT](#lindab-mt), S. 9 |
+| Bogen 90° DN 125 | 90 | 125 |  | 125 |  | DIN EN 1506 | [LINDAB-BU](#lindab-bu), BU 90°; [LINDAB-MT](#lindab-mt), S. 9 |
+| Bogen 90° DN 160 | 90 | 160 |  | 160 |  | DIN EN 1506 | [LINDAB-BU](#lindab-bu), BU 90°; [LINDAB-MT](#lindab-mt), S. 9 |
+| Bogen 90° DN 200 | 90 | 200 |  | 200 |  | DIN EN 1506 | [LINDAB-BU](#lindab-bu), BU 90°; [LINDAB-MT](#lindab-mt), S. 9 |
+| Profipress-Bogen 90° 15 | 90 |  | 16 | 38 |  | Herstellermaß | [VIEGA-2416](#viega-2416), Z-Maße |
+| Profipress-Bogen 90° 18 | 90 |  | 18 | 40 |  | Herstellermaß | [VIEGA-2416](#viega-2416), Z-Maße |
+| Profipress-Bogen 90° 22 | 90 |  | 26 | 49 |  | Herstellermaß | [VIEGA-2416](#viega-2416), Z-Maße |
+| Profipress-Bogen 90° 28 | 90 |  | 31 | 55 |  | Herstellermaß | [VIEGA-2416](#viega-2416), Z-Maße |
+| Profipress-Bogen 90° 35 | 90 |  | 33 | 59 |  | Herstellermaß | [VIEGA-2416](#viega-2416), Z-Maße |
+| Profipress-Bogen 90° 42 | 90 |  | 33 | 69 |  | Herstellermaß | [VIEGA-2416](#viega-2416), Z-Maße |
+| Profipress-Bogen 90° 54 | 90 |  | 55 | 95 |  | Herstellermaß | [VIEGA-2416](#viega-2416), Z-Maße |
+| Rohrbogen 90° 3D DN 15 | 90 | 38 | 38 | 38 |  | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108; [WH-280](#wh-280), Bauart 3D |
+| Rohrbogen 90° 3D DN 20 | 90 | 38 | 38 | 38 |  | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108; [WH-280](#wh-280), Bauart 3D |
+| Rohrbogen 90° 3D DN 25 | 90 | 38 | 38 | 38 |  | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108 |
+| Rohrbogen 90° 3D DN 32 | 90 | 48 | 48 | 48 |  | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108 |
+| Rohrbogen 90° 3D DN 40 | 90 | 57 | 57 | 57 |  | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108 |
+| Rohrbogen 90° 3D DN 50 | 90 | 76 | 76 | 76 |  | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108 |
+| Rohrbogen 90° 3D DN 65 | 90 | 94 | 94 | 94 | Bei DN 65 nennen Tabellen 94 oder 95 mm | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108 **strittig:** Bei DN 65 nennen Tabellen 94 oder 95 mm |
+| Rohrbogen 90° 3D DN 80 | 90 | 114 | 114 | 114 |  | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108 |
+| Rohrbogen 90° 3D DN 100 | 90 | 152 | 152 | 152 |  | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108 |
+| Rohrbogen 90° 3D DN 125 | 90 | 190 | 190 | 190 |  | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108 |
+| Rohrbogen 90° 3D DN 150 | 90 | 229 | 229 | 229 |  | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108 |
+| Rohrbogen 90° 3D DN 200 | 90 | 305 | 305 | 305 |  | DIN EN 10253-2, Bauart 3D | [TK-ROHRZUB](#tk-rohrzub), S. 106–108 |
+| Mepla Winkel 90° 16 | 90 |  | 18 | 44 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 90°, L; [MEPLA-TD](#mepla-td), L und Z |
+| Mepla Winkel 90° 20 | 90 |  | 22 | 51 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 90°, L; [MEPLA-TD](#mepla-td), L und Z |
+| Mepla Winkel 90° 26 | 90 |  | 22 | 55 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 90°, L; [MEPLA-TD](#mepla-td), L und Z |
+| Mepla Winkel 90° 32 | 90 |  | 26 | 64 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 90°, L; [MEPLA-TD](#mepla-td), L und Z |
+| Mepla Winkel 90° 40 | 90 |  | 32 | 76 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 90°, L; [MEPLA-TD](#mepla-td), L und Z |
+| Mepla Winkel 90° 50 | 90 |  |  | 88 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 90°, L |
+| Mepla Winkel 90° 63 | 90 |  |  | 120 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 90°, L |
+| Mepla Winkel 45° 26 | 45 |  |  | 48 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 45°, L |
+| Mepla Winkel 45° 32 | 45 |  |  | 55 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 45°, L |
+| Mepla Winkel 45° 40 | 45 |  |  | 65 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 45°, L |
+| Mepla Winkel 45° 50 | 45 |  |  | 74 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 45°, L |
+| Mepla Winkel 45° 63 | 45 |  |  | 95 |  | Herstellermaß | [MEPLA-SORT](#mepla-sort), Winkel 45°, L |
+| HTB Bogen 15° DN/OD 32 | 15 |  | 3, 8 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 15° DN/OD 40 | 15 |  | 5, 9 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 15° DN/OD 50 | 15 |  | 5, 9 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 15° DN/OD 75 | 15 |  | 7, 11 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 15° DN/OD 90 | 15 |  | 6, 12 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 15° DN/OD 110 | 15 |  | 9, 17 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 15° DN/OD 125 | 15 |  | 10, 17 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 15° DN/OD 160 | 15 |  | 13, 22 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 30° DN/OD 32 | 30 |  | 6, 10 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 30° DN/OD 40 | 30 |  | 7, 11 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 30° DN/OD 50 | 30 |  | 9, 13 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 30° DN/OD 75 | 30 |  | 12, 16 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 30° DN/OD 90 | 30 |  | 13, 18 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 30° DN/OD 110 | 30 |  | 17, 24 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 30° DN/OD 125 | 30 |  | 19, 25 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 30° DN/OD 160 | 30 |  | 24, 32 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 45° DN/OD 32 | 45 |  | 9, 12 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 45° DN/OD 40 | 45 |  | 10, 14 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 45° DN/OD 50 | 45 |  | 12, 16 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 45° DN/OD 75 | 45 |  | 18 |  | Zeile der Quelle nennt 16 / 12 mm; z1 = 18 mm aus HTEA 75/75 45°, z1 ist bei allen anderen DN gleich | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB **strittig:** Zeile der Quelle nennt 16 / 12 mm; z1 = 18 mm aus HTEA 75/75 45°, z1 ist bei allen anderen DN gleich |
+| HTB Bogen 45° DN/OD 90 | 45 |  | 20, 25 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 45° DN/OD 110 | 45 |  | 25 |  | Zeile der Quelle nennt 17 / 24 mm wie bei 30°; das ist kleiner als geometrisch möglich. z1 = 25 mm aus HTEA 110/110 45°, z1 ist bei allen anderen DN gleich | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB **strittig:** Zeile der Quelle nennt 17 / 24 mm wie bei 30°; das ist kleiner als geometrisch möglich. z1 = 25 mm aus HTEA 110/110 45°, z1 ist bei allen anderen DN gleich |
+| HTB Bogen 45° DN/OD 125 | 45 |  | 28, 34 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 45° DN/OD 160 | 45 |  | 36, 46 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 67° DN/OD 32 | 67 |  | 14, 17 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 67° DN/OD 40 | 67 |  | 16, 20 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 67° DN/OD 50 | 67 |  | 22, 23 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 67° DN/OD 75 | 67 |  | 28, 31 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 67° DN/OD 90 | 67 |  | 32, 36 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 67° DN/OD 110 | 67 |  | 40, 44 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 67° DN/OD 125 | 67 |  |  |  | Quelle wiederholt die Zeile DN 110: Maße nicht übernommen | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB **strittig:** Quelle wiederholt die Zeile DN 110: Maße nicht übernommen |
+| HTB Bogen 87° DN/OD 32 | 87 |  | 19, 23 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 87° DN/OD 40 | 87 |  | 23, 26 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 87° DN/OD 50 | 87 |  | 28, 31 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 87° DN/OD 75 | 87 |  | 40, 43 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 87° DN/OD 90 | 87 |  | 46, 49 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 87° DN/OD 110 | 87 |  | 57, 61 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 87° DN/OD 125 | 87 |  | 65, 71 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| HTB Bogen 87° DN/OD 160 | 87 |  | 83, 96 |  |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTB |
+| Segmentbogen 90° DN 250 | 90 | 250 |  | 250 | Quelle nennt r = d; Einbaumaß l = r aus der Geometrie abgeleitet | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 60, BFU 90° |
+| Segmentbogen 90° DN 315 | 90 | 315 |  | 315 | Quelle nennt r = d; Einbaumaß l = r aus der Geometrie abgeleitet | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 60, BFU 90° |
+| Segmentbogen 90° DN 400 | 90 | 400 |  | 400 | Quelle nennt r = d; Einbaumaß l = r aus der Geometrie abgeleitet | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 60, BFU 90° |
+| Segmentbogen 90° DN 500 | 90 | 500 |  | 500 | Quelle nennt r = d; Einbaumaß l = r aus der Geometrie abgeleitet | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 60, BFU 90° |
+| Segmentbogen 90° DN 630 | 90 | 630 |  | 630 | Quelle nennt r = d; Einbaumaß l = r aus der Geometrie abgeleitet | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 60, BFU 90° |
+| Bogen 45° DN 80 | 45 | 100 |  | 41 |  | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 57 |
+| Bogen 45° DN 100 | 45 | 100 |  | 41 |  | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 57 |
+| Bogen 45° DN 125 | 45 | 125 |  | 52 |  | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 57 |
+| Bogen 45° DN 160 | 45 | 160 |  | 66 |  | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 57 |
+| Bogen 45° DN 200 | 45 | 200 |  | 83 |  | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 57 |
+| Bogen 45° DN 250 | 45 | 250 |  | 104 |  | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 62 |
+| Bogen 45° DN 315 | 45 | 315 |  | 130 |  | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 62 |
+| Bogen 45° DN 400 | 45 | 400 |  | 166 |  | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 62 |
+| Bogen 45° DN 500 | 45 | 500 |  | 207 |  | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 62 |
+| Bogen 45° DN 630 | 45 | 630 |  | 261 |  | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 62 |
+
+| Bezeichnung | z1 / z2 / z3 | l1 / l2 / l3 oder l | Hinweis | Norm | Quelle |
+| --- | --- | --- | --- | --- | --- |
+| Profipress-T-Stück 12 x 12 x 12 | 18 / 9 / 18 | 36 / 27 / 36 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 15 x 12 x 15 | 16 / 12 / 16 | 39 / 30 / 39 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 15 x 15 x 15 | 19 / 11 / 19 | 41 / 33 / 41 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 15 x 18 x 15 | 20 / 13 / 20 | 42 / 35 / 42 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 15 x 22 x 15 | 23 / 15 / 23 | 45 / 38 / 45 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 18 x 12 x 18 | 17 / 13 / 17 | 39 / 31 / 39 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 18 x 15 x 15 | 18 / 13 / 23 | 41 / 35 / 45 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 18 x 15 x 18 | 18 / 13 / 18 | 41 / 35 / 41 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 18 x 18 x 15 | 20 / 13 / 25 | 42 / 35 / 47 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 18 x 18 x 18 | 20 / 13 / 20 | 42 / 35 / 42 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 18 x 22 x 18 | 23 / 13 / 23 | 45 / 36 / 45 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 22 x 12 x 22 | 16 / 15 / 16 | 39 / 33 / 39 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 22 x 15 x 15 | 17 / 15 / 25 | 41 / 37 / 47 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 22 x 15 x 18 | 17 / 15 / 22 | 41 / 37 / 44 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 22 x 15 x 22 | 18 / 15 / 18 | 41 / 37 / 41 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 22 x 18 x 15 | 19 / 15 / 28 | 42 / 37 / 50 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 22 x 18 x 18 | 19 / 15 / 25 | 42 / 37 / 47 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 22 x 18 x 22 | 19 / 15 / 19 | 42 / 37 / 42 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 22 x 22 x 15 | 21 / 15 / 29 | 45 / 38 / 51 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 22 x 22 x 18 | 21 / 15 / 29 | 45 / 38 / 51 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 22 x 22 x 22 | 19 / 15 / 19 | 42 / 38 / 42 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 22 x 28 x 22 | 25 / 15 / 25 | 48 / 39 / 48 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 28 x 15 x 22 | 17 / 19 / 23 | 41 / 41 / 46 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 28 x 15 x 28 | 17 / 19 / 17 | 41 / 41 / 41 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 28 x 18 x 22 | 18 / 19 / 24 | 42 / 41 / 47 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 28 x 18 x 28 | 18 / 19 / 18 | 42 / 41 / 42 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 28 x 22 x 22 | 21 / 19 / 27 | 45 / 42 / 50 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 28 x 22 x 28 | 20 / 19 / 20 | 45 / 42 / 45 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 28 x 28 x 22 | 23 / 19 / 30 | 48 / 43 / 53 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 28 x 28 x 28 | 24 / 19 / 24 | 48 / 43 / 48 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 35 x 15 x 35 | 17 / 22 / 17 | 44 / 44 / 44 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 35 x 18 x 35 | 18 / 22 / 18 | 44 / 44 / 44 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 35 x 22 x 28 | 19 / 22 / 29 | 46 / 45 / 53 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 35 x 22 x 35 | 19 / 22 / 19 | 46 / 45 / 46 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 35 x 28 x 28 | 22 / 22 / 32 | 49 / 46 / 56 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 35 x 28 x 35 | 22 / 22 / 22 | 49 / 46 / 49 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 35 x 35 x 22 | 26 / 22 / 40 | 52 / 48 / 63 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 35 x 35 x 28 | 26 / 22 / 35 | 52 / 48 / 59 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 35 x 35 x 35 | 26 / 22 / 26 | 52 / 48 / 52 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 42 x 22 x 42 | 17 / 29 / 17 | 53 / 52 / 53 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 42 x 28 x 42 | 19 / 29 / 19 | 55 / 53 / 55 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 42 x 35 x 42 | 22 / 29 / 22 | 58 / 55 / 58 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 42 x 42 x 42 | 29 / 29 / 29 | 65 / 65 / 65 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 54 x 22 x 54 | 19 / 35 / 19 | 60 / 58 / 60 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 54 x 28 x 54 | 22 / 35 / 22 | 63 / 59 / 63 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 54 x 35 x 54 | 26 / 35 / 26 | 67 / 61 / 67 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 54 x 42 x 54 | 29 / 35 / 29 | 69 / 71 / 69 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| Profipress-T-Stück 54 x 54 x 54 | 35 / 35 / 35 | 75 / 75 / 75 |  | Herstellermaß | [VIEGA-2418](#viega-2418), Z-Maße |
+| T-Stück DN 15 | 25 / 25 / 25 | 25 / 25 / 25 |  | DIN EN 10253-2 | [TK-ROHRZUB](#tk-rohrzub), S. 111–113, Maße F und G |
+| T-Stück DN 20 | 29 / 29 / 29 | 29 / 29 / 29 |  | DIN EN 10253-2 | [TK-ROHRZUB](#tk-rohrzub), S. 111–113, Maße F und G |
+| T-Stück DN 25 | 38 / 38 / 38 | 38 / 38 / 38 |  | DIN EN 10253-2 | [TK-ROHRZUB](#tk-rohrzub), S. 111–113, Maße F und G |
+| T-Stück DN 32 | 48 / 48 / 48 | 48 / 48 / 48 |  | DIN EN 10253-2 | [TK-ROHRZUB](#tk-rohrzub), S. 111–113, Maße F und G |
+| T-Stück DN 40 | 57 / 57 / 57 | 57 / 57 / 57 |  | DIN EN 10253-2 | [TK-ROHRZUB](#tk-rohrzub), S. 111–113, Maße F und G |
+| T-Stück DN 50 | 64 / 64 / 64 | 64 / 64 / 64 |  | DIN EN 10253-2 | [TK-ROHRZUB](#tk-rohrzub), S. 111–113, Maße F und G |
+| T-Stück DN 65 | 76 / 76 / 76 | 76 / 76 / 76 |  | DIN EN 10253-2 | [TK-ROHRZUB](#tk-rohrzub), S. 111–113, Maße F und G |
+| T-Stück DN 80 | 86 / 86 / 86 | 86 / 86 / 86 |  | DIN EN 10253-2 | [TK-ROHRZUB](#tk-rohrzub), S. 111–113, Maße F und G |
+| T-Stück DN 100 | 105 / 105 / 105 | 105 / 105 / 105 |  | DIN EN 10253-2 | [TK-ROHRZUB](#tk-rohrzub), S. 111–113, Maße F und G |
+| Mepla T-Stück 16 |  | 48 / 48 / 48 | Quelle nennt nur die Gesamtlänge L; Abgang mit L/2 abgeleitet (gleichschenklig) | Herstellermaß | [MEPLA-SORT](#mepla-sort), T-Stück egal, L |
+| Mepla T-Stück 20 |  | 50.5 / 50.5 / 50.5 | Quelle nennt nur die Gesamtlänge L; Abgang mit L/2 abgeleitet (gleichschenklig) | Herstellermaß | [MEPLA-SORT](#mepla-sort), T-Stück egal, L |
+| Mepla T-Stück 26 |  | 55 / 55 / 55 | Quelle nennt nur die Gesamtlänge L; Abgang mit L/2 abgeleitet (gleichschenklig) | Herstellermaß | [MEPLA-SORT](#mepla-sort), T-Stück egal, L |
+| Mepla T-Stück 32 |  | 64 / 64 / 64 | Quelle nennt nur die Gesamtlänge L; Abgang mit L/2 abgeleitet (gleichschenklig) | Herstellermaß | [MEPLA-SORT](#mepla-sort), T-Stück egal, L |
+| Mepla T-Stück 40 |  | 76 / 76 / 76 | Quelle nennt nur die Gesamtlänge L; Abgang mit L/2 abgeleitet (gleichschenklig) | Herstellermaß | [MEPLA-SORT](#mepla-sort), T-Stück egal, L |
+| Mepla T-Stück 50 |  | 88 / 88 / 88 | Quelle nennt nur die Gesamtlänge L; Abgang mit L/2 abgeleitet (gleichschenklig) | Herstellermaß | [MEPLA-SORT](#mepla-sort), T-Stück egal, L |
+| Mepla T-Stück 63 |  | 116 / 116 / 116 | Quelle nennt nur die Gesamtlänge L; Abgang mit L/2 abgeleitet (gleichschenklig) | Herstellermaß | [MEPLA-SORT](#mepla-sort), T-Stück egal, L |
+| HTEA Abzweig 45° DN/OD 32/32 | 9 / 40 / 40 | 95 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 40/40 | 10 / 50 / 50 | 104 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 50/40 | 5 / 57 / 55 | 106 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 50/50 | 12 / 62 / 62 | 125 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 75/50 | 1 / 79 / 74 | 128 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 75/75 | 18 / 92 / 92 | 164 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 90/50 | 9 / 90 / 82 | 127 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 90/75 | 9 / 103 / 100 | 163 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 90/90 | 20 / 110 / 110 | 184 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 110/50 | 17 / 104 / 94 | 152 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 110/75 | 1 / 120 / 115 | 175 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 110/110 | 25 / 135 / 135 | 218 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 125/110 | 18 / 144 / 142 | 224 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 125/125 | 28 / 152 / 152 | 249 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 160/110 | 1 / 228 / 158 | 242 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 45° DN/OD 160/160 | 36 / 194 / 194 | 309 | Quelle druckt z3 = „1944“, übernommen 194 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA **strittig:** Quelle druckt z3 = „1944“, übernommen 194 |
+| HTEA Abzweig 67° DN/OD 32/32 | 14 / 27 / 27 | 86 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 67° DN/OD 40/40 | 16 / 33 / 33 | 99 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 67° DN/OD 50/40 | 14 / 39 / 35 | 95 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 67° DN/OD 50/50 | 20 / 41 / 41 | 110 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 67° DN/OD 75/50 | 14 / 54 / 46 | 115 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 67° DN/OD 75/75 | 28 / 66 / 60 | 143 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 67° DN/OD 110/50 | 8 / 73 / 54 | 125 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 67° DN/OD 110/75 | 22 / 78 / 68 | 148 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 67° DN/OD 110/110 | 40 / 88 / 88 | 186 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 32/32 | 19 / 21 / 21 | 85 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 40/40 | 23 / 25 / 25 | 92 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 50/40 | 23 / 30 / 25 | 94 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 50/50 | 28 / 30 / 30 | 109 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 75/50 | 27 / 43 / 31 | 112 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 75/75 | 40 / 43 / 43 | 138 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 90/50 | 26 / 50 / 31 | 111 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 90/75 | 39 / 51 / 44 | 137 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 90/90 | 56 / 70 / 51 | 161 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 110/50 | 28 / 60 / 34 | 120 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 110/75 | 40 / 60 / 46 | 149 | L: eine Ausgabe nennt 113 mm, der Katalog 7/2019 149 mm; nur 149 passt zu z1 + z3 + Einstecklänge | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA; [OSTENDORF-2019](#ostendorf-2019), HTEA 87° **strittig:** L: eine Ausgabe nennt 113 mm, der Katalog 7/2019 149 mm; nur 149 passt zu z1 + z3 + Einstecklänge |
+| HTEA Abzweig 87° DN/OD 110/110 | 57 / 64 / 64 | 183 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 125/110 | 58 / 70 / 64 | 191 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 125/125 | 65 / 71 / 71 | 205 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 160/110 | 66 / 87 / 64 | 219 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| HTEA Abzweig 87° DN/OD 160/160 | 83 / 91 / 91 | 253 |  | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTEA |
+| T-Stück DN 80 / 80 |  | 70 / 52 / 70 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 100 / 80 |  | 48.5 / 60 / 48.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 100 / 100 |  | 65 / 65 / 65 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 125 / 80 |  | 48.5 / 72 / 48.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 125 / 100 |  | 65 / 78 / 65 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 125 / 125 |  | 82.5 / 83 / 82.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 160 / 80 |  | 70 / 92 / 70 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 160 / 100 |  | 65 / 95 / 65 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 160 / 125 |  | 83 / 100 / 83 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 160 / 160 |  | 104.5 / 105 / 104.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 200 / 80 |  | 70 / 112 / 70 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 200 / 100 |  | 87.5 / 115 / 87.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 200 / 125 |  | 107.5 / 115 / 107.5 | l3 je Ausgabe 115 oder 120 mm | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 **strittig:** l3 je Ausgabe 115 oder 120 mm |
+| T-Stück DN 200 / 160 |  | 104.5 / 125 / 104.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 200 / 200 |  | 124.5 / 125 / 124.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 250 / 80 |  | 78 / 137 / 78 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 250 / 100 |  | 87.5 / 140 / 87.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 250 / 125 |  | 110 / 145 / 110 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 250 / 160 |  | 128 / 150 / 128 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 250 / 200 |  | 153 / 150 / 153 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 250 / 250 |  | 148 / 150 / 148 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 315 / 80 |  | 78 / 170 / 78 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 315 / 100 |  | 87.5 / 173 / 87.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 315 / 125 |  | 110 / 178 / 110 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 315 / 160 |  | 128 / 182 / 128 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 315 / 200 |  | 153 / 182 / 153 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 315 / 250 |  | 175 / 182 / 175 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 315 / 315 |  | 181.5 / 182 / 181.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 400 / 100 |  | 87.5 / 215 / 87.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 400 / 125 |  | 112.5 / 220 / 112.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 400 / 160 |  | 133 / 225 / 133 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 400 / 200 |  | 150 / 225 / 150 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 400 / 250 |  | 175 / 225 / 175 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 400 / 315 |  | 207.5 / 225 / 207.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 400 / 400 |  | 255 / 225 / 255 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 500 / 100 |  | 87.5 / 265 / 87.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 500 / 125 |  | 112.5 / 270 / 112.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 500 / 160 |  | 133 / 275 / 133 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 500 / 200 |  | 150 / 275 / 150 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 500 / 250 |  | 175 / 275 / 175 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 500 / 315 |  | 207.5 / 275 / 207.5 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 500 / 400 |  | 255 / 275 / 255 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+| T-Stück DN 500 / 500 |  | 276 / 290 / 276 | l ist die Gesamtlänge, l3 der Abgang ab Achse (so aus der Zeichnung gelesen) | DIN EN 1506 | [LINDAB-TCPU](#lindab-tcpu), S. 86–88 |
+
+| Bezeichnung | l mm | Norm | Quelle |
+| --- | --- | --- | --- |
+| Reduzierstück DN 20 / DN 15 | 38 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 25 / DN 15 | 51 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 25 / DN 20 | 51 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 32 / DN 15 | 51 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 32 / DN 20 | 51 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 32 / DN 25 | 51 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 40 / DN 15 | 64 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 40 / DN 20 | 64 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 40 / DN 25 | 64 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 40 / DN 32 | 64 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 50 / DN 20 | 76 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 50 / DN 25 | 76 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 50 / DN 32 | 76 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 50 / DN 40 | 76 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 65 / DN 25 | 89 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 65 / DN 32 | 89 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 65 / DN 40 | 89 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 65 / DN 50 | 89 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 80 / DN 32 | 89 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 80 / DN 40 | 89 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 80 / DN 50 | 89 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Reduzierstück DN 80 / DN 65 | 89 | DIN EN 10253-2, konzentrisch | [ZW-RED](#zw-red), Maßtabelle |
+| Mepla Reduktion 20 / 16 | 71 | Herstellermaß | [MEPLA-SORT](#mepla-sort), Reduktion, L |
+| Mepla Reduktion 26 / 16 | 75 | Herstellermaß | [MEPLA-SORT](#mepla-sort), Reduktion, L |
+| Mepla Reduktion 26 / 20 | 78 | Herstellermaß | [MEPLA-SORT](#mepla-sort), Reduktion, L |
+| Mepla Reduktion 32 / 20 | 85 | Herstellermaß | [MEPLA-SORT](#mepla-sort), Reduktion, L |
+| Mepla Reduktion 32 / 26 | 85 | Herstellermaß | [MEPLA-SORT](#mepla-sort), Reduktion, L |
+| Mepla Reduktion 40 / 20 | 90 | Herstellermaß | [MEPLA-SORT](#mepla-sort), Reduktion, L |
+| Mepla Reduktion 40 / 26 | 92 | Herstellermaß | [MEPLA-SORT](#mepla-sort), Reduktion, L |
+| Mepla Reduktion 40 / 32 | 97 | Herstellermaß | [MEPLA-SORT](#mepla-sort), Reduktion, L |
+| Mepla Reduktion 50 / 32 | 103 | Herstellermaß | [MEPLA-SORT](#mepla-sort), Reduktion, L |
+| HTR Übergang DN/OD 40/32 | 50,5 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| HTR Übergang DN/OD 50/32 | 68 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| HTR Übergang DN/OD 50/40 | 64 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| HTR Übergang DN/OD 75/50 | 72 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| HTR Übergang DN/OD 90/50 | 83 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| HTR Übergang DN/OD 90/75 | 71 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| HTR Übergang DN/OD 110/50 | 102 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| HTR Übergang DN/OD 110/75 | 89 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| HTR Übergang DN/OD 110/90 | 75 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| HTR Übergang DN/OD 125/110 | 79 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| HTR Übergang DN/OD 160/110 | 118 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| HTR Übergang DN/OD 160/125 | 101 | DIN EN 1451-1 | [OSTENDORF-HT](#ostendorf-ht), HTR |
+| Reduzierung DN 100 / 80 | 26 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 125 / 80 | 36 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 125 / 100 | 27 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 160 / 80 | 55 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 160 / 100 | 46 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 160 / 125 | 35 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 200 / 100 | 46 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 200 / 125 | 55 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 200 / 160 | 39 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 250 / 125 | 70 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 250 / 160 | 60 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 250 / 200 | 42 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 315 / 160 | 91 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 315 / 200 | 74 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 315 / 250 | 50 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 400 / 200 | 118 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 400 / 250 | 94 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 400 / 315 | 54 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 500 / 250 | 128 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 500 / 315 | 95 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 500 / 400 | 68 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 630 / 315 | 160 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 630 / 400 | 118 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+| Reduzierung DN 630 / 500 | 68 | DIN EN 1506 | [LINDAB-SAFE](#lindab-safe), S. 75, RCU |
+
+## Heizkörper, Armaturen, Pumpe
+
+| Heizkörper | Höhe | Tiefe | W/m bei 75/65/20 | n | kg/m | l/m | Hinweis | Norm | Quelle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Purmo Typ 11, Bauhöhe 300 | 300 | 60 | 529 | 1,2981 | 9,1 | 1,6 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 11, Bauhöhe 400 | 400 | 60 | 680 | 1,3026 | 12,3 | 2,2 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 11, Bauhöhe 500 | 500 | 60 | 823 | 1,307 | 15,5 | 2,7 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 11, Bauhöhe 600 | 600 | 60 | 961 | 1,3115 | 18,7 | 3,2 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 11, Bauhöhe 900 | 900 | 60 | 1347 | 1,317 | 28,3 | 4,5 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 21S, Bauhöhe 500 | 500 | 70 | 1113 | 1,3076 | 23,5 | 5,4 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 21S, Bauhöhe 600 | 600 | 70 | 1288 | 1,322 | 28,3 | 6,5 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 21S, Bauhöhe 900 | 900 | 70 | 1765 | 1,339 | 42,3 | 9 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 22, Bauhöhe 300 | 300 | 102 | 937 | 1,3094 | 16,3 | 3,4 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 22, Bauhöhe 400 | 400 | 102 | 1198 | 1,3182 | 22 | 4,5 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 22, Bauhöhe 500 | 500 | 102 | 1444 | 1,327 | 27,7 | 5,5 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 22, Bauhöhe 600 | 600 | 102 | 1676 | 1,3358 | 33,4 | 6,6 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 22, Bauhöhe 900 | 900 | 102 | 2301 | 1,3561 | 50,7 | 8,6 | Wasserinhalt an zwei Stellen 8,6 und 9,0 l/m | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 **strittig:** Wasserinhalt an zwei Stellen 8,6 und 9,0 l/m |
+| Purmo Typ 33, Bauhöhe 300 | 300 | 152 | 1314 | 1,314 | 24,5 | 5,1 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 33, Bauhöhe 400 | 400 | 152 | 1664 | 1,3255 | 33,1 | 6,7 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 33, Bauhöhe 500 | 500 | 152 | 1994 | 1,3371 | 41,6 | 8,2 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 33, Bauhöhe 600 | 600 | 152 | 2309 | 1,3486 | 50,2 | 9,8 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+| Purmo Typ 33, Bauhöhe 900 | 900 | 152 | 3171 | 1,36 | 75,8 | 13,3 | Leistung aus der Tabelle „Planheizkörper“ S. 56, Exponent und Maße S. 19 (Ventil Compact) | DIN EN 442 | [PURMO-2021](#purmo-2021), S. 56 und S. 19 |
+
+| Teil | DN | l mm | Höhe mm | kvs m³/h | Norm | Quelle |
+| --- | --- | --- | --- | --- | --- | --- |
+| Kugelhahn Globo H DN 20 | 20 | 58,5 | 72 | 14 | Herstellermaß | [GLOBO-H](#globo-h), Mit Innengewinde |
+| Kugelhahn Globo H DN 25 | 25 | 67,5 | 74,5 | 25 | Herstellermaß | [GLOBO-H](#globo-h), Mit Innengewinde |
+| Kugelhahn Globo H DN 50 | 50 | 101,5 | 116,5 | 100 | Herstellermaß | [GLOBO-H](#globo-h), Mit Innengewinde |
+| Kugelhahn Globo H mit Pressanschluss 15 | 15 | 99 | 69 | 6 | Herstellermaß | [GLOBO-HP](#globo-hp), mit Mapress Pressanschluss |
+| Kugelhahn Globo H mit Pressanschluss 18 | 20 | 102 | 72 | 14 | Herstellermaß | [GLOBO-HP](#globo-hp), mit Mapress Pressanschluss |
+| Kugelhahn Globo H mit Pressanschluss 22 | 20 | 104 | 72 | 14 | Herstellermaß | [GLOBO-HP](#globo-hp), mit Mapress Pressanschluss |
+| Kugelhahn Globo H mit Pressanschluss 28 | 25 | 118 | 74,5 | 25 | Herstellermaß | [GLOBO-HP](#globo-hp), mit Mapress Pressanschluss |
+| Kugelhahn Globo H mit Pressanschluss 35 | 32 | 133 | 78 | 42 | Herstellermaß | [GLOBO-HP](#globo-hp), mit Mapress Pressanschluss |
+| Grundfos ALPHA2 25-40 180 | 25 | 180 | 103,5 |  | Herstellermaß | [GRUNDFOS-A2](#grundfos-a2), Abmessungen |
 
 ## Normen aus der Aufgabe: Stand
 
@@ -539,3 +902,67 @@ Merkblatt Feuerwehr-Laufkarten, Version 01.26. Land Brandenburg. Art: feuerwehr.
 ### PLAN-2021
 
 Ausführungspläne eines Schulgebäudes, 2021 (Strangschemata Trinkwasser und Heizung, Legende, Grundplan). vom Auftraggeber geliefert, nicht im Projekt gespeichert. Art: projektplan. Lesart: text.
+
+### VIEGA-2416
+
+Profipress-Bogen 90°, Modell 2416, Z-Maße. Viega. Art: hersteller. Lesart: auszug. <https://www.viega.de/de/produkte/Katalog/Rohrleitungstechnik/Profipress/Boegen/Profipress-Bogen-90-2416.html>
+
+### VIEGA-2418
+
+Profipress-T-Stück, Modell 2418, Z-Maße. Viega. Art: hersteller. Lesart: wiedergabe. <https://www.viega.de/de/produkte/Katalog/Rohrleitungstechnik/Profipress/T-Stuecke/Profipress-T-Stueck-2418.html>
+
+### TK-ROHRZUB
+
+Rohrzubehör: Rohrbogen, Formstücke nach EN 10253-2. thyssenkrupp Schulte. Art: haendler. Lesart: wiedergabe. <https://d2zo35mdb530wx.cloudfront.net/_binary/UCPthyssenkruppBAMaterialsSchulte/78dbd99d-e2ed-43d0-9b36-3c76231a878f/rohrzubehoer.pdf>
+
+### WH-280
+
+Rohrbogen nach EN 10253-2, Merkblatt 280. Wilhelm Hülsmann. Art: haendler. Lesart: auszug. <https://www.huelsmann-gmbh.de/storage/app/media/pdf/WH-MBL-280.pdf>
+
+### ZW-RED
+
+Reduzierstück Stahl DIN EN 10253-2, Maßtabelle. Zick + Wolff. Art: haendler. Lesart: wiedergabe. <https://www.zickwolff.de/wissen/reduzierstuecke-stahl/>
+
+### MEPLA-SORT
+
+Geberit Mepla Sortimentsübersicht. Geberit. Art: hersteller. Lesart: wiedergabe. <https://www.waerme24.de/dokumente/Geberit_Mepla_Sortiment.pdf>
+
+### MEPLA-TD
+
+Mepla, technische Daten der Rohre. Geberit. Art: hersteller. Lesart: auszug. <https://www.yumpu.com/de/document/view/6398668/mepla-geberit>
+
+### MEPLA-DBL
+
+Geberit Mepla Datenblatt: Rohrdaten. Geberit. Art: hersteller. Lesart: auszug. <https://www.meinhausshop.de/media/pdf/93_950_07--DBL-01-de.pdf>
+
+### OSTENDORF-HT
+
+Lieferprogramm HT-System (PP) Abflussrohre und Formstücke. Ostendorf. Art: hersteller. Lesart: wiedergabe. <https://res.cloudinary.com/baywa-ag-p/raw/upload/A3180061.pdf>
+
+### LINDAB-TCPU
+
+T-Stück TCPU, Maßtabelle. Lindab. Art: hersteller. Lesart: wiedergabe. <https://itsolution.lindab.com/lindabwebproductsdoc/pdf/documentation/ads/de/technical/tcpu.pdf>
+
+### LINDAB-SAFE
+
+Lindab Safe, Katalog: Bogen BU/BFU, Reduzierung RCU. Lindab. Art: hersteller. Lesart: wiedergabe. <https://itsolution.lindab.com/lindabwebproductsdoc/pdf/documentation/ads/de/technical/03-safe-ads.pdf>
+
+### PURMO-2021
+
+Kompaktheizkörper Technische Spezifikation 1-2021. Purmo. Art: hersteller. Lesart: wiedergabe. <https://www.purmo.com/docs/P_TEC_KHK_1-2021_DE_210212_web.pdf>
+
+### GLOBO-H
+
+Globo H Heizungs-Kugelhahn, Datenblatt. IMI Heimeier. Art: hersteller. Lesart: auszug. <https://badfabrik24.de/datasheets/IMI%20Heimeier/BF24_hedbwo-h_in_de_low.pdf>
+
+### GLOBO-HP
+
+Globo H mit Mapress Pressanschluss, Datenblatt. IMI Heimeier. Art: hersteller. Lesart: auszug. <https://www.schwarte-shop.de/media/files_public/c8018527e94d8cb05f59961faea49b60/heimeier-globo-h-datenblatt.pdf>
+
+### GRUNDFOS-A2
+
+ALPHA2/ALPHA3 Montage- und Betriebsanleitung, Abmessungen. Grundfos. Art: hersteller. Lesart: auszug. <https://api.grundfos.com/literature/Grundfosliterature-5564454.pdf>
+
+### OSTENDORF-2019
+
+HT system Plus, Katalog 7/2019. Ostendorf-Osma. Art: hersteller. Lesart: auszug. <https://ostendorf-osma.de/uploads/page/translation/de/catalog_pdf/85/DE_HT_KATALOG_OSMA_7_2019.pdf>
