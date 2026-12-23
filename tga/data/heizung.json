@@ -1,0 +1,310 @@
+{
+ "innentemperatur": [
+  {
+   "id": "ti-wohnen",
+   "raum": "Wohn- und Schlafräume",
+   "wert": 20,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-buero",
+   "raum": "Büro, Sitzung, Ausstellung, Schalterhalle",
+   "wert": 20,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-flur-ne",
+   "raum": "Flure und Treppenräume innerhalb der Nutzungseinheit",
+   "wert": 20,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-hotel",
+   "raum": "Hotelzimmer",
+   "wert": 20,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-laden",
+   "raum": "Verkaufsräume",
+   "wert": 20,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-unterricht",
+   "raum": "Unterrichtsräume",
+   "wert": 20,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-bad",
+   "raum": "Bäder, Umkleiden, Untersuchungsräume",
+   "wert": 24,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-wc",
+   "raum": "WC-Räume",
+   "wert": 20,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-neben",
+   "raum": "beheizte Nebenräume außerhalb von Wohnungen",
+   "wert": 15,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-arbeit-schwer",
+   "raum": "Gewerbe, schwere Tätigkeit stehend",
+   "wert": 15,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-arbeit-mittel",
+   "raum": "Gewerbe, mittelschwere Tätigkeit stehend",
+   "wert": 17,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-arbeit-leicht",
+   "raum": "Gewerbe, leichte Tätigkeit sitzend",
+   "wert": 20,
+   "einheit": "°C",
+   "norm": "DIN/TS 12831-1 (Norm-Innentemperaturen)",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 19" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-kita-allgemein",
+   "raum": "Kita, allgemeiner Richtwert",
+   "wert": 20,
+   "einheit": "°C",
+   "norm": "DGUV Regel 102-602",
+   "source": [
+    { "q": "DGUV-102-602", "stelle": "S. 28" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-kita-kleinkind",
+   "raum": "Kita, Kleinkinder (21 bis 22 °C)",
+   "wert": 21,
+   "einheit": "°C",
+   "norm": "DGUV Regel 102-602",
+   "source": [
+    { "q": "DGUV-102-602", "stelle": "S. 28" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-kita-waschraum",
+   "raum": "Kita, Waschräume",
+   "wert": 24,
+   "einheit": "°C",
+   "norm": "DGUV Regel 102-602",
+   "source": [
+    { "q": "DGUV-102-602", "stelle": "S. 28" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-kita-schlaf",
+   "raum": "Kita, Schlafräume",
+   "wert": 18,
+   "einheit": "°C",
+   "norm": "DGUV Regel 102-602",
+   "source": [
+    { "q": "DGUV-102-602", "stelle": "S. 28" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-kita-wickel",
+   "raum": "Kita, Wickelbereich, mindestens",
+   "wert": 24,
+   "einheit": "°C",
+   "norm": "DGUV Regel 102-602",
+   "source": [
+    { "q": "DGUV-102-602", "stelle": "S. 63" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ti-kita-kueche",
+   "raum": "Kita, Küche, mindestens",
+   "wert": 18,
+   "einheit": "°C",
+   "norm": "DGUV Regel 102-602",
+   "source": [
+    { "q": "DGUV-102-602", "stelle": "S. 53" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "waermebruecken": [
+  {
+   "id": "dU-kat-a",
+   "bedingung": "Kategorie A",
+   "wert": 0.05,
+   "einheit": "W/(m²K)",
+   "norm": "DIN/TS 12831-1",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 12" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "dU-kat-b",
+   "bedingung": "Kategorie B",
+   "wert": 0.03,
+   "einheit": "W/(m²K)",
+   "norm": "DIN/TS 12831-1",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 12" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "dU-innen",
+   "bedingung": "vorwiegend Innendämmung, durchstoßende Massivbauteile",
+   "wert": 0.15,
+   "einheit": "W/(m²K)",
+   "norm": "DIN/TS 12831-1",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 12" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "dU-uebrige",
+   "bedingung": "übrige Fälle",
+   "wert": 0.1,
+   "einheit": "W/(m²K)",
+   "norm": "DIN/TS 12831-1",
+   "source": [
+    { "q": "AUSSCHR-HZG", "stelle": "S. 12" },
+    { "q": "SBZ-HEIZLAST-2005", "stelle": "Kasten Wärmebrückenzuschlag: 0,1 ohne bauseitige Berücksichtigung" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "luftdichtheit": [
+  {
+   "id": "qenv50-hoch",
+   "bedingung": "Luftdichtheit hoch",
+   "wert": 2.0,
+   "einheit": "m³/(h·m²) bei 50 Pa",
+   "norm": "DIN/TS 12831-1:2020-04, Tabelle 11",
+   "source": [
+    { "q": "BEUTH-ERRATA", "stelle": "Beispiel Einfamilienhaus" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fqv-normal",
+   "bedingung": "Abschirmung normal",
+   "wert": 0.05,
+   "einheit": "–",
+   "norm": "DIN/TS 12831-1:2020-04, Tabelle 13",
+   "source": [
+    { "q": "BEUTH-ERRATA", "stelle": "Beispiel Einfamilienhaus" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "heizkoerper": [
+  {
+   "id": "hk-dt-norm",
+   "groesse": "Norm-Übertemperatur 75/65/20",
+   "wert": 49.83,
+   "einheit": "K",
+   "norm": "DIN EN 442",
+   "source": [
+    { "q": "RECHNER-HK", "stelle": "nachgerechnet: 10 / ln(55/45)" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "hk-n-platte",
+   "groesse": "Exponent n, Plattenheizkörper (Richtwert; maßgebend ist das Datenblatt)",
+   "wert": 1.3,
+   "einheit": "–",
+   "norm": "DIN EN 442",
+   "source": [
+    { "q": "RECHNER-HK", "stelle": "Voreinstellung" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "oberflaeche": [
+  {
+   "id": "t-oberfl-kita",
+   "groesse": "Oberflächentemperatur bei möglichem Kontakt, höchstens",
+   "wert": 60,
+   "einheit": "°C",
+   "norm": "DGUV Regel 102-602",
+   "source": [
+    { "q": "DGUV-102-602", "stelle": "S. 29" }
+   ],
+   "geprueft": false
+  }
+ ]
+}

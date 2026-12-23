@@ -1,0 +1,1287 @@
+[
+ {
+  "id": "gewinderohr-m-DN15",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "gewinderohr-m",
+  "material": "Stahl",
+  "bezeichnung": "DN15",
+  "dn": 15,
+  "da": 21.3,
+  "s": 2.65,
+  "di": 16.0,
+  "einheit": "mm",
+  "norm": "DIN EN 10255, mittlere Reihe",
+  "gewicht_kg_m": 1.22,
+  "inhalt_l_m": 0.2,
+  "strittig": "Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm",
+  "source": [
+   { "q": "SIKLA-ROHRE", "stelle": "Gewinderohr" },
+   { "q": "LANDEFELD-410", "stelle": "S. 410" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "gewinderohr-m-DN20",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "gewinderohr-m",
+  "material": "Stahl",
+  "bezeichnung": "DN20",
+  "dn": 20,
+  "da": 26.9,
+  "s": 2.65,
+  "di": 21.6,
+  "einheit": "mm",
+  "norm": "DIN EN 10255, mittlere Reihe",
+  "gewicht_kg_m": 1.58,
+  "inhalt_l_m": 0.37,
+  "strittig": "Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm",
+  "source": [
+   { "q": "SIKLA-ROHRE", "stelle": "Gewinderohr" },
+   { "q": "LANDEFELD-410", "stelle": "S. 410" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "gewinderohr-m-DN25",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "gewinderohr-m",
+  "material": "Stahl",
+  "bezeichnung": "DN25",
+  "dn": 25,
+  "da": 33.7,
+  "s": 3.25,
+  "di": 27.2,
+  "einheit": "mm",
+  "norm": "DIN EN 10255, mittlere Reihe",
+  "gewicht_kg_m": 2.44,
+  "inhalt_l_m": 0.58,
+  "strittig": "Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm",
+  "source": [
+   { "q": "SIKLA-ROHRE", "stelle": "Gewinderohr" },
+   { "q": "LANDEFELD-410", "stelle": "S. 410" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "gewinderohr-m-DN32",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "gewinderohr-m",
+  "material": "Stahl",
+  "bezeichnung": "DN32",
+  "dn": 32,
+  "da": 42.4,
+  "s": 3.25,
+  "di": 35.9,
+  "einheit": "mm",
+  "norm": "DIN EN 10255, mittlere Reihe",
+  "gewicht_kg_m": 3.14,
+  "inhalt_l_m": 1.01,
+  "strittig": "Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm",
+  "source": [
+   { "q": "SIKLA-ROHRE", "stelle": "Gewinderohr" },
+   { "q": "LANDEFELD-410", "stelle": "S. 410" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "gewinderohr-m-DN40",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "gewinderohr-m",
+  "material": "Stahl",
+  "bezeichnung": "DN40",
+  "dn": 40,
+  "da": 48.3,
+  "s": 3.25,
+  "di": 41.8,
+  "einheit": "mm",
+  "norm": "DIN EN 10255, mittlere Reihe",
+  "gewicht_kg_m": 3.61,
+  "inhalt_l_m": 1.37,
+  "strittig": "Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm",
+  "source": [
+   { "q": "SIKLA-ROHRE", "stelle": "Gewinderohr" },
+   { "q": "LANDEFELD-410", "stelle": "S. 410" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "gewinderohr-m-DN50",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "gewinderohr-m",
+  "material": "Stahl",
+  "bezeichnung": "DN50",
+  "dn": 50,
+  "da": 60.3,
+  "s": 3.65,
+  "di": 53.0,
+  "einheit": "mm",
+  "norm": "DIN EN 10255, mittlere Reihe",
+  "gewicht_kg_m": 5.1,
+  "inhalt_l_m": 2.21,
+  "strittig": "Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm",
+  "source": [
+   { "q": "SIKLA-ROHRE", "stelle": "Gewinderohr" },
+   { "q": "LANDEFELD-410", "stelle": "S. 410" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "gewinderohr-m-DN65",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "gewinderohr-m",
+  "material": "Stahl",
+  "bezeichnung": "DN65",
+  "dn": 65,
+  "da": 76.1,
+  "s": 3.65,
+  "di": 68.8,
+  "einheit": "mm",
+  "norm": "DIN EN 10255, mittlere Reihe",
+  "gewicht_kg_m": 6.52,
+  "inhalt_l_m": 3.72,
+  "strittig": "Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm",
+  "source": [
+   { "q": "SIKLA-ROHRE", "stelle": "Gewinderohr" },
+   { "q": "LANDEFELD-410", "stelle": "S. 410" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "gewinderohr-m-DN80",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "gewinderohr-m",
+  "material": "Stahl",
+  "bezeichnung": "DN80",
+  "dn": 80,
+  "da": 88.9,
+  "s": 4.05,
+  "di": 80.8,
+  "einheit": "mm",
+  "norm": "DIN EN 10255, mittlere Reihe",
+  "gewicht_kg_m": 8.47,
+  "inhalt_l_m": 5.13,
+  "strittig": "Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm",
+  "source": [
+   { "q": "SIKLA-ROHRE", "stelle": "Gewinderohr" },
+   { "q": "LANDEFELD-410", "stelle": "S. 410" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "gewinderohr-m-DN100",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "gewinderohr-m",
+  "material": "Stahl",
+  "bezeichnung": "DN100",
+  "dn": 100,
+  "da": 114.3,
+  "s": 4.5,
+  "di": 105.3,
+  "einheit": "mm",
+  "norm": "DIN EN 10255, mittlere Reihe",
+  "gewicht_kg_m": 12.19,
+  "inhalt_l_m": 8.71,
+  "strittig": "Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm",
+  "source": [
+   { "q": "SIKLA-ROHRE", "stelle": "Gewinderohr" },
+   { "q": "LANDEFELD-410", "stelle": "S. 410" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-nahtlos-DN15",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-nahtlos",
+  "material": "Stahl",
+  "bezeichnung": "DN15",
+  "dn": 15,
+  "da": 21.3,
+  "s": 2.0,
+  "di": 17.3,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10216",
+  "gewicht_kg_m": 0.952,
+  "inhalt_l_m": 0.235,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-nahtlos-DN20",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-nahtlos",
+  "material": "Stahl",
+  "bezeichnung": "DN20",
+  "dn": 20,
+  "da": 26.9,
+  "s": 2.0,
+  "di": 22.9,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10216",
+  "gewicht_kg_m": 1.23,
+  "inhalt_l_m": 0.412,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-nahtlos-DN25",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-nahtlos",
+  "material": "Stahl",
+  "bezeichnung": "DN25",
+  "dn": 25,
+  "da": 33.7,
+  "s": 2.3,
+  "di": 29.1,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10216",
+  "gewicht_kg_m": 1.78,
+  "inhalt_l_m": 0.665,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-nahtlos-DN32",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-nahtlos",
+  "material": "Stahl",
+  "bezeichnung": "DN32",
+  "dn": 32,
+  "da": 42.4,
+  "s": 2.6,
+  "di": 37.2,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10216",
+  "gewicht_kg_m": 2.55,
+  "inhalt_l_m": 1.09,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-nahtlos-DN40",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-nahtlos",
+  "material": "Stahl",
+  "bezeichnung": "DN40",
+  "dn": 40,
+  "da": 48.3,
+  "s": 2.6,
+  "di": 43.1,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10216",
+  "gewicht_kg_m": 2.93,
+  "inhalt_l_m": 1.46,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-nahtlos-DN50",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-nahtlos",
+  "material": "Stahl",
+  "bezeichnung": "DN50",
+  "dn": 50,
+  "da": 60.3,
+  "s": 2.9,
+  "di": 54.5,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10216",
+  "gewicht_kg_m": 4.11,
+  "inhalt_l_m": 2.33,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-nahtlos-DN80",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-nahtlos",
+  "material": "Stahl",
+  "bezeichnung": "DN80",
+  "dn": 80,
+  "da": 88.9,
+  "s": 3.2,
+  "di": 82.5,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10216",
+  "gewicht_kg_m": 6.76,
+  "inhalt_l_m": 5.34,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-nahtlos-DN100",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-nahtlos",
+  "material": "Stahl",
+  "bezeichnung": "DN100",
+  "dn": 100,
+  "da": 114.3,
+  "s": 3.6,
+  "di": 107.1,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10216",
+  "gewicht_kg_m": 9.83,
+  "inhalt_l_m": 9.0,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-nahtlos-DN125",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-nahtlos",
+  "material": "Stahl",
+  "bezeichnung": "DN125",
+  "dn": 125,
+  "da": 139.7,
+  "s": 4.0,
+  "di": 131.7,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10216",
+  "gewicht_kg_m": 13.4,
+  "inhalt_l_m": 13.6,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-geschweisst-DN15",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-geschweisst",
+  "material": "Stahl",
+  "bezeichnung": "DN15",
+  "dn": 15,
+  "da": 21.3,
+  "s": 1.8,
+  "di": 17.7,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10217",
+  "gewicht_kg_m": 0.866,
+  "inhalt_l_m": 0.246,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-geschweisst-DN20",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-geschweisst",
+  "material": "Stahl",
+  "bezeichnung": "DN20",
+  "dn": 20,
+  "da": 26.9,
+  "s": 1.8,
+  "di": 23.3,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10217",
+  "gewicht_kg_m": 1.11,
+  "inhalt_l_m": 0.426,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-geschweisst-DN25",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-geschweisst",
+  "material": "Stahl",
+  "bezeichnung": "DN25",
+  "dn": 25,
+  "da": 33.7,
+  "s": 2.0,
+  "di": 29.7,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10217",
+  "gewicht_kg_m": 1.56,
+  "inhalt_l_m": 0.692,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-geschweisst-DN32",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-geschweisst",
+  "material": "Stahl",
+  "bezeichnung": "DN32",
+  "dn": 32,
+  "da": 42.4,
+  "s": 2.3,
+  "di": 37.8,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10217",
+  "gewicht_kg_m": 2.27,
+  "inhalt_l_m": 1.12,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-geschweisst-DN40",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-geschweisst",
+  "material": "Stahl",
+  "bezeichnung": "DN40",
+  "dn": 40,
+  "da": 48.3,
+  "s": 2.3,
+  "di": 43.7,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10217",
+  "gewicht_kg_m": 2.61,
+  "inhalt_l_m": 1.5,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-geschweisst-DN50",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-geschweisst",
+  "material": "Stahl",
+  "bezeichnung": "DN50",
+  "dn": 50,
+  "da": 60.3,
+  "s": 2.3,
+  "di": 55.7,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10217",
+  "gewicht_kg_m": 3.29,
+  "inhalt_l_m": 2.44,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-geschweisst-DN80",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-geschweisst",
+  "material": "Stahl",
+  "bezeichnung": "DN80",
+  "dn": 80,
+  "da": 88.9,
+  "s": 2.9,
+  "di": 83.1,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10217",
+  "gewicht_kg_m": 6.15,
+  "inhalt_l_m": 5.42,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-geschweisst-DN100",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-geschweisst",
+  "material": "Stahl",
+  "bezeichnung": "DN100",
+  "dn": 100,
+  "da": 114.3,
+  "s": 3.2,
+  "di": 107.9,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10217",
+  "gewicht_kg_m": 8.77,
+  "inhalt_l_m": 9.14,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "stahl-geschweisst-DN125",
+  "kategorie": ["Heizung"],
+  "typ": "Rohr",
+  "reihe": "stahl-geschweisst",
+  "material": "Stahl",
+  "bezeichnung": "DN125",
+  "dn": 125,
+  "da": 139.7,
+  "s": 3.6,
+  "di": 132.5,
+  "einheit": "mm",
+  "norm": "DIN EN 10220 / DIN EN 10217",
+  "gewicht_kg_m": 12.1,
+  "inhalt_l_m": 13.8,
+  "source": [
+   { "q": "KSB-10220", "stelle": "Abb. 4" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "kupfer-22x1",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "kupfer",
+  "material": "Kupfer",
+  "bezeichnung": "22x1",
+  "dn": null,
+  "da": 22,
+  "s": 1.0,
+  "di": 20.0,
+  "einheit": "mm",
+  "norm": "DIN EN 1057",
+  "gewicht_kg_m": 0.587,
+  "inhalt_l_m": 0.314,
+  "source": [
+   { "q": "WIELAND-CU", "stelle": "Rohr in Stangen und Ringen" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "kupfer-28x1",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "kupfer",
+  "material": "Kupfer",
+  "bezeichnung": "28x1",
+  "dn": null,
+  "da": 28,
+  "s": 1.0,
+  "di": 26.0,
+  "einheit": "mm",
+  "norm": "DIN EN 1057",
+  "gewicht_kg_m": 0.755,
+  "inhalt_l_m": 0.531,
+  "source": [
+   { "q": "WIELAND-CU", "stelle": "Rohr in Stangen und Ringen" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "kupfer-28x1,5",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "kupfer",
+  "material": "Kupfer",
+  "bezeichnung": "28x1,5",
+  "dn": null,
+  "da": 28,
+  "s": 1.5,
+  "di": 25.0,
+  "einheit": "mm",
+  "norm": "DIN EN 1057",
+  "gewicht_kg_m": 1.111,
+  "inhalt_l_m": 0.491,
+  "source": [
+   { "q": "WIELAND-CU", "stelle": "Rohr in Stangen und Ringen" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "kupfer-35x1,2",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "kupfer",
+  "material": "Kupfer",
+  "bezeichnung": "35x1,2",
+  "dn": null,
+  "da": 35,
+  "s": 1.2,
+  "di": 32.6,
+  "einheit": "mm",
+  "norm": "DIN EN 1057",
+  "gewicht_kg_m": 1.134,
+  "inhalt_l_m": 0.835,
+  "source": [
+   { "q": "WIELAND-CU", "stelle": "Rohr in Stangen und Ringen" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "kupfer-35x1,5",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "kupfer",
+  "material": "Kupfer",
+  "bezeichnung": "35x1,5",
+  "dn": null,
+  "da": 35,
+  "s": 1.5,
+  "di": 32.0,
+  "einheit": "mm",
+  "norm": "DIN EN 1057",
+  "gewicht_kg_m": 1.405,
+  "inhalt_l_m": 0.804,
+  "source": [
+   { "q": "WIELAND-CU", "stelle": "Rohr in Stangen und Ringen" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "kupfer-42x1,2",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "kupfer",
+  "material": "Kupfer",
+  "bezeichnung": "42x1,2",
+  "dn": null,
+  "da": 42,
+  "s": 1.2,
+  "di": 39.6,
+  "einheit": "mm",
+  "norm": "DIN EN 1057",
+  "gewicht_kg_m": 1.369,
+  "inhalt_l_m": 1.232,
+  "source": [
+   { "q": "WIELAND-CU", "stelle": "Rohr in Stangen und Ringen" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "kupfer-42x1,5",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "kupfer",
+  "material": "Kupfer",
+  "bezeichnung": "42x1,5",
+  "dn": null,
+  "da": 42,
+  "s": 1.5,
+  "di": 39.0,
+  "einheit": "mm",
+  "norm": "DIN EN 1057",
+  "gewicht_kg_m": 1.699,
+  "inhalt_l_m": 1.195,
+  "source": [
+   { "q": "WIELAND-CU", "stelle": "Rohr in Stangen und Ringen" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "kupfer-54x1,5",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "kupfer",
+  "material": "Kupfer",
+  "bezeichnung": "54x1,5",
+  "dn": null,
+  "da": 54,
+  "s": 1.5,
+  "di": 51.0,
+  "einheit": "mm",
+  "norm": "DIN EN 1057",
+  "gewicht_kg_m": 2.202,
+  "inhalt_l_m": 2.043,
+  "source": [
+   { "q": "WIELAND-CU", "stelle": "Rohr in Stangen und Ringen" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "kupfer-18x1",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "kupfer",
+  "material": "Kupfer",
+  "bezeichnung": "18x1",
+  "dn": null,
+  "da": 18,
+  "s": 1.0,
+  "di": 16.0,
+  "einheit": "mm",
+  "norm": "DIN EN 1057",
+  "gewicht_kg_m": 0.475,
+  "inhalt_l_m": 0.201,
+  "source": [
+   { "q": "WIELAND-CU", "stelle": "Rohr in Stangen und Ringen" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "edelstahl-press-15x1",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "edelstahl-press",
+  "material": "Edelstahl",
+  "bezeichnung": "15x1",
+  "dn": null,
+  "da": 15,
+  "s": 1.0,
+  "di": 13.0,
+  "einheit": "mm",
+  "norm": "Pressrohr, wie im Ausführungsplan 2021",
+  "source": [
+   { "q": "PLAN-2021", "stelle": "Strangschemata, Hinweis Werkstoff Edelstahl" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "edelstahl-press-18x1",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "edelstahl-press",
+  "material": "Edelstahl",
+  "bezeichnung": "18x1",
+  "dn": null,
+  "da": 18,
+  "s": 1.0,
+  "di": 16.0,
+  "einheit": "mm",
+  "norm": "Pressrohr, wie im Ausführungsplan 2021",
+  "source": [
+   { "q": "PLAN-2021", "stelle": "Strangschemata, Hinweis Werkstoff Edelstahl" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "edelstahl-press-22x1,2",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "edelstahl-press",
+  "material": "Edelstahl",
+  "bezeichnung": "22x1,2",
+  "dn": null,
+  "da": 22,
+  "s": 1.2,
+  "di": 19.6,
+  "einheit": "mm",
+  "norm": "Pressrohr, wie im Ausführungsplan 2021",
+  "source": [
+   { "q": "PLAN-2021", "stelle": "Strangschemata, Hinweis Werkstoff Edelstahl" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "edelstahl-press-28x1,2",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "edelstahl-press",
+  "material": "Edelstahl",
+  "bezeichnung": "28x1,2",
+  "dn": null,
+  "da": 28,
+  "s": 1.2,
+  "di": 25.6,
+  "einheit": "mm",
+  "norm": "Pressrohr, wie im Ausführungsplan 2021",
+  "source": [
+   { "q": "PLAN-2021", "stelle": "Strangschemata, Hinweis Werkstoff Edelstahl" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "edelstahl-press-35x1,5",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "edelstahl-press",
+  "material": "Edelstahl",
+  "bezeichnung": "35x1,5",
+  "dn": null,
+  "da": 35,
+  "s": 1.5,
+  "di": 32.0,
+  "einheit": "mm",
+  "norm": "Pressrohr, wie im Ausführungsplan 2021",
+  "source": [
+   { "q": "PLAN-2021", "stelle": "Strangschemata, Hinweis Werkstoff Edelstahl" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "edelstahl-press-42x1,5",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "edelstahl-press",
+  "material": "Edelstahl",
+  "bezeichnung": "42x1,5",
+  "dn": null,
+  "da": 42,
+  "s": 1.5,
+  "di": 39.0,
+  "einheit": "mm",
+  "norm": "Pressrohr, wie im Ausführungsplan 2021",
+  "source": [
+   { "q": "PLAN-2021", "stelle": "Strangschemata, Hinweis Werkstoff Edelstahl" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "edelstahl-press-54x1,5",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "edelstahl-press",
+  "material": "Edelstahl",
+  "bezeichnung": "54x1,5",
+  "dn": null,
+  "da": 54,
+  "s": 1.5,
+  "di": 51.0,
+  "einheit": "mm",
+  "norm": "Pressrohr, wie im Ausführungsplan 2021",
+  "source": [
+   { "q": "PLAN-2021", "stelle": "Strangschemata, Hinweis Werkstoff Edelstahl" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "edelstahl-press-64x2",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "edelstahl-press",
+  "material": "Edelstahl",
+  "bezeichnung": "64x2",
+  "dn": null,
+  "da": 64,
+  "s": 2.0,
+  "di": 60.0,
+  "einheit": "mm",
+  "norm": "Pressrohr, wie im Ausführungsplan 2021",
+  "source": [
+   { "q": "PLAN-2021", "stelle": "Strangschemata, Hinweis Werkstoff Edelstahl" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "edelstahl-press-76,1x2",
+  "kategorie": ["Heizung", "Sanitär"],
+  "typ": "Rohr",
+  "reihe": "edelstahl-press",
+  "material": "Edelstahl",
+  "bezeichnung": "76,1x2",
+  "dn": null,
+  "da": 76.1,
+  "s": 2.0,
+  "di": 72.1,
+  "einheit": "mm",
+  "norm": "Pressrohr, wie im Ausführungsplan 2021",
+  "source": [
+   { "q": "PLAN-2021", "stelle": "Strangschemata, Hinweis Werkstoff Edelstahl" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-63",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 63",
+  "dn": 63,
+  "di": 63,
+  "s": 0.45,
+  "da": 63.9,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-80",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 80",
+  "dn": 80,
+  "di": 80,
+  "s": 0.45,
+  "da": 80.9,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-100",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 100",
+  "dn": 100,
+  "di": 100,
+  "s": 0.45,
+  "da": 100.9,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-125",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 125",
+  "dn": 125,
+  "di": 125,
+  "s": 0.45,
+  "da": 125.9,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-160",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 160",
+  "dn": 160,
+  "di": 160,
+  "s": 0.5,
+  "da": 161.0,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-200",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 200",
+  "dn": 200,
+  "di": 200,
+  "s": 0.5,
+  "da": 201.0,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-250",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 250",
+  "dn": 250,
+  "di": 250,
+  "s": 0.5,
+  "da": 251.0,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-315",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 315",
+  "dn": 315,
+  "di": 315,
+  "s": 0.55,
+  "da": 316.1,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-400",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 400",
+  "dn": 400,
+  "di": 400,
+  "s": 0.55,
+  "da": 401.1,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-500",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 500",
+  "dn": 500,
+  "di": 500,
+  "s": 0.7,
+  "da": 501.4,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-630",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 630",
+  "dn": 630,
+  "di": 630,
+  "s": 0.7,
+  "da": 631.4,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-800",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 800",
+  "dn": 800,
+  "di": 800,
+  "s": 0.8,
+  "da": 801.6,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-1000",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 1000",
+  "dn": 1000,
+  "di": 1000,
+  "s": 0.9,
+  "da": 1001.8,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "wickelfalz-1250",
+  "kategorie": ["Lüftung"],
+  "typ": "Luftkanal rund",
+  "reihe": "wickelfalz",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "DN 1250",
+  "dn": 1250,
+  "di": 1250,
+  "s": 0.9,
+  "da": 1251.8,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "dichtheit": "D (DIN EN 12237)",
+  "source": [
+   { "q": "LINDAB-SR", "stelle": "Maßtabelle" },
+   { "q": "VDE-1506", "stelle": "S. 84" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "bogen90-gepresst-80",
+  "kategorie": ["Lüftung"],
+  "typ": "Bogen",
+  "winkel": 90,
+  "reihe": "bogen-gepresst",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "Bogen 90° DN 80",
+  "dn": 80,
+  "di": 80,
+  "l": 105,
+  "r": 100,
+  "masse_kg": 0.26,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "source": [
+   { "q": "LINDAB-BU", "stelle": "BU 90°" },
+   { "q": "LINDAB-MT", "stelle": "S. 9" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "bogen90-gepresst-100",
+  "kategorie": ["Lüftung"],
+  "typ": "Bogen",
+  "winkel": 90,
+  "reihe": "bogen-gepresst",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "Bogen 90° DN 100",
+  "dn": 100,
+  "di": 100,
+  "l": 100,
+  "r": 100,
+  "masse_kg": 0.31,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "source": [
+   { "q": "LINDAB-BU", "stelle": "BU 90°" },
+   { "q": "LINDAB-MT", "stelle": "S. 9" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "bogen90-gepresst-125",
+  "kategorie": ["Lüftung"],
+  "typ": "Bogen",
+  "winkel": 90,
+  "reihe": "bogen-gepresst",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "Bogen 90° DN 125",
+  "dn": 125,
+  "di": 125,
+  "l": 125,
+  "r": 125,
+  "masse_kg": 0.48,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "source": [
+   { "q": "LINDAB-BU", "stelle": "BU 90°" },
+   { "q": "LINDAB-MT", "stelle": "S. 9" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "bogen90-gepresst-160",
+  "kategorie": ["Lüftung"],
+  "typ": "Bogen",
+  "winkel": 90,
+  "reihe": "bogen-gepresst",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "Bogen 90° DN 160",
+  "dn": 160,
+  "di": 160,
+  "l": 160,
+  "r": 160,
+  "masse_kg": 0.66,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "source": [
+   { "q": "LINDAB-BU", "stelle": "BU 90°" },
+   { "q": "LINDAB-MT", "stelle": "S. 9" }
+  ],
+  "geprueft": false
+ },
+ {
+  "id": "bogen90-gepresst-200",
+  "kategorie": ["Lüftung"],
+  "typ": "Bogen",
+  "winkel": 90,
+  "reihe": "bogen-gepresst",
+  "material": "Stahl verzinkt",
+  "bezeichnung": "Bogen 90° DN 200",
+  "dn": 200,
+  "di": 200,
+  "l": 200,
+  "r": 200,
+  "masse_kg": 1.12,
+  "einheit": "mm",
+  "norm": "DIN EN 1506",
+  "source": [
+   { "q": "LINDAB-BU", "stelle": "BU 90°" },
+   { "q": "LINDAB-MT", "stelle": "S. 9" }
+  ],
+  "geprueft": false
+ }
+]

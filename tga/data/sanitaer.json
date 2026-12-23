@@ -1,0 +1,903 @@
+{
+ "entnahme": [
+  {
+   "id": "vr-dusche",
+   "entnahme": "Mischbatterie Dusche",
+   "vr_kalt": 0.15,
+   "vr_warm": 0.15,
+   "p_min_bar": 1.0,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" },
+    { "q": "SHK-BSP", "stelle": "Beispiel 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-wanne",
+   "entnahme": "Mischbatterie Badewanne",
+   "vr_kalt": 0.15,
+   "vr_warm": 0.15,
+   "p_min_bar": 1.0,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" },
+    { "q": "SHK-BSP", "stelle": "Beispiel 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-waschtisch",
+   "entnahme": "Mischbatterie Waschtisch",
+   "vr_kalt": 0.07,
+   "vr_warm": 0.07,
+   "p_min_bar": null,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "SHK-BSP", "stelle": "Beispiel 1" },
+    { "q": "PLAN-2021", "stelle": "Strangschema Trinkwasser" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-bidet",
+   "entnahme": "Bidet",
+   "vr_kalt": 0.07,
+   "vr_warm": 0.07,
+   "p_min_bar": null,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "SHK-BSP", "stelle": "Beispiel 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-wc-spk",
+   "entnahme": "WC-Spülkasten, Füllventil",
+   "vr_kalt": 0.13,
+   "vr_warm": 0,
+   "p_min_bar": 0.5,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" },
+    { "q": "SHK-BSP", "stelle": "Beispiel 1" },
+    { "q": "PLAN-2021", "stelle": "Strangschema Trinkwasser" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-gs",
+   "entnahme": "Haushaltsgeschirrspüler",
+   "vr_kalt": 0.07,
+   "vr_warm": 0,
+   "p_min_bar": 0.5,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-wm",
+   "entnahme": "Haushaltswaschmaschine",
+   "vr_kalt": 0.15,
+   "vr_warm": 0,
+   "p_min_bar": 0.5,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "strittig": "Mindestfließdruck: eine Stelle desselben Portals nennt 1,0 bar, die Tabelle 0,5 bar",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-urinal",
+   "entnahme": "Druckspüler Urinal",
+   "vr_kalt": 0.3,
+   "vr_warm": 0,
+   "p_min_bar": 1.0,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" },
+    { "q": "PLAN-2021", "stelle": "Strangschema Trinkwasser" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-zapf-15",
+   "entnahme": "Auslaufventil ohne Luftsprudler",
+   "vr_kalt": 0.3,
+   "vr_warm": 0,
+   "p_min_bar": 0.5,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" },
+    { "q": "PLAN-2021", "stelle": "Strangschema Trinkwasser, Zapfstelle" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-zapf-20",
+   "entnahme": "Auslaufventil ohne Luftsprudler",
+   "vr_kalt": 0.5,
+   "vr_warm": 0,
+   "p_min_bar": 0.5,
+   "dn": 20,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-zapf-25",
+   "entnahme": "Auslaufventil ohne Luftsprudler",
+   "vr_kalt": 1.0,
+   "vr_warm": 0,
+   "p_min_bar": 0.5,
+   "dn": 25,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-zapf-15-l",
+   "entnahme": "Auslaufventil mit Luftsprudler",
+   "vr_kalt": 0.15,
+   "vr_warm": 0,
+   "p_min_bar": 1.0,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-ds-15",
+   "entnahme": "Druckspüler WC",
+   "vr_kalt": 0.7,
+   "vr_warm": 0,
+   "p_min_bar": 1.2,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-ds-20",
+   "entnahme": "Druckspüler WC",
+   "vr_kalt": 1.0,
+   "vr_warm": 0,
+   "p_min_bar": 1.2,
+   "dn": 20,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "strittig": "Fließdruck-Spalte im Auszug verschoben",
+   "source": [
+    { "q": "HTD-FLIESS", "stelle": "Tabelle" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vr-spuele",
+   "entnahme": "Mischbatterie Küchenspüle",
+   "vr_kalt": 0.07,
+   "vr_warm": 0.07,
+   "p_min_bar": null,
+   "dn": 15,
+   "einheit": "l/s",
+   "norm": "DIN 1988-300, Tabelle 2",
+   "strittig": "SHK Profi rechnet im Beispiel 2 mit 0,10 l/s",
+   "source": [
+    { "q": "PLAN-2021", "stelle": "Spüle auf dem Strangschema mit 0,07" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "spitze": [
+  {
+   "id": "vs-wohnen",
+   "nutzung": "Wohngebäude, betreutes Wohnen, Seniorenheim",
+   "a": 1.48,
+   "b": 0.19,
+   "c": 0.94,
+   "formel": "VS = a · (ΣVR)^b − c  [l/s]",
+   "norm": "DIN 1988-300, Tabelle 3",
+   "source": [
+    { "q": "SHK-1988", "stelle": "Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vs-krankenhaus",
+   "nutzung": "Bettenhaus im Krankenhaus",
+   "a": 0.75,
+   "b": 0.44,
+   "c": 0.18,
+   "formel": "VS = a · (ΣVR)^b − c  [l/s]",
+   "norm": "DIN 1988-300, Tabelle 3",
+   "source": [
+    { "q": "SHK-1988", "stelle": "Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vs-hotel",
+   "nutzung": "Hotel",
+   "a": 0.7,
+   "b": 0.48,
+   "c": 0.13,
+   "formel": "VS = a · (ΣVR)^b − c  [l/s]",
+   "norm": "DIN 1988-300, Tabelle 3",
+   "source": [
+    { "q": "SHK-1988", "stelle": "Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vs-schule",
+   "nutzung": "Schule, Verwaltungsgebäude",
+   "a": 0.91,
+   "b": 0.31,
+   "c": 0.38,
+   "formel": "VS = a · (ΣVR)^b − c  [l/s]",
+   "norm": "DIN 1988-300, Tabelle 3",
+   "source": [
+    { "q": "SHK-1988", "stelle": "Tabelle 1" },
+    { "q": "PLAN-2021", "stelle": "30 Teilstrecken nachgerechnet, alle auf 0,01 l/s gleich" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "vs-pflege",
+   "nutzung": "Pflegeheim",
+   "a": 1.4,
+   "b": 0.14,
+   "c": 0.92,
+   "formel": "VS = a · (ΣVR)^b − c  [l/s]",
+   "norm": "DIN 1988-300, Tabelle 3",
+   "source": [
+    { "q": "SHK-1988", "stelle": "Tabelle 1" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "regeln": [
+  {
+   "id": "ne-zwei",
+   "regel": "In einer Nutzungseinheit zählen je Teilstrecke höchstens die zwei größten Berechnungsdurchflüsse",
+   "norm": "DIN 1988-300",
+   "source": [
+    { "q": "SHK-BSP", "stelle": "Beispiel 1, TS 3 bis 6" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ne-summe",
+   "regel": "Zwei Nutzungseinheiten: Summe ihrer Spitzendurchflüsse, höchstens der Wert der Formel; der kleinere gilt",
+   "norm": "DIN 1988-300",
+   "source": [
+    { "q": "SHK-BSP", "stelle": "Beispiel 2, 4a/4b und 5a/5b" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "v-ha",
+   "regel": "Hausanschlussleitung: höchste Fließgeschwindigkeit",
+   "wert": 2.0,
+   "einheit": "m/s",
+   "norm": "DIN 1988-300",
+   "source": [
+    { "q": "KSB-DEA", "stelle": "Berechnung Volumenstrom" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "hygiene": [
+  {
+   "id": "pwc-max",
+   "regel": "Kaltwasser spätestens 30 s nach dem Öffnen, höchstens",
+   "wert": 25,
+   "einheit": "°C",
+   "norm": "DIN 1988-200, 3.6",
+   "source": [
+    { "q": "FHMS-HEWING", "stelle": "Folie 3.6" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "pwh-min",
+   "regel": "Warmwasser spätestens 30 s nach dem Öffnen, mindestens",
+   "wert": 55,
+   "einheit": "°C",
+   "norm": "DIN 1988-200, 3.6",
+   "source": [
+    { "q": "FHMS-HEWING", "stelle": "Folie 3.6" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "te-aus",
+   "regel": "Großanlage: Austritt Trinkwassererwärmer, mindestens",
+   "wert": 60,
+   "einheit": "°C",
+   "norm": "DVGW W 551",
+   "source": [
+    { "q": "DGKH-HAUFE" },
+    { "q": "UBA-MUC" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "zirk-min",
+   "regel": "Großanlage: Zirkulationssystem, nicht unter",
+   "wert": 55,
+   "einheit": "°C",
+   "norm": "DVGW W 551",
+   "source": [
+    { "q": "UBA-MUC" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "gross-v",
+   "regel": "Großanlage ab Speicherinhalt über",
+   "wert": 400,
+   "einheit": "l",
+   "norm": "DVGW W 551",
+   "source": [
+    { "q": "BAUNETZ-LEGIO" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "gross-l",
+   "regel": "Großanlage ab Leitungsinhalt über",
+   "wert": 3,
+   "einheit": "l",
+   "norm": "DVGW W 551",
+   "source": [
+    { "q": "BAUNETZ-LEGIO" },
+    { "q": "UBA-MUC" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "kinder-max",
+   "regel": "Entnahmestellen für Kinder, höchstens",
+   "wert": 43,
+   "einheit": "°C",
+   "norm": "DGUV Regel 102-602",
+   "source": [
+    { "q": "DGUV-102-602", "stelle": "S. 40" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "du": [
+  {
+   "id": "du-waschtisch",
+   "gegenstand": "Waschtisch, Bidet",
+   "du": 0.5,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" },
+    { "q": "EWE-SW" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-dusche-o",
+   "gegenstand": "Dusche ohne Stöpsel",
+   "du": 0.6,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" },
+    { "q": "EWE-SW" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-dusche-m",
+   "gegenstand": "Dusche mit Stöpsel, Badewanne",
+   "du": 0.8,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" },
+    { "q": "EWE-SW" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-urinal-spk",
+   "gegenstand": "Einzelurinal mit Spülkasten",
+   "du": 0.8,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "EWE-SW" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-urinal-ds",
+   "gegenstand": "Einzelurinal mit Druckspüler",
+   "du": 0.5,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-urinal-ohne",
+   "gegenstand": "Urinal ohne Wasserspülung",
+   "du": 0.1,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-spuele",
+   "gegenstand": "Küchenspüle",
+   "du": 0.8,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-gs",
+   "gegenstand": "Geschirrspüler",
+   "du": 0.8,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-wm-6",
+   "gegenstand": "Waschmaschine bis 6 kg",
+   "du": 0.8,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-wm-12",
+   "gegenstand": "Waschmaschine bis 12 kg",
+   "du": 1.5,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-wc-4",
+   "gegenstand": "WC mit 4,0/4,5-l-Spülkasten",
+   "du": 1.8,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-wc-6",
+   "gegenstand": "WC mit 6-l-Spülung",
+   "du": 2.0,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-wc-9",
+   "gegenstand": "WC mit 9-l-Spülung",
+   "du": 2.5,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-ba-50",
+   "gegenstand": "Bodenablauf DN 50",
+   "du": 0.8,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-ba-70",
+   "gegenstand": "Bodenablauf DN 70",
+   "du": 1.5,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "du-ba-100",
+   "gegenstand": "Bodenablauf DN 100",
+   "du": 2.0,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2 / DIN 1986-100, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 3, Tabelle 1" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "k": [
+  {
+   "id": "k-unreg",
+   "nutzung": "unregelmäßige Benutzung: Wohnhaus, Pension, Büro",
+   "k": 0.5,
+   "norm": "DIN EN 12056-2",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 5, Tabelle 3" },
+    { "q": "EWE-SW", "stelle": "Wohnungsbau K = 0,5" },
+    { "q": "PLAN-2021", "stelle": "Grundplan: ΣDU 73,1 ergibt 4,28 l/s" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "k-reg",
+   "nutzung": "regelmäßige Benutzung: Krankenhaus, Schule, Restaurant, Hotel",
+   "k": 0.7,
+   "norm": "DIN EN 12056-2",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 5, Tabelle 3" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "k-haeufig",
+   "nutzung": "häufige Benutzung: öffentliche Einrichtungen",
+   "k": 1.0,
+   "norm": "DIN EN 12056-2",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 5, Tabelle 3" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "sammelanschluss": [
+  {
+   "id": "sam-50",
+   "dn": 50,
+   "di_mm": 44,
+   "du_k05": 1.0,
+   "du_k07": 1.0,
+   "du_k10": 0.8,
+   "l_max_m": 4,
+   "norm": "DIN 1986-100, unbelüftet",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 5, Tabelle 4" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "sam-60",
+   "dn": 60,
+   "di_mm": 56,
+   "du_k05": 2.0,
+   "du_k07": 2.0,
+   "du_k10": 1.0,
+   "l_max_m": 4,
+   "norm": "DIN 1986-100, unbelüftet",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 5, Tabelle 4" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "sam-70",
+   "dn": 70,
+   "di_mm": 68,
+   "du_k05": 9.0,
+   "du_k07": 4.6,
+   "du_k10": 2.2,
+   "l_max_m": 4,
+   "norm": "DIN 1986-100, unbelüftet",
+   "bedingung": "keine WCs",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 5, Tabelle 4" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "sam-80",
+   "dn": 80,
+   "di_mm": 75,
+   "du_k05": 13.0,
+   "du_k07": 8.0,
+   "du_k10": 4.0,
+   "l_max_m": 4,
+   "norm": "DIN 1986-100, unbelüftet",
+   "bedingung": "höchstens zwei WCs",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 5, Tabelle 4" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "sam-90",
+   "dn": 90,
+   "di_mm": 79,
+   "du_k05": 13.0,
+   "du_k07": 10.0,
+   "du_k10": 5.0,
+   "l_max_m": 4,
+   "norm": "DIN 1986-100, unbelüftet",
+   "bedingung": "höchstens zwei WCs",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 5, Tabelle 4" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "sam-100",
+   "dn": 100,
+   "di_mm": 96,
+   "du_k05": 16.0,
+   "du_k07": 12.0,
+   "du_k10": 6.4,
+   "l_max_m": 10,
+   "norm": "DIN 1986-100, unbelüftet",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 5, Tabelle 4" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "einzelanschluss": [
+  {
+   "id": "ea-grenzen",
+   "regel": "unbelüftete Einzelanschlussleitung: Länge höchstens 4 m, höchstens drei 90°-Bögen, Höhe höchstens 1 m",
+   "l_max_m": 4,
+   "boegen_max": 3,
+   "h_max_m": 1,
+   "norm": "DIN 1986-100",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 4" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "fallleitung": [
+  {
+   "id": "fall-60",
+   "dn": 60,
+   "di_mm": 56,
+   "haupt": 0.5,
+   "haupt_innen": 0.7,
+   "neben": 0.7,
+   "neben_innen": 0.9,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 8, Tabelle 5" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fall-70",
+   "dn": 70,
+   "di_mm": 68,
+   "haupt": 1.5,
+   "haupt_innen": 2.0,
+   "neben": 2.0,
+   "neben_innen": 2.6,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 8, Tabelle 5" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fall-80",
+   "dn": 80,
+   "di_mm": 75,
+   "haupt": 2.0,
+   "haupt_innen": 2.6,
+   "neben": 2.6,
+   "neben_innen": 3.4,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 8, Tabelle 5" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fall-90",
+   "dn": 90,
+   "di_mm": 79,
+   "haupt": 2.7,
+   "haupt_innen": 3.5,
+   "neben": 3.5,
+   "neben_innen": 4.6,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 8, Tabelle 5" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fall-100",
+   "dn": 100,
+   "di_mm": 96,
+   "haupt": 4.0,
+   "haupt_innen": 5.2,
+   "neben": 5.6,
+   "neben_innen": 7.3,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 8, Tabelle 5" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fall-125",
+   "dn": 125,
+   "di_mm": 113,
+   "haupt": 5.8,
+   "haupt_innen": 7.6,
+   "neben": 8.4,
+   "neben_innen": 10.0,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 8, Tabelle 5" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fall-150",
+   "dn": 150,
+   "di_mm": 146,
+   "haupt": 9.5,
+   "haupt_innen": 12.4,
+   "neben": 14.1,
+   "neben_innen": 18.3,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 8, Tabelle 5" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fall-200",
+   "dn": 200,
+   "di_mm": 184,
+   "haupt": 16.0,
+   "haupt_innen": 21.0,
+   "neben": 21.0,
+   "neben_innen": 27.3,
+   "einheit": "l/s",
+   "norm": "DIN EN 12056-2, System I",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 8, Tabelle 5" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "fallleitung_min": [
+  {
+   "id": "fall-min-kueche",
+   "regel": "Fallleitung mit bis zu vier Küchenabläufen, mindestens",
+   "dn": 70,
+   "norm": "DIN EN 12056-2",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 8, Fußnote" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fall-min-wc6",
+   "regel": "Fallleitung mit WCs 4 oder 6 l, mindestens",
+   "dn": 80,
+   "norm": "DIN EN 12056-2",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 8, Fußnote" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fall-min-wc9",
+   "regel": "Fallleitung mit WCs 7,5 oder 9 l, mindestens",
+   "dn": 100,
+   "norm": "DIN EN 12056-2",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 8, Fußnote" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "gefaelle": [
+  {
+   "id": "gef-innen",
+   "regel": "liegende Leitung im Gebäude, Mindestgefälle",
+   "wert": 0.5,
+   "einheit": "cm/m",
+   "v_min": 0.5,
+   "h_di": 0.5,
+   "norm": "DIN 1986-100",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 10–11" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "gef-aussen",
+   "regel": "Grundleitung außerhalb des Gebäudes, Mindestgefälle 1:DN",
+   "v_min": 0.7,
+   "v_max": 2.5,
+   "h_di": 0.7,
+   "norm": "DIN 1986-100",
+   "source": [
+    { "q": "SBZ-SW-2008", "stelle": "S. 10–11" }
+   ],
+   "geprueft": false
+  }
+ ]
+}

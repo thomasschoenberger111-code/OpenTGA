@@ -1,0 +1,320 @@
+{
+ "nennlueftung": [
+  {
+   "id": "nl-formel",
+   "formel": "q = −0,002·A² + 1,15·A + 11  [m³/h], A = Fläche der Nutzungseinheit in m²",
+   "a": -0.002,
+   "b": 1.15,
+   "c": 11,
+   "norm": "DIN 1946-6 (Fassung 2019; Formel in IKZ 10/2022 ohne Ausgabejahr)",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "stufen": [
+  {
+   "id": "st-rl",
+   "stufe": "Reduzierte Lüftung",
+   "f": 0.7,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "st-nl",
+   "stufe": "Nennlüftung",
+   "f": 1.0,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "st-il",
+   "stufe": "Intensivlüftung",
+   "f": 1.3,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "feuchteschutz": [
+  {
+   "id": "fws-gh",
+   "belegung": "gering (ab 40 m² je Person)",
+   "waermeschutz": "hoch (mind. WSchV 95)",
+   "f": 0.2,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fws-gg",
+   "belegung": "gering (ab 40 m² je Person)",
+   "waermeschutz": "gering",
+   "f": 0.3,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fws-hh",
+   "belegung": "hoch (unter 40 m² je Person)",
+   "waermeschutz": "hoch (mind. WSchV 95)",
+   "f": 0.3,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "fws-hg",
+   "belegung": "hoch (unter 40 m² je Person)",
+   "waermeschutz": "gering",
+   "f": 0.4,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "infiltration": [
+  {
+   "id": "ez-es",
+   "geschosse": "eingeschossig",
+   "wind": "schwach",
+   "e_z": 0.04,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ez-ew",
+   "geschosse": "eingeschossig",
+   "wind": "stark",
+   "e_z": 0.08,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ez-ms",
+   "geschosse": "mehrgeschossig",
+   "wind": "schwach",
+   "e_z": 0.06,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ez-mw",
+   "geschosse": "mehrgeschossig",
+   "wind": "stark",
+   "e_z": 0.09,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "n50-bestand",
+   "bedingung": "Bestandsgebäude, Standardwert",
+   "n50": 4.5,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "abluft_wohnung": [
+  {
+   "id": "ab-keller",
+   "raum": "Kellerraum (Hobbyraum)",
+   "wert": 20,
+   "einheit": "m³/h",
+   "norm": "DIN 1946-6, Tabelle 16",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 41" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ab-kochnische",
+   "raum": "Kochnische",
+   "wert": 40,
+   "einheit": "m³/h",
+   "norm": "DIN 1946-6, Tabelle 16",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 41" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "ab-sauna",
+   "raum": "Sauna, Fitnessraum",
+   "wert": 40,
+   "einheit": "m³/h",
+   "norm": "DIN 1946-6, Tabelle 16",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 41" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "zuluft_anteil": [
+  {
+   "id": "zu-wohnen",
+   "raum": "Wohnzimmer",
+   "f": 3,
+   "toleranz": 0.5,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "zu-schlafen",
+   "raum": "Schlaf- und Kinderzimmer",
+   "f": 2,
+   "toleranz": 1,
+   "q_person_min": 15,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "zu-arbeit",
+   "raum": "Ess-, Arbeits-, Gästezimmer",
+   "f": 1.5,
+   "toleranz": 0.5,
+   "norm": "DIN 1946-6",
+   "source": [
+    { "q": "IKZ-LUEFT-2022", "stelle": "S. 42" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "innenliegend": [
+  {
+   "id": "18017-bad",
+   "raum": "fensterloses Bad, planmäßig",
+   "wert": 40,
+   "einheit": "m³/h",
+   "norm": "DIN 18017-3",
+   "source": [
+    { "q": "HTD-18017" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "18017-bad-bedarf",
+   "raum": "fensterloses Bad, bedarfsgeführt realisierbar",
+   "wert": 60,
+   "einheit": "m³/h",
+   "norm": "DIN 18017-3",
+   "source": [
+    { "q": "HTD-18017" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "18017-wc",
+   "raum": "fensterloser Toilettenraum (Hälfte der Werte)",
+   "wert": 20,
+   "einheit": "m³/h",
+   "norm": "DIN 18017-3",
+   "source": [
+    { "q": "HTD-18017" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "nichtwohnen": [
+  {
+   "id": "nw-I",
+   "kategorie": "I",
+   "q_person": 36,
+   "q_person_ls": 10,
+   "q_flaeche_sehr_arm": 1.8,
+   "q_flaeche_arm": 3.6,
+   "q_flaeche_nicht_arm": 7.2,
+   "einheit": "m³/h je Person, m³/(h·m²)",
+   "norm": "DIN EN 16798-1",
+   "source": [
+    { "q": "FGK-174", "stelle": "Tabelle 1" },
+    { "q": "WKO-16798", "stelle": "10/7/4 l/s je Person, 1,0/0,7/0,4 l/(s·m²)" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "nw-II",
+   "kategorie": "II",
+   "q_person": 25,
+   "q_person_ls": 7,
+   "q_flaeche_sehr_arm": 1.3,
+   "q_flaeche_arm": 2.5,
+   "q_flaeche_nicht_arm": 5.0,
+   "einheit": "m³/h je Person, m³/(h·m²)",
+   "norm": "DIN EN 16798-1",
+   "source": [
+    { "q": "FGK-174", "stelle": "Tabelle 1" },
+    { "q": "WKO-16798", "stelle": "10/7/4 l/s je Person, 1,0/0,7/0,4 l/(s·m²)" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "nw-III",
+   "kategorie": "III",
+   "q_person": 14,
+   "q_person_ls": 4,
+   "q_flaeche_sehr_arm": 0.7,
+   "q_flaeche_arm": 1.4,
+   "q_flaeche_nicht_arm": 2.9,
+   "einheit": "m³/h je Person, m³/(h·m²)",
+   "norm": "DIN EN 16798-1",
+   "source": [
+    { "q": "FGK-174", "stelle": "Tabelle 1" },
+    { "q": "WKO-16798", "stelle": "10/7/4 l/s je Person, 1,0/0,7/0,4 l/(s·m²)" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "mindest": [
+  {
+   "id": "nw-min",
+   "regel": "Außenluft je Person nicht unter",
+   "wert": 4,
+   "einheit": "l/s",
+   "norm": "DIN EN 16798-1",
+   "source": [
+    { "q": "WKO-16798", "stelle": "Fußnote" },
+    { "q": "FGK-174", "stelle": "Kategorie III" }
+   ],
+   "geprueft": false
+  }
+ ]
+}

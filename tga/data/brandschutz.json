@@ -1,0 +1,529 @@
+{
+ "leitungen": [
+  {
+   "id": "lar-kleine-ne",
+   "abschnitt": "4.1.1",
+   "regel": "Ausnahme: Gebäudeklassen 1 und 2 und kleine Nutzungseinheiten",
+   "norm": "LAR / MLAR",
+   "a_max_m2": 400,
+   "geschosse_max": 2,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 4.1.1, S. 5" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-abstand",
+   "abschnitt": "4.1.3",
+   "regel": "Mindestabstand zwischen Abschottungen, Schächten, Kanälen und zu anderen Öffnungen, wenn der Nachweis nichts nennt",
+   "norm": "LAR / MLAR",
+   "abstand_mm": 50,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 4.1.3, S. 5" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-kabel-fh",
+   "abschnitt": "4.2",
+   "regel": "einzelne Kabel oder Bündel durch feuerhemmende Wände ohne Abschottung",
+   "norm": "LAR / MLAR",
+   "d_max_mm": 50,
+   "spalt_mineral_mm": 50,
+   "schmelz_min_C": 1000,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 4.2, S. 5" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-rohr-nb",
+   "abschnitt": "4.3.1",
+   "regel": "Rohr aus nichtbrennbaren Baustoffen, Beschichtung bis 2 mm",
+   "norm": "LAR / MLAR",
+   "da_max_mm": 160,
+   "beschichtung_max_mm": 2,
+   "abstand_faktor": 1,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 4.3.1, S. 6" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-rohr-br",
+   "abschnitt": "4.3.1",
+   "regel": "brennbares Rohr für nichtbrennbare Medien, Installationsrohr",
+   "norm": "LAR / MLAR",
+   "da_max_mm": 32,
+   "abstand_faktor": 5,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 4.3.1, S. 6" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-dicke",
+   "abschnitt": "4.3.1",
+   "regel": "Mindestdicke von Wand oder Decke",
+   "norm": "LAR / MLAR",
+   "dicke_mm": { "feuerbeständig": 80, "hochfeuerhemmend": 70, "feuerhemmend": 60 },
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 4.3.1, S. 6" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-spalt",
+   "abschnitt": "4.3.2",
+   "regel": "Restspalt bei eigenem Durchbruch",
+   "norm": "LAR / MLAR",
+   "spalt_mineral_mm": 50,
+   "spalt_schaum_mm": 15,
+   "schmelz_min_C": 1000,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 4.3.2, S. 6" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-daemm",
+   "abschnitt": "4.3.3",
+   "regel": "gedämmtes Rohr: Dämmung im Durchgang nichtbrennbar, Abstand zwischen Dämmungen",
+   "norm": "LAR / MLAR",
+   "abstand_mm": 50,
+   "schmelz_min_C": 1000,
+   "huelle_max_mm": 0.5,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 4.3.3, S. 6" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-daemm-br",
+   "abschnitt": "4.3.3",
+   "regel": "weiterführende brennbare Dämmung: beidseitig Stahlblech oder nichtbrennbare Dämmung",
+   "norm": "LAR / MLAR",
+   "laenge_mm": 500,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 4.3.3, S. 6" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-schlitz",
+   "abschnitt": "4.3.4",
+   "regel": "Rohr durch Decke im Wandschlitz oder in der Wandecke",
+   "norm": "LAR / MLAR",
+   "da_max_mm": 110,
+   "putz_mm": 15,
+   "platte_mm": 25,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 4.3.4, S. 6–7" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-flur-ne",
+   "abschnitt": "3.2.1",
+   "regel": "offene Verlegung in Fluren, Gebäudeklassen 1 bis 3, Nutzungseinheit",
+   "norm": "LAR / MLAR",
+   "a_max_m2": 200,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 3.2.1, S. 3" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-funktion-90",
+   "abschnitt": "5.3.1",
+   "regel": "Funktionserhalt: Löschanlagen, Rauchabzug, Bettenaufzüge und Ähnliches",
+   "norm": "LAR / MLAR",
+   "minuten": 90,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 5.3.1, S. 8" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lar-funktion-30",
+   "abschnitt": "5.3.2",
+   "regel": "Funktionserhalt: Sicherheitsbeleuchtung, Brandmeldung, Alarmierung",
+   "norm": "LAR / MLAR",
+   "minuten": 30,
+   "source": [
+    { "q": "LAR-BW-2025", "stelle": "Abschnitt 5.3.2, S. 8" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "lueftung": [
+  {
+   "id": "lue-klappe",
+   "abschnitt": "3.2.1",
+   "regel": "Durchtritt durch raumabschließende Bauteile: Brandschutzklappe, mindestens feuerhemmend",
+   "norm": "M-LüAR",
+   "klasse_min": "feuerhemmend",
+   "source": [
+    { "q": "MLUEAR-2020", "stelle": "Abschnitt 3.2.1, S. 6–7" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lue-ausloesung",
+   "abschnitt": "4.2",
+   "regel": "thermische Auslösung, höchstens",
+   "norm": "M-LüAR",
+   "wert": 72,
+   "einheit": "°C",
+   "warmluft": 95,
+   "source": [
+    { "q": "MLUEAR-2020", "stelle": "Abschnitt 4.2, S. 8" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lue-rest",
+   "abschnitt": "5.2.1.2",
+   "regel": "Restöffnung mit Mineralfaser verschließen",
+   "norm": "M-LüAR",
+   "spalt_mineral_mm": 50,
+   "schmelz_min_C": 1000,
+   "source": [
+    { "q": "MLUEAR-2020", "stelle": "Abschnitt 5.2.1.2, S. 11" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lue-ne200",
+   "abschnitt": "7.1",
+   "regel": "Wohnungen und Nutzungseinheiten bis 200 m²: Absperrvorrichtung statt Brandschutzklappe",
+   "norm": "M-LüAR",
+   "a_max_m2": 200,
+   "hauptleitung_max_cm2": 2000,
+   "source": [
+    { "q": "MLUEAR-2020", "stelle": "Abschnitt 7.1, S. 14–15" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lue-18017",
+   "abschnitt": "7.2",
+   "regel": "Bad- und WC-Lüftung nach DIN 18017-3: Absperrvorrichtung zulässig, nicht zur Trennung von Brandabschnitten innerhalb eines Geschosses",
+   "norm": "M-LüAR",
+   "anschluss_max_cm2": 350,
+   "hauptleitung_max_cm2": 1000,
+   "source": [
+    { "q": "MLUEAR-2020", "stelle": "Abschnitt 7.2, S. 15–16" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lue-mauer",
+   "abschnitt": "7.2",
+   "regel": "Schacht über 1000 cm²: Restquerschnitt mit Mörtel",
+   "norm": "M-LüAR",
+   "dicke_mm": 100,
+   "source": [
+    { "q": "MLUEAR-2020", "stelle": "Abschnitt 7.2, S. 16" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lue-kueche",
+   "abschnitt": "8.1",
+   "regel": "Abluftleitung gewerblicher Küchen ab Austritt aus der Küche",
+   "norm": "M-LüAR",
+   "klasse": "L 90",
+   "source": [
+    { "q": "MLUEAR-2020", "stelle": "Abschnitt 8.1, S. 16" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lue-kueche-rein",
+   "abschnitt": "8.4",
+   "regel": "Reinigungsöffnung an jeder Richtungsänderung, genügt mit",
+   "norm": "M-LüAR",
+   "wert": 3600,
+   "einheit": "cm²",
+   "source": [
+    { "q": "MLUEAR-2020", "stelle": "Abschnitt 8.4, S. 17" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lue-muendung",
+   "abschnitt": "5.1.2",
+   "regel": "Mündung zu brennbaren Außenwänden und Fenstern, mindestens",
+   "norm": "M-LüAR",
+   "wert": 2.5,
+   "einheit": "m",
+   "source": [
+    { "q": "MLUEAR-2020", "stelle": "Abschnitt 5.1.2, S. 9" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lue-heiss",
+   "abschnitt": "5.2.1.3",
+   "regel": "Leitung über 85 °C zu ungeschützten brennbaren Bauteilen, mindestens",
+   "norm": "M-LüAR",
+   "wert": 40,
+   "einheit": "cm",
+   "source": [
+    { "q": "MLUEAR-2020", "stelle": "Abschnitt 5.2.1.3, S. 11" }
+   ],
+   "geprueft": false
+  },
+  {
+   "id": "lue-dehnung",
+   "abschnitt": "5.2.1.1",
+   "regel": "Dehnung von Stahlleitungen im Brandfall",
+   "norm": "M-LüAR",
+   "wert": 10,
+   "einheit": "mm/m",
+   "source": [
+    { "q": "MLUEAR-2020", "stelle": "Abschnitt 5.2.1.1, S. 11" }
+   ],
+   "geprueft": false
+  }
+ ],
+ "plaene": {
+  "flucht": [
+   {
+    "id": "fl-massstab",
+    "feld": "massstab",
+    "regel": "vorzugsweise 1:100",
+    "norm": "ASR A1.3",
+    "wert": 100,
+    "source": [
+     { "q": "HAUFE-FLUCHT" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fl-massstab-min",
+    "feld": "massstab",
+    "regel": "kleinster Maßstab 1:250",
+    "norm": "DIN ISO 23601",
+    "wert": 250,
+    "source": [
+     { "q": "BAUNETZ-FLUCHT" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fl-format",
+    "feld": "format",
+    "regel": "mindestens DIN A3, in einzelnen Räumen (Hotel, Klasse) auch A4",
+    "norm": "ASR A1.3",
+    "wert": "A3",
+    "source": [
+     { "q": "HAUFE-FLUCHT" },
+     { "q": "BAUNETZ-FLUCHT" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fl-farbe",
+    "feld": "farbe",
+    "regel": "farbig",
+    "norm": "ASR A1.3",
+    "source": [
+     { "q": "HAUFE-FLUCHT" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fl-lage",
+    "feld": "lagerichtig",
+    "regel": "lagerichtig zum Standort des Betrachters",
+    "norm": "ASR A1.3",
+    "source": [
+     { "q": "HAUFE-FLUCHT" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fl-standort",
+    "feld": "standort",
+    "regel": "Standpunkt angeben",
+    "norm": "DIN ISO 23601",
+    "source": [
+     { "q": "BAUNETZ-FLUCHT" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fl-legende",
+    "feld": "legende",
+    "regel": "Legende",
+    "norm": "DIN ISO 23601",
+    "source": [
+     { "q": "BAUNETZ-FLUCHT" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fl-wege",
+    "feld": "fluchtwege",
+    "regel": "Fluchtwege vollflächig grün",
+    "norm": "DIN ISO 23601",
+    "source": [
+     { "q": "BAUNETZ-FLUCHT" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fl-sammel",
+    "feld": "sammelplatz",
+    "regel": "Lage der Sammelplätze",
+    "norm": "DIN ISO 23601",
+    "source": [
+     { "q": "BAUNETZ-FLUCHT" }
+    ],
+    "geprueft": false
+   }
+  ],
+  "feuerwehr": [
+   {
+    "id": "fw-raster",
+    "feld": "raster",
+    "regel": "Raster, das 10 m erkennen lässt; große Übersichtspläne 20 oder 30 m",
+    "norm": "DIN 14095",
+    "wert": 10,
+    "einheit": "m",
+    "source": [
+     { "q": "FW-HANNOVER", "stelle": "2.4" },
+     { "q": "FW-WERL", "stelle": "6.6" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fw-achsen",
+    "feld": "rasterachsen",
+    "regel": "Raster flächendeckend, oben und unten mit Buchstaben, seitlich mit Ziffern",
+    "norm": "Vorgabe Feuerwehr Hannover",
+    "source": [
+     { "q": "FW-HANNOVER", "stelle": "2.4" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fw-text",
+    "feld": "textteil",
+    "regel": "allgemeine Objektinformationen als Textteil",
+    "norm": "DIN 14095",
+    "source": [
+     { "q": "FW-HANNOVER" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fw-uebersicht",
+    "feld": "uebersichtsplan",
+    "regel": "Übersichtsplan mit Nachbarschaft und Straßen",
+    "norm": "DIN 14095",
+    "source": [
+     { "q": "FW-HANNOVER" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fw-geschoss",
+    "feld": "geschossplan",
+    "regel": "Geschosspläne ohne Nachbarschaft, Raster 10 × 10 m",
+    "norm": "DIN 14095",
+    "source": [
+     { "q": "FW-HANNOVER" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fw-blau",
+    "feld": "farbe-loeschwasser",
+    "regel": "Löschwasser: blau",
+    "norm": "DIN 14095, Tabelle 1",
+    "wert": "blau",
+    "source": [
+     { "q": "FW-HANNOVER" },
+     { "q": "LFBK-RLP-2025" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fw-grau",
+    "feld": "farbe-befahrbar",
+    "regel": "befahrbare Flächen: grau",
+    "norm": "DIN 14095, Tabelle 1",
+    "wert": "grau",
+    "source": [
+     { "q": "FW-HANNOVER" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fw-massstab",
+    "feld": "massstabsleiste",
+    "regel": "Maßstabsleiste, Übersicht 10, 20 oder 50 m, Geschosse 10 m",
+    "norm": "Vorgabe Feuerwehr Münster",
+    "source": [
+     { "q": "FW-MUENSTER", "stelle": "1" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "fw-symbole",
+    "feld": "symbole",
+    "regel": "Symbole nach DIN 14034-6, ASR A1.3 und DIN EN ISO 7010",
+    "norm": "DIN 14095",
+    "source": [
+     { "q": "FW-MUENSTER", "stelle": "1" }
+    ],
+    "geprueft": false
+   }
+  ],
+  "laufkarte": [
+   {
+    "id": "lk-raster",
+    "feld": "raster",
+    "regel": "Raster 20 m im Lageplan, 10 m im Geschossplan, unten und links",
+    "norm": "Vorgabe Wetteraukreis",
+    "source": [
+     { "q": "WETTERAU-LK" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "lk-richtung",
+    "feld": "laufrichtung",
+    "regel": "Vorder- und Rückseite in Laufrichtung ausrichten",
+    "norm": "DIN 14675",
+    "source": [
+     { "q": "WETTERAU-LK" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "lk-seiten",
+    "feld": "vorderseite-rueckseite",
+    "regel": "Vorder- und Rückseite",
+    "norm": "DIN 14675",
+    "source": [
+     { "q": "WETTERAU-LK" }
+    ],
+    "geprueft": false
+   },
+   {
+    "id": "lk-farben",
+    "feld": "symbole",
+    "regel": "nur Farben und Symbole nach DIN 14675, DIN 14034-6 und DIN 14095",
+    "norm": "DIN 14675",
+    "source": [
+     { "q": "BB-LK-2026", "stelle": "2" }
+    ],
+    "geprueft": false
+   }
+  ]
+ }
+}
