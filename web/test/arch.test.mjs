@@ -16,3 +16,11 @@ test('IFC model: rooms, openings, devices and level come out as built', () => {
   assert.ok(Math.abs(l.win - 1.5 * 1.3) < 0.08); assert.equal(a.devs.length, 1); assert.equal(a.dup, 1); assert.equal(a.devs[0].room, l.id); assert.ok(Math.abs(a.devs[0].w - 1000) < 5);
 });
 test('a file without walls is refused', () => { assert.throws(() => toArch({ name: '', storeys: [], items: [it('slab', 'x', [0, 0, 0, 1, 1, 1])] }), /nowall/); });
+
+import { createRequire } from 'node:module'; const { heatEdges, heatRooms } = createRequire(import.meta.url)('../src/heat.js');
+test('heat load of a room by hand', () => {
+  const a = toArch(raw(), {}), [l, r] = [...a.rooms].sort((p, q) => p.x - q.x), E = heatEdges(a), len = E[l.id].filter(e => e.to === 'out').reduce((s, e) => s + e.len, 0); assert.ok(Math.abs(len - (2.7 + 3.4 + 2.7)) < 0.1, String(len)); assert.ok(E[l.id].some(e => e.to === r.id));
+  const c = { te: -14, tm: 10, uWall: 0.2, uWin: 1, uDoor: 1.3, uFloor: 0.25, uRoof: 0.15, uInner: 0.5, dU: 0.05, nInf: 0.1, hr: 0.8, reheat: 0 }, R = [{ id: l.id, lv: 0, A: l.A, V: l.V, ti: 20, q: 50, mech: true }, { id: r.id, lv: 0, A: r.A, V: r.V, ti: 15, q: 0, mech: true }], h = heatRooms(a, E, R, c)[l.id];
+  const H = a.levels[0].height / 1000, runs = E[l.id].filter(e => e.to === 'out').reduce((s, e) => s + e.runs, 0), G = (len + runs * 0.26) * H, W = l.win, want = (G - W) * 0.2 * 34 + W * 1 * 34 + l.A * 0.15 * 34 + l.A * 0.25 * 10 * 1.45 + (G + l.A) * 0.05 * 34 + 3.4 * Math.min(H, 3) * 0.5 * 5 + 0.34 * (0.1 * l.V * 34 + 50 * 34 * 0.2);
+  assert.ok(Math.abs(h.total - want) < want * 0.02, `${h.total} ${want}`); assert.ok(Math.abs(h.T + h.V - h.total) < 1e-6);
+});

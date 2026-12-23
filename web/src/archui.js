@@ -9,7 +9,7 @@ async function archGet(id) { try { const s = await archDb('readonly'); return aw
 function sanitizeArch(a) {
   if (!a || typeof a !== 'object' || a.v !== 1 || !Array.isArray(a.levels) || !a.levels.length || !Array.isArray(a.rooms) || !Array.isArray(a.mesh)) return null;
   const S = (v, n = 160) => String(v ?? '').slice(0, n), nums = l => (Array.isArray(l) ? l.filter(Number.isFinite) : []), polys = l => (Array.isArray(l) ? l.map(nums) : []), nl = a.levels.length, L = v => clamp(Math.round(num(v)), 0, nl - 1);
-  return { v: 1, name: S(a.name), file: S(a.file), num: S(a.num, 40), address: S(a.address), date: S(a.date, 10), schema: S(a.schema, 20), dup: num(a.dup), T: Object.fromEntries(['rot', 'ox', 'oy', 'x0', 'y0', 'z0'].map(k => [k, num(a.T && a.T[k])])), dirs: nums(a.dirs), bbox: [0, 1, 2, 3].map(i => num(a.bbox && a.bbox[i])), q: [0, 1, 2, 3].map(i => num(a.q && a.q[i])), tri: nums(a.tri), cnt: Object.fromEntries(Object.entries(a.cnt || {}).slice(0, 40).map(([k, v]) => [S(k, 20), num(v)])),
+  return { v: 1, name: S(a.name), file: S(a.file), num: S(a.num, 40), address: S(a.address), latlon: Array.isArray(a.latlon) && a.latlon.length === 2 && a.latlon.every(Number.isFinite) ? a.latlon : null, date: S(a.date, 10), schema: S(a.schema, 20), dup: num(a.dup), T: Object.fromEntries(['rot', 'ox', 'oy', 'x0', 'y0', 'z0'].map(k => [k, num(a.T && a.T[k])])), dirs: nums(a.dirs), bbox: [0, 1, 2, 3].map(i => num(a.bbox && a.bbox[i])), q: [0, 1, 2, 3].map(i => num(a.q && a.q[i])), tri: nums(a.tri), cnt: Object.fromEntries(Object.entries(a.cnt || {}).slice(0, 40).map(([k, v]) => [S(k, 20), num(v)])),
     levels: a.levels.slice(0, 200).map((l, i) => ({ id: 'F' + i, name: S(l.name, 60), elev: num(l.elev), height: num(l.height, 3000), nhn: num(l.nhn), wall: polys(l.wall), col: polys(l.col), furn: polys(l.furn), stair: polys(l.stair), wallE: nums(l.wallE), colE: nums(l.colE), furnE: nums(l.furnE), stairE: nums(l.stairE) })),
     rooms: a.rooms.map(r => ({ id: S(r.id, 20), lv: L(r.lv), no: S(r.no, 20), A: num(r.A), h: num(r.h, 2.5), V: num(r.V), ext: num(r.ext), win: num(r.win), x: num(r.x), y: num(r.y), poly: nums(r.poly), has: (r.has || []).map(q => S(q, 60)) })),
     openings: (a.openings || []).map(o => ({ k: o.k === 'door' ? 'door' : 'window', lv: L(o.lv), ext: !!o.ext, r: (o.r || []).slice(0, 2).map(q => (q == null ? null : S(q, 20))), x: num(o.x), y: num(o.y), w: num(o.w), d: num(o.d), a: num(o.a), sill: num(o.sill), head: num(o.head) })),
@@ -17,7 +17,7 @@ function sanitizeArch(a) {
     devs: (a.devs || []).map(d => ({ el: Number.isInteger(d.el) ? d.el : -1, k: d.k === 'vent' ? 'vent' : 'rad', name: S(d.name), lv: L(d.lv), x: num(d.x), y: num(d.y), z: num(d.z), w: num(d.w), d: num(d.d), h: num(d.h), a: num(d.a), room: d.room ? S(d.room, 20) : null })),
     mesh: a.mesh.filter(m => typeof m.v === 'string' && typeof m.i === 'string').map(m => ({ k: S(m.k, 12), lv: L(m.lv), c: [0, 1, 2, 3].map(i => clamp(num(m.c && m.c[i], 0.8), 0, 1)), v: m.v, i: m.i, e: nums(m.e) })) };
 }
-const sanitizeArchRef = r => (r && typeof r.id === 'string' && r.id ? { id: r.id.slice(0, 60), rooms: Object.fromEntries(Object.entries(r.rooms && typeof r.rooms === 'object' ? r.rooms : {}).slice(0, 5000).map(([k, v]) => [k.slice(0, 20), { ...(v.name != null ? { name: String(v.name).slice(0, 60) } : {}), ...(USES.includes(v.use) ? { use: v.use } : {}), ...(Number.isFinite(v.pers) ? { pers: clamp(v.pers, 0, 5000) } : {}), ...(Number.isFinite(v.ti) ? { ti: clamp(v.ti, 5, 35) } : {}) }])) } : null);
+const sanitizeArchRef = r => (r && typeof r.id === 'string' && r.id ? { id: r.id.slice(0, 60), ...(r.heat && typeof r.heat === 'object' ? { heat: Object.fromEntries(Object.entries(r.heat).filter(([k, v]) => (HEAT_IN.includes(k) && Number.isFinite(v)) || (k === 'model' && typeof v === 'boolean'))) } : {}), ...(r.open && typeof r.open === 'object' ? { open: Object.fromEntries(Object.entries(r.open).slice(0, 5000).filter(([, v]) => AR_OPEN.includes(v))) } : {}), rooms: Object.fromEntries(Object.entries(r.rooms && typeof r.rooms === 'object' ? r.rooms : {}).slice(0, 5000).map(([k, v]) => [k.slice(0, 20), { ...(v.name != null ? { name: String(v.name).slice(0, 60) } : {}), ...(USES.includes(v.use) ? { use: v.use } : {}), ...(Number.isFinite(v.pers) ? { pers: clamp(v.pers, 0, 5000) } : {}), ...(Number.isFinite(v.ti) ? { ti: clamp(v.ti, 5, 35) } : {}) }])) } : null);
 
 // ---------- what a room is and what it needs
 /** first guess of the use from the furniture, the devices and the shape; the planner confirms or changes it */
@@ -31,15 +31,18 @@ const VENT_NONE = ['hall', 'store', 'tech'];
 /** demand of every room: air (DIN EN 16798-1), heat load (rough), with the assumptions used */
 function archRooms() {
   const a = arch(); if (!a) return [];
-  const B = P.building, cat = VENT_CAT[B.vent.cat] ? B.vent.cat : 'II', [qp, qa] = VENT_CAT[cat], U = {}; for (const k of ['ext_wall', 'roof', 'floor_ground']) U[k] = consU(k, B.cons[k]).U;
-  return a.rooms.map(r => {
+  const B = P.building, cat = VENT_CAT[B.vent.cat] ? B.vent.cat : 'II', [qp, qa] = VENT_CAT[cat];
+  const key = JSON.stringify([P.arch, B.site.te, B.site.tm, B.vent, B.cons, lang]); if (archRC && archRC.a === a && archRC.key === key) return archRC.R;
+  const R = a.rooms.map(r => {
     const e = P.arch.rooms[r.id] || {}, use = e.use || archGuess(a, r), dens = (VENT_USE[use] || VENT_USE.other)[0], wet = ['wc', 'bath', 'kitchen'].includes(use), pers = e.pers != null ? e.pers : VENT_NONE.includes(use) || wet ? 0 : dens ? Math.max(1, Math.round(r.A / dens)) : 0;
     const q = wet ? Math.max(60, Math.ceil(r.A * 11 / 5) * 5) : VENT_NONE.includes(use) && !pers ? 0 : Math.ceil((pers * qp + r.A * qa) / 5) * 5;
-    const ti = e.ti != null ? e.ti : use === 'bath' ? 24 : ['kita'].includes(use) ? 22 : ['hall', 'store', 'tech'].includes(use) ? 18 : 20, dT = ti - B.site.te, lv = a.levels[r.lv], top = r.lv === a.levels.length - 1, Aw = Math.max(0, r.ext * lv.height / 1000 - r.win);
-    const hT = (Aw * U.ext_wall + r.win * B.cons.window.u + (top ? r.A * U.roof : 0)) * dT + (r.lv === 0 ? r.A * U.floor_ground * Math.max(0, ti - B.site.tm) : 0), hV = 0.34 * dT * (B.vent.n_inf * r.V + (B.vent.system === 'mech' && !wet ? q * (1 - B.vent.hr) : wet ? 0 : q)), dv = a.devs.filter(d => d.room === r.id);
-    return { ...r, name: e.name || t('use_' + use), use, sure: !!e.use, pers, q, wet, ti, hT, hV, heat: hT + hV, co2: pers && q && !wet ? 420 + pers * 20e3 / q : null, rad: dv.filter(d => d.k === 'rad'), vent: dv.filter(d => d.k === 'vent') };
+    const ti = e.ti != null ? e.ti : use === 'bath' ? 24 : ['kita'].includes(use) ? 22 : ['hall', 'store', 'tech'].includes(use) ? 18 : 20, dv = a.devs.filter(d => d.room === r.id);
+    return { ...r, name: e.name || t('use_' + use), use, sure: !!e.use, pers, q, wet, ti, mech: B.vent.system === 'mech', own: dv.some(d => d.k === 'vent'), co2: pers && q && !wet ? 420 + pers * 20e3 / q : null, rad: dv.filter(d => d.k === 'rad'), vent: dv.filter(d => d.k === 'vent') };
   });
+  const H = heatRooms(a, heatEdgesOf(a), R, heatCfg()); for (const r of R) { r.hl = H[r.id]; r.hT = r.hl.T; r.hV = r.hl.V; r.heat = r.hl.total; }
+  archRC = { a, key, R }; return R;
 }
+let archRC = null;
 const archRoom = id => archRooms().find(r => r.id === id) || null;
 
 // ---------- plan
@@ -60,7 +63,11 @@ function drawArch() {
   if (arSee('wall')) { ctx.globalAlpha = 0.72; ctx.fillStyle = COL.ink; ctx.fill(L.wall); ctx.globalAlpha = 1; ctx.lineWidth = 1.2 * px; ctx.strokeStyle = COL.ink; ctx.stroke(L.wall); } ctx.globalAlpha = 1;
   if (arSee('column')) { ctx.fillStyle = '#b5622b'; ctx.fill(L.col); }
   // openings: glass line in outside walls, clear width in inside walls
-  for (const o of a.openings) if (o.lv === k) { const C = Math.cos(o.a) * o.w / 2, S = Math.sin(o.a) * o.w / 2; ctx.beginPath(); ctx.moveTo(o.x - C, o.y - S); ctx.lineTo(o.x + C, o.y + S); ctx.lineWidth = (o.ext ? 2 : 1) * px; ctx.setLineDash(o.k === 'door' ? [4 * px, 3 * px] : []); ctx.strokeStyle = o.ext ? '#2f80c2' : COL.sub; ctx.stroke(); }
+  a.openings.forEach((o, i) => { if (o.lv !== k) return; const kd = archOpen(i), C = Math.cos(o.a), S = Math.sin(o.a), at = (u, v) => [o.x + u * C - v * S, o.y + u * S + v * C]; ctx.strokeStyle = o.ext ? '#2f80c2' : COL.ink;
+    if (kd === 'win') { if (!arSee('window')) return; for (const v of [-0.12, 0.12]) { ctx.beginPath(); ctx.moveTo(...at(-o.w / 2, o.d * v)); ctx.lineTo(...at(o.w / 2, o.d * v)); ctx.lineWidth = 1.4 * px; ctx.stroke(); } return; }
+    if (kd === 'pass') { ctx.beginPath(); ctx.moveTo(...at(-o.w / 2, 0)); ctx.lineTo(...at(o.w / 2, 0)); ctx.lineWidth = px; ctx.setLineDash([4 * px, 3 * px]); ctx.stroke(); ctx.setLineDash([]); return; }
+    if (!arSee('door')) return; // leaf and swing
+    for (const f of archLeaves(o, i)) { const h = f.hinge, e = f.side, r = f.w; ctx.beginPath(); ctx.moveTo(...at(h, e * o.d / 2)); ctx.lineTo(...at(h, e * (o.d / 2 + r))); ctx.lineWidth = 2.4 * px; ctx.stroke(); ctx.beginPath(); for (let q = 0; q <= 14; q++) { const w = q / 14 * Math.PI / 2, p = at(h + f.dir * r * Math.sin(w), e * (o.d / 2 + r * Math.cos(w))); q ? ctx.lineTo(...p) : ctx.moveTo(...p); } ctx.lineWidth = 0.8 * px; ctx.stroke(); } });
   ctx.setLineDash([]); ctx.lineWidth = 1.2 * px;
   for (const d of a.devs) if (d.lv === k && arSee(d.k) && layerOn(d.k === 'rad' ? 'h_rad' : 'l_unit')) { const C = Math.cos(d.a), S = Math.sin(d.a), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [d.x + u * d.w / 2 * C - v * d.d / 2 * S, d.y + u * d.w / 2 * S + v * d.d / 2 * C]); ctx.beginPath(); q.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fillStyle = d.k === 'rad' ? '#d42a3c' : '#3fa0e8'; ctx.globalAlpha = 0.85; ctx.fill(); if (d.k === 'vent') { ctx.moveTo(...q[0]); ctx.lineTo(...q[2]); ctx.moveTo(...q[1]); ctx.lineTo(...q[3]); } ctx.strokeStyle = COL.ink; ctx.stroke(); ctx.globalAlpha = 1; }
   // the selected part or all parts of the selected type
@@ -72,6 +79,11 @@ function drawArch() {
   if (opts.labels && layerOn('a_stamp')) for (const r of RS) { const [x, y] = w2s(r.x, r.y), s = Math.sqrt(r.A) * 1000 * view.scale; if (s < 34 || x < -60 || y < -40 || x > W + 60 || y > H + 40) continue; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const big = s > 78;
     htext(r.no, x, y - (big ? 14 : 0), COL.ink, `700 ${big ? 12 : 10}px ${FONT}`, 'force'); if (big) { htext(s > 110 ? `${r.name}${r.sure || (P.arch.rooms[r.id] || {}).name ? '' : ' ?'}` : `${fmt(r.A, 1)} m²`, x, y + 1, COL.ink, `11px ${FONT}`); if (s > 110) htext(`${fmt(r.A, 1)} m²${r.q ? ` · ${fmt(r.q)} m³/h` : ''}`, x, y + 15, COL.sub, `11px ${FONT}`); } }
 }
+const AR_OPEN = ['door', 'pass', 'win'];
+/** kind of an opening: chosen by the planner, else by its size (inside openings wider than 2.3 m or without lintel are passages) */
+function archOpen(i) { const a = arch(), o = a.openings[i], e = P.arch.open && P.arch.open[i]; if (e) return e; if (o.k === 'window') return o.ext ? 'win' : 'pass'; return !o.ext && (o.w > 2300 || o.head > 2700) ? 'pass' : 'door'; }
+/** door leaves: hinge along the opening, side of the swing (into the smaller room, outside doors open outwards) */
+function archLeaves(o) { const a = arch(), A = id => (id === 'out' || id == null ? 0 : (a.rooms.find(r => r.id === id) || {}).A || 0), side = o.r[0] === 'out' ? 1 : o.r[1] === 'out' ? -1 : A(o.r[0]) <= A(o.r[1]) ? 1 : -1; return o.w > 1450 ? [{ hinge: -o.w / 2, dir: 1, side, w: o.w / 2 }, { hinge: o.w / 2, dir: -1, side, w: o.w / 2 }] : [{ hinge: -o.w / 2, dir: 1, side, w: o.w }]; }
 const devRing = d => { const C = Math.cos(d.a), S = Math.sin(d.a); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [d.x + u * d.w / 2 * C - v * d.d / 2 * S, d.y + u * d.w / 2 * S + v * d.d / 2 * C]); };
 const inRing = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
 /** the part under the pointer: devices, columns, openings, walls, furniture, stairs; the room comes last */
@@ -97,7 +109,7 @@ function paneArchRoom(id) {
   h += `<h3>${esc(t('ar_from'))}</h3>` + ro(t('ar_area'), `${fmt(r.A, 2)} m²`) + ro(t('ar_h'), `${fmt(r.h, 2)} m`) + ro(t('ar_vol'), `${fmt(r.V, 1)} m³`) + ro(t('ar_ext'), `${fmt(r.ext, 2)} m`) + ro(t('ar_win'), `${fmt(r.win, 1)} m²`) + ro(t('ar_ops'), `${cnt('door', false) + cnt('door', true)} / ${cnt('window', true) + cnt('window', false)}`);
   const g = {}; for (const d of [...r.rad, ...r.vent]) { const n = d.name.split(':').pop(); g[n] = (g[n] || 0) + 1; } for (const [n, c] of Object.entries(g)) h += ro(n, `${c} ×`); if (r.has.length) h += ro(t('ar_furn'), r.has.join(', '));
   h += `<h3>${esc(t('ar_need'))}</h3>` + ro(r.wet ? t('sy_abl') : t('sy_zul'), `${fmt(r.q)} m³/h`, 'hl') + (r.co2 ? ro('CO₂', `${fmt(r.co2)} ppm`) : '') + ro(t('ar_heat'), `${fmt(r.heat)} W`, 'hl') + ro(t('ar_hsplit'), `${fmt(r.hT)} + ${fmt(r.hV)} W`) + ro(t('ar_spec'), `${fmt(r.heat / Math.max(1, r.A))} W/m²`);
-  return h + `<p class="note">${esc(t('ar_heat_note'))}</p>`;
+  return h + `<div class="btnrow"><button class="btn pri" data-act="heatroom">${esc(t('hk_how'))}</button></div>`;
 }
 function paneArch() {
   const a = arch(); if (!P.arch) return `<h3>${esc(t('ar_title'))}</h3><p class="note">${esc(t('ar_none'))}</p><div class="btnrow"><button class="btn" data-act="ifcin">${esc(t('ar_import'))}</button></div>`;
@@ -106,6 +118,7 @@ function paneArch() {
   let h = `<h3>${esc(t('ar_title'))}</h3>` + ro(t('u_file'), a.file) + ro(t('ar_state'), [a.date, a.schema].filter(Boolean).join(' · ')) + ro(t('ar_rooms'), `${R.length} · ${fmt(s(r => r.A))} m²`) + ro(t('ar_ops'), `${a.openings.filter(o => o.k === 'door').length} / ${a.openings.filter(o => o.k === 'window').length}`) + ro(t('ar_devs'), `${a.devs.filter(d => d.k === 'rad').length} / ${a.devs.filter(d => d.k === 'vent').length}`);
   h += ro(t('sy_zul'), `${fmt(s(r => (r.wet ? 0 : r.q)))} m³/h`) + ro(t('ar_heat'), `${fmt(s(r => r.heat) / 1000, 1)} kW`) + ro(t('ar_unsure'), fmt(R.filter(r => !r.sure).length), R.some(r => !r.sure) ? 'w' : '');
   h += ro(t('ar_zero'), `${fmt(a.T.z0, 2)} m`) + ro(t('ar_rot'), `${fmt(a.T.rot, 2)}°`);
+  h += `<h3>${esc(t('ar_place'))}</h3>` + ro(t('ar_addr'), P.info.address || '–') + fIn(t('si_north'), 'si.north', P.building.site.north || 0, '°') + `<p class="note">${esc(t('ar_north_note'))}${a.latlon && Math.abs(a.latlon[0] - 42.4) < 0.3 && Math.abs(a.latlon[1] + 71.2) < 0.4 ? ' ' + esc(t('ar_boston')) : ''}</p>` + (P.info.address ? `<div class="btnrow"><a class="btn" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://www.openstreetmap.org/search?query=${encodeURIComponent(P.info.address)}">${esc(t('ar_map'))}</a></div>` : '');
   if (a.dup) h += `<p class="note">${esc(t('ar_dup', a.dup))}</p>`; if (!a.cnt.door && !a.cnt.window) h += `<p class="note">${esc(t('ar_nodoor'))}</p>`; if (!a.cnt.space) h += `<p class="note">${esc(t('ar_nospace'))}</p>`;
   return h + `<div class="btnrow"><button class="btn pri" data-act="arlist">${esc(t('ar_list'))}</button><button class="btn" data-act="ifcin">${esc(t('ar_newupd'))}</button></div>` + archParts();
 }
@@ -123,11 +136,11 @@ function archListOpen() {
 const archLevelName = (a, k) => { const z = a.levels.findIndex(l => l.elev === 0), d = k - Math.max(0, z); return `${d === 0 ? t('fl_eg') : d > 0 ? (d === 1 ? t('fl_og') : t('ar_og', d, d + 1)) : t('ar_ug', -d)}`; };
 
 // ---------- parts of the model
-const AR_CLS = ['wall', 'column', 'beam', 'slab', 'roof', 'cover', 'stair', 'rail', 'rad', 'vent', 'furn', 'other'];
+const AR_CLS = ['wall', 'column', 'beam', 'slab', 'roof', 'cover', 'stair', 'rail', 'door', 'window', 'rad', 'vent', 'furn', 'other'];
 const arSee = k => !(opts.arHide && opts.arHide[k]);
 const arKey = e => e.k + '|' + e.f + '|' + e.n;
 /** indices of the selected parts */
-let arSetC = null; function arSelSet() { const a = arch(); if (!a || !sel || (sel.t !== 'ae' && sel.t !== 'at')) return null; if (arSetC && arSetC.a === a && arSetC.t === sel.t && arSetC.id === sel.id) return arSetC.s; const s = new Set(); if (sel.t === 'ae') s.add(sel.id); else a.els.forEach((e, i) => { if (arKey(e) === sel.id) s.add(i); }); arSetC = { a, t: sel.t, id: sel.id, s }; return s; }
+let arSetC = null; function arSelSet() { const a = arch(); if (!a || !sel || (sel.t !== 'ae' && sel.t !== 'at' && sel.t !== 'ao')) return null; if (arSetC && arSetC.a === a && arSetC.t === sel.t && arSetC.id === sel.id) return arSetC.s; const s = new Set(); if (sel.t === 'ae') s.add(sel.id); else if (sel.t === 'ao') s.add(1e6 + sel.id); else a.els.forEach((e, i) => { if (arKey(e) === sel.id) s.add(i); }); arSetC = { a, t: sel.t, id: sel.id, s }; return s; }
 const arM = z => `${z < 0 ? '−' : z > 0 ? '+' : '±'}${fmt(Math.abs(z) / 1000, 2)} m`;
 function paneArchEl(i) {
   const a = arch(), e = a.els[i], d = a.devs.find(q => q.el === i), n = a.els.filter(q => arKey(q) === arKey(e)).length;
@@ -144,12 +157,13 @@ function paneArchType(key) {
 }
 function paneArchOpening(i) {
   const a = arch(), o = a.openings[i]; if (!o) return ''; const nm = r => (r === 'out' ? t('outside') : r ? (q => (q ? `${q.no} · ${q.name}` : r))(archRoom(r)) : '–');
-  return `<h2>${esc(t(o.k === 'door' ? 'ar_door' : 'ar_window'))}</h2><p class="note">${esc(t('ar_opfound'))}</p>` + ro(t('ar_wid'), `${fmt(o.w)} mm`) + ro(t('ar_hei'), `${fmt(o.head - o.sill)} mm`) + ro(t('ar_sill'), `${fmt(o.sill)} mm`) + ro(t('ar_between'), `${nm(o.r[0])} / ${nm(o.r[1])}`);
+  const kd = archOpen(i);
+  return `<h2>${esc(t('ao_' + kd))}</h2><p class="note">${esc(t('ar_opfound'))}</p>` + fSel(t('ao_kind'), 'ao.k', kd, AR_OPEN.map(k => [k, t('ao_' + k)])) + ro(t('ar_wid'), `${fmt(o.w)} mm`) + ro(t('ar_hei'), `${fmt(o.head - o.sill)} mm`) + ro(t('ar_sill'), `${fmt(o.sill)} mm`) + ro(t('ar_between'), `${nm(o.r[0])} / ${nm(o.r[1])}`);
 }
 /** what the model consists of, with switches */
 function archParts() {
   const a = arch(); if (!a || !a.els.length) return `<p class="note">${esc(t('ar_old'))}</p>`;
-  return `<h3>${esc(t('ar_struct'))}</h3><p class="note">${esc(t('ar_struct_note'))}</p>` + AR_CLS.map(k => { const n = a.els.filter(e => e.k === k).length; return n ? `<label class="f"><span>${esc(t('ac_' + k))} · ${fmt(n)}</span><input type="checkbox" data-k="ah.${k}"${arSee(k) ? ' checked' : ''} style="justify-self:end;width:22px;height:22px"></label>` : ''; }).join('') + `<div class="btnrow"><button class="btn" data-act="artypes">${esc(t('ar_types'))}</button></div>`;
+  return `<h3>${esc(t('ar_struct'))}</h3><p class="note">${esc(t('ar_struct_note'))}</p>` + AR_CLS.map(k => { const n = k === 'door' || k === 'window' ? a.openings.filter((o, i) => archOpen(i) === (k === 'door' ? 'door' : 'win')).length : a.els.filter(e => e.k === k).length; return n ? `<label class="f"><span>${esc(t('ac_' + k))} · ${fmt(n)}</span><input type="checkbox" data-k="ah.${k}"${arSee(k) ? ' checked' : ''} style="justify-self:end;width:22px;height:22px"></label>` : ''; }).join('') + `<div class="btnrow"><button class="btn" data-act="artypes">${esc(t('ar_types'))}</button></div>`;
 }
 function archTypesOpen() {
   const a = arch(); if (!a) return; const G = new Map(); for (const e of a.els) { const k = arKey(e); let g = G.get(k); if (!g) G.set(k, g = { e, n: a.levels.map(() => 0) }); g.n[e.lv]++; }
@@ -184,9 +198,9 @@ async function importIfc(f) {
 }
 /** a new state of the model in the same project: names and uses of the rooms stay with the place they were given for */
 function archUpdate(a) {
-  pushUndo(true); const o = arch(), id = uuid(), ed = P.arch.rooms, rooms = {}; ARCHS.set(id, a); archPut(id, a).then(ok => { if (!ok) toast(t('ar_nostore'), 8000); });
+  pushUndo(true); const o = arch(), id = uuid(), ed = P.arch.rooms, op0 = P.arch.open || {}, rooms = {}; ARCHS.set(id, a); archPut(id, a).then(ok => { if (!ok) toast(t('ar_nostore'), 8000); });
   const rad = Math.PI / 180, to = (T, x, y) => { const u = x / 1000 + T.x0, v = y / 1000 + T.y0, c = Math.cos(-T.rot * rad), s = Math.sin(-T.rot * rad); return [u * c - v * s + T.ox, u * s + v * c + T.oy]; }, back = (T, x, y) => { const c = Math.cos(T.rot * rad), s = Math.sin(T.rot * rad), u = x - T.ox, v = y - T.oy; return [(u * c - v * s - T.x0) * 1000, (u * s + v * c - T.y0) * 1000]; };
-  P.arch = { id, rooms }; if (o) for (const r of o.rooms) if (ed[r.id]) { const [x, y] = back(a.T, ...to(o.T, r.x, r.y)); const k = a.levels.findIndex(l => Math.abs(l.nhn - o.levels[r.lv].nhn) < 1), n = k < 0 ? null : hitArchRoom(k, x, y); if (n) rooms[n] = ed[r.id]; } if (!o) P.arch.rooms = ed;
+  P.arch = { ...P.arch, id, rooms, open: {} }; if (o) for (const [i, v] of Object.entries(op0)) { const q = o.openings[i]; if (!q) continue; const [x, y] = back(a.T, ...to(o.T, q.x, q.y)), j = a.openings.findIndex(z => z.lv === q.lv && Math.hypot(z.x - x, z.y - y) < 200); if (j >= 0) P.arch.open[j] = v; } if (o) for (const r of o.rooms) if (ed[r.id]) { const [x, y] = back(a.T, ...to(o.T, r.x, r.y)); const k = a.levels.findIndex(l => Math.abs(l.nhn - o.levels[r.lv].nhn) < 1), n = k < 0 ? null : hitArchRoom(k, x, y); if (n) rooms[n] = ed[r.id]; } if (!o) P.arch.rooms = ed;
   sel = null; P.building.floors = a.levels.map((l, k) => ({ ...(P.building.floors[k] || {}), id: l.id, name: (P.building.floors[k] || {}).name || archLevelName(a, k), elev: l.elev, height: l.height })); commit(); fit(); if (V3) { V3.invalidate(); V3.fit(); }
 }
 /** a new project on the architect's model */

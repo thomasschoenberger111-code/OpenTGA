@@ -69,6 +69,17 @@ function View3D(canvas, host) {
     const act = AB.a.levels.findIndex(l => l.id === m.floorId), top = SEC || m.showRoof || act < 0 ? 999 : act, over = !!SEC || m.showRoof;
     return p => p.lv <= top && m.arSee(p.k) && (['roof', 'cover', 'beam'].includes(p.k) ? over : true) && (p.k === 'rad' ? m.lay('h_rad') : p.k === 'vent' ? m.lay('l_unit') : m.lay('a_wall') && !m.tga);
   }
+  /** doors and windows the file does not hold, drawn into the openings of the walls (id 1e6 + number of the opening) */
+  function archOpens(m) {
+    if (!AB || (AB.ov === m.arOpenV && AB.oa === m.arch)) return; for (const p of AB.parts.filter(q => q.add)) gl.deleteBuffer(p.b); AB.parts = AB.parts.filter(q => !q.add); AB.ov = m.arOpenV; AB.oa = m.arch;
+    AB.a.levels.forEach((L, lv) => { const G = { door: [[], []], window: [[], []], glass: [[], []] };
+      const bx = (k, o, u0, u1, v0, v1, z0, z1, id) => { const C = Math.cos(o.a), S = Math.sin(o.a), p = (u, v, z) => [(o.x + u * C - v * S) / 1000 - center[0], (o.y + u * S + v * C) / 1000 - center[1], (L.elev + z) / 1000 - center[2]], q = [[p(u0, v0, z0), p(u1, v0, z0), p(u1, v0, z1), p(u0, v0, z1)], [p(u1, v0, z0), p(u1, v1, z0), p(u1, v1, z1), p(u1, v0, z1)], [p(u1, v1, z0), p(u0, v1, z0), p(u0, v1, z1), p(u1, v1, z1)], [p(u0, v1, z0), p(u0, v0, z0), p(u0, v0, z1), p(u0, v1, z1)], [p(u0, v0, z1), p(u1, v0, z1), p(u1, v1, z1), p(u0, v1, z1)], [p(u0, v1, z0), p(u1, v1, z0), p(u1, v0, z0), p(u0, v0, z0)]]; const [T, E] = G[k]; if (E[E.length - 2] !== id) E.push(id, T.length / 3); for (const f of q) T.push(f[0], f[1], f[2], f[0], f[2], f[3]); };
+      AB.a.openings.forEach((o, i) => { if (o.lv !== lv) return; const kd = m.arOpens[i], w = o.w / 2 - 4, id = 1e6 + i, z0 = o.sill + 4, z1 = o.head - 4, f = 60; if (kd === 'pass') return;
+        if (kd === 'door' && !(o.ext && o.w > 1450)) { const n = o.w > 1450 ? 2 : 1; bx('door', o, -w, -w + f, -45, 45, z0, z1, id); bx('door', o, w - f, w, -45, 45, z0, z1, id); bx('door', o, -w, w, -45, 45, z1 - f, z1, id); for (let j = 0; j < n; j++) { const a = -w + f + j * (2 * w - 2 * f) / n + 5, b = -w + f + (j + 1) * (2 * w - 2 * f) / n - 5; bx('door', o, a, b, -20, 20, z0 + 8, z1 - f, id); const hx = n === 2 ? (j ? a + 60 : b - 60) : b - 70; bx('door', o, hx - 60, hx + 12, -65, 65, 1040, 1062, id); } return; }
+        const n = Math.max(1, Math.round(o.w / 1100)); for (let j = 0; j <= n; j++) { const c = -w + f / 2 + j * (2 * w - f) / n; bx('window', o, c - f / 2, c + f / 2, -35, 35, z0, z1, id); } bx('window', o, -w, w, -35, 35, z0, z0 + f, id); bx('window', o, -w, w, -35, 35, z1 - f, z1, id); bx('glass', o, -w + f, w - f, -8, 8, z0 + f, z1 - f, id); });
+      for (const [k, c] of [['door', [0.72, 0.55, 0.38]], ['window', [0.93, 0.94, 0.95]], ['glass', [0.55, 0.78, 0.92]]]) { const [T, E] = G[k]; if (!T.length) continue; const n = T.length / 3, o = new Float32Array(n * 27); let w = 0; for (let t = 0; t < n; t++) { const [A, B, D] = [T[t * 3], T[t * 3 + 1], T[t * 3 + 2]], u = [0, 1, 2].map(i => B[i] - A[i]), v = [0, 1, 2].map(i => D[i] - A[i]), N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...N) || 1; for (const p of [A, B, D]) { o.set(p, w); o.set(N.map(q => q / l), w + 3); o.set(c, w + 6); w += 9; } }
+        const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); AB.parts.push({ k: k === 'glass' ? 'window' : k, glass: k === 'glass', add: true, lv, b, n: n * 3, o, e: E }); } });
+  }
   const eachEl = (p, f) => { for (let i = 0; i < p.e.length; i += 2) { const a = p.e[i + 1], b = i + 3 < p.e.length ? p.e[i + 3] : p.n / 3; if (b > a) f(p.e[i], a, b); } };
   /** even-odd filling of outlines [s1, z1, s2, z2, ...] with strips */
   function fillEO(S, quadOut) {
@@ -77,6 +88,7 @@ function View3D(canvas, host) {
   }
   /** cut faces of the section and the marking of the selected parts */
   function archExtra(m) {
+    archOpens(m);
     for (const k of ['cap', 'edge', 'mark']) if (AB && AB[k]) { gl.deleteBuffer(AB[k].b); AB[k] = null; }
     if (!AB) return; const see = archSee(m), v3 = (l, p, n, c) => l.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2]);
     if (SEC) {
@@ -103,15 +115,22 @@ function View3D(canvas, host) {
     if (d) { // the cut face lies in front of everything behind it
       const den = d.nx * D[0] + d.ny * D[1], u = -(d.nx * A[0] + d.ny * A[1] + d.w) / den, s = (A[0] + D[0] * u - d.mx) * d.ux + (A[1] + D[1] * u - d.my) * d.uy, z = A[2] + D[2] * u; let hit = null;
       for (const p of AB.parts) if (!hit && see(p)) eachEl(p, (e, a, b) => { if (hit != null) return; let c = false; const o = p.o; for (let t = a; t < b; t++) { const j = t * 27, Q = [0, 1, 2].map(q => d.nx * o[j + q * 9] + d.ny * o[j + q * 9 + 1] + d.w || 1e-7); if (Q[0] > 0 === Q[1] > 0 && Q[1] > 0 === Q[2] > 0) continue; const S = []; for (const [g, h] of [[0, 1], [1, 2], [2, 0]]) if (Q[g] > 0 !== Q[h] > 0) { const v = Q[g] / (Q[g] - Q[h]), P = [0, 1, 2].map(r => o[j + g * 9 + r] + (o[j + h * 9 + r] - o[j + g * 9 + r]) * v); S.push((P[0] - d.mx) * d.ux + (P[1] - d.my) * d.uy, P[2]); } if ((S[1] > z) !== (S[3] > z) && s < S[0] + (S[2] - S[0]) * (z - S[1]) / (S[3] - S[1])) c = !c; } if (c) hit = e; });
-      if (hit != null && hit >= 0) return { t: 'ae', id: hit }; }
-    if (!best) return null; let e = -1; eachEl(best[0], (q, a, b) => { if (best[1] >= a && best[1] < b) e = q; }); return e >= 0 ? { t: 'ae', id: e } : null;
+      if (hit != null && hit >= 0) return elRef(hit); }
+    if (!best) return null; let e = -1; eachEl(best[0], (q, a, b) => { if (best[1] >= a && best[1] < b) e = q; }); return e >= 0 ? elRef(e) : null;
+  }
+  const elRef = e => (e >= 1e6 ? { t: 'ao', id: e - 1e6 } : { t: 'ae', id: e });
+  /** outline of the part under the pointer */
+  function archHover(s) {
+    const id = s ? s.t + s.id : null; if (!AB || AB.hid === id) return; AB.hid = id; if (AB.hov) { gl.deleteBuffer(AB.hov.b); AB.hov = null; }
+    if (s) { const e0 = s.t === 'ao' ? 1e6 + s.id : s.id, tri = [], c = hex(host.model().COL.sel); for (const p of AB.parts) eachEl(p, (e, a, b) => { if (e !== e0) return; for (let i = a * 3; i < b * 3; i++) { const j = i * 9; tri.push(p.o[j], p.o[j + 1], p.o[j + 2], p.o[j + 3], p.o[j + 4], p.o[j + 5], c[0], c[1], c[2]); } }); if (tri.length) AB.hov = upload(tri); } render();
   }
   function inv4(m) { const a = [...m], o = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; for (let c = 0; c < 4; c++) { let p = c; for (let r = c; r < 4; r++) if (Math.abs(a[r * 4 + c]) > Math.abs(a[p * 4 + c])) p = r; if (Math.abs(a[p * 4 + c]) < 1e-14) return null; for (let k = 0; k < 4; k++) { [a[c * 4 + k], a[p * 4 + k]] = [a[p * 4 + k], a[c * 4 + k]]; [o[c * 4 + k], o[p * 4 + k]] = [o[p * 4 + k], o[c * 4 + k]]; } const f = a[c * 4 + c]; for (let k = 0; k < 4; k++) { a[c * 4 + k] /= f; o[c * 4 + k] /= f; } for (let r = 0; r < 4; r++) if (r !== c) { const g = a[r * 4 + c]; for (let k = 0; k < 4; k++) { a[r * 4 + k] -= g * a[c * 4 + k]; o[r * 4 + k] -= g * o[c * 4 + k]; } } } return o; }
   function archDraw(m) {
     if (!AB) return; const see = archSee(m), X = m.xray && !SEC; if (SEC) gl.uniform4f(U.uVD, 0, 0, 0, 0);
-    for (const pass of [0, 1]) for (const p of AB.parts) { const dev = p.k === 'rad' || p.k === 'vent', soft = X && !dev; if (!see(p) || (pass === 1) !== soft) continue; bind(p); gl.depthMask(!soft); gl.uniform1f(U.uA, soft ? 0.13 : 1); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, p.n); }
+    for (const pass of [0, 1]) for (const p of AB.parts) { const dev = p.k === 'rad' || p.k === 'vent', soft = !!((X && !dev) || p.glass); if (!see(p) || (pass === 1) !== soft) continue; bind(p); gl.depthMask(!soft); gl.uniform1f(U.uA, p.glass ? (X ? 0.1 : 0.38) : soft ? 0.13 : 1); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, p.n); }
     gl.depthMask(true); gl.uniform1f(U.uFlat, 1); gl.uniform1f(U.uA, 1);
     if (AB.mark && !SEC) { gl.uniform1f(U.uFlat, 0); if (X) gl.disable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -2); bind(AB.mark); gl.drawArrays(gl.TRIANGLES, 0, AB.mark.n); gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.DEPTH_TEST); gl.uniform1f(U.uFlat, 1); }
+    if (AB.hov) { gl.uniform1f(U.uFlat, 0); gl.uniform1f(U.uA, 0.45); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-3, -3); bind(AB.hov); gl.drawArrays(gl.TRIANGLES, 0, AB.hov.n); gl.disable(gl.POLYGON_OFFSET_FILL); gl.uniform1f(U.uFlat, 1); gl.uniform1f(U.uA, 1); }
     if (SEC) { gl.uniform4f(U.uC1, 0, 0, 0, 1); if (AB.cap) { bind(AB.cap); gl.drawArrays(gl.TRIANGLES, 0, AB.cap.n); } if (AB.edge) { gl.depthFunc(gl.LEQUAL); bind(AB.edge); gl.drawArrays(gl.LINES, 0, AB.edge.n); gl.depthFunc(gl.LESS); } const d = secFrame(); gl.uniform4f(U.uC1, d.nx, d.ny, 0, d.w); gl.uniform4f(U.uVD, d.nx, d.ny, 0, 1); }
   }
 
@@ -730,8 +749,12 @@ function View3D(canvas, host) {
     const fx = -Math.cos(cam.yaw) * Math.sin(cam.pitch), fy = -Math.sin(cam.yaw) * Math.sin(cam.pitch), fz = Math.cos(cam.pitch);
     cam.tx = c0[0] - rx * dx * k + fx * dy * k; cam.ty = c0[1] - ry * dx * k + fy * dy * k; cam.tz = c0[2] + fz * dy * k;
   };
+  // the part under the pointer lights up; only system cursors are used (hand cursors are missing in some Windows windows)
+  let hvT = 0, hvP = null; canvas.addEventListener('pointerleave', () => { hvP = null; archHover(null); canvas.classList.remove('hit'); if (host.hover) host.hover(null); });
   canvas.addEventListener('pointermove', e => {
     const p = pos(e); if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, p);
+    if (!g && e.pointerType !== 'touch') { hvP = p; if (!hvT) hvT = setTimeout(() => { hvT = 0; if (!hvP || g) return; const s = pick(hvP[0], hvP[1]), a = s && (s.t === 'ae' || s.t === 'ao') ? s : null; archHover(a); canvas.classList.toggle('hit', !!s); if (host.hover) host.hover(a, hvP[0], hvP[1]); }, 45); }
+    canvas.classList.toggle('mv', !!(g && g.moved)); if (g && g.moved && host.hover) host.hover(null);
     if (!g) return;
     if (g.t === 'pinch') {
       if (ptrs.size < 2) return;
@@ -750,7 +773,7 @@ function View3D(canvas, host) {
     const had = ptrs.delete(e.pointerId);
     if (!g || !had) return;
     if (g.t === 'pinch') { if (!ptrs.size) g = null; return; }
-    const gg = g; g = null;
+    const gg = g; g = null; canvas.classList.remove('mv');
     if (!gg.moved && e.type === 'pointerup' && e.button === 0) { const p = pos(e); host.pick(pick(p[0], p[1])); }
   };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);

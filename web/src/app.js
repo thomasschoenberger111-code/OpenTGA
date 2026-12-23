@@ -1904,7 +1904,13 @@ function onHover(sx, sy) {
   }
   hover = h;
   cursorSnap = tool !== 'select' ? snapAt(sx, sy, tool === 'pipe') : null;
+  const am = tool === 'select' && !h && arch() ? hitArch(sx, sy) : null; tipShow(am, cv, sx, sy); cv.style.cursor = tool === 'select' && (h || am) ? 'pointer' : '';
   render();
+}
+/** name of the part next to the pointer */
+function tipShow(s, el, x, y) {
+  const T = $('#tip'), a = arch(); let tx = ''; if (s && a) { if (s.t === 'ae' && a.els[s.id]) { const e = a.els[s.id]; tx = `${t('ac_' + e.k)}: ${e.n}`; } else if (s.t === 'ao') tx = `${t('ao_' + archOpen(s.id))} ${fmt(a.openings[s.id].w)} × ${fmt(a.openings[s.id].head - a.openings[s.id].sill)}`; else if (s.t === 'ar') { const r = archRoom(s.id); if (r) tx = `${r.no} ${r.name}`; } }
+  if (!tx) { T.hidden = true; return; } const r = el.getBoundingClientRect(), q = stage.getBoundingClientRect(); T.textContent = tx; T.hidden = false; T.style.left = Math.max(4, Math.min(q.width - T.offsetWidth - 6, r.left - q.left + x + 16)) + 'px'; T.style.top = Math.min(q.height - 30, r.top - q.top + y + 18) + 'px';
 }
 cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId);
@@ -1983,6 +1989,7 @@ function endPointer(e) {
 }
 cv.addEventListener('pointerup', endPointer);
 cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('pointerleave', () => tipShow(null));
 cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !gest) { hover = null; if (tool !== 'pipe') cursorSnap = null; render(); } });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('dblclick', () => { if (tool === 'pipe') finishDraw(); });
@@ -2495,8 +2502,9 @@ function paneSeg(s) {
   return h;
 }
 function paneResults() {
-  if (!RES.ok) return `<p class="note">${esc(t('no_results'))}</p>`;
-  let h = `<h3>${esc(t('r_pipes'))}</h3><div class="scroll"><table class="t"><thead><tr><th>${esc(t('c_seg'))}</th><th>${esc(t('c_dim'))}</th><th>L m</th><th>l/h</th><th>v m/s</th><th>R Pa/m</th><th>ζ</th><th>Δp Pa</th></tr></thead><tbody>`;
+  const hp = paneHeat();
+  if (!RES.ok) return hp + `<p class="note">${esc(t('no_results'))}</p>`;
+  let h = hp + `<h3>${esc(t('r_pipes'))}</h3><div class="scroll"><table class="t"><thead><tr><th>${esc(t('c_seg'))}</th><th>${esc(t('c_dim'))}</th><th>L m</th><th>l/h</th><th>v m/s</th><th>R Pa/m</th><th>ζ</th><th>Δp Pa</th></tr></thead><tbody>`;
   for (const sid of RES.segOrder) {
     const r = RES.segs[sid]; if (!r) continue;
     h += `<tr data-pick="s:${esc(sid)}"><td>${esc(sid)}</td><td>${esc(r.size)}</td><td>${fmt(r.L, 2)}</td><td>${fmt(r.lh, 0)}</td><td class="${r.v > P.criteria.v_max ? 'w' : ''}">${fmt(r.v, 2)}</td><td class="${r.r > P.criteria.r_max ? 'w' : ''}">${fmt(r.r, 0)}</td><td>${fmt(r.zeta, 1)}</td><td>${fmt(r.dp, 0)}</td></tr>`;
@@ -2656,6 +2664,7 @@ function elNavigator() {
   return h;
 }
 //@@ARCHUI@@
+//@@HEATUI@@
 //@@VENTUI@@
 function paneSystems() {
   const B = P.building;
@@ -2891,13 +2900,14 @@ function setField(key, el) {
     const nv = parseNum(el.value), txt = ['side', 'name', 'sys', 'use'].includes(f);
     if (!txt && !Number.isFinite(nv)) { toast(t('bad_number')); updatePanel(); return; }
     pushUndo();
-    if (f === 'north') S.north = ((Math.round(nv) % 360) + 360) % 360; else if (f === 'side') S.street.side = SIDES_ALL.includes(el.value) ? el.value : 'N';
+    if (f === 'north') S.north = ((Math.round(nv * 10) / 10 % 360) + 360) % 360; else if (f === 'side') S.street.side = SIDES_ALL.includes(el.value) ? el.value : 'N';
     else if (f === 'name') S.street.name = String(el.value).slice(0, 60); else if (f === 'level') S.street.level = clamp(Math.round(nv), -5000, 5000);
     else if (f === 'ground') S.ground = clamp(Math.round(nv), -5000, 5000); else if (['front', 'back', 'lateral'].includes(f)) S[f] = clamp(Math.round(nv), 1500, 100000);
     else if (f === 'sys') S.sewer.sys = el.value === 'misch' ? 'misch' : 'trenn'; else if (f === 'swDepth' || f === 'rwDepth') S.sewer[f] = clamp(Math.round(nv), 800, 10000);
     else if (f === 'rain') S.rain = clamp(nv, 50, 1000); else if (f === 'use') S.use = el.value === 'gastro' ? 'gastro' : 'wohnen';
     commit(); return;
   }
+  if (o === 'ao') { if (sel && sel.t === 'ao') { pushUndo(); P.arch.open = { ...(P.arch.open || {}), [sel.id]: el.value }; archTick(); commit(); } return; }
   if (o === 'ah') { opts.arHide = { ...(opts.arHide || {}), [f]: !el.checked }; LS.set('otga_opts', JSON.stringify(opts)); render(); if (V3) V3.invalidate(); return; }
   if (o === 'ar') {
     if (!sel || sel.t !== 'ar') return; const nv = parseNum(el.value), e = P.arch.rooms[sel.id] = { ...(P.arch.rooms[sel.id] || {}) }; pushUndo();
@@ -3568,6 +3578,8 @@ function act(a, el) {
     case 'demo': pushUndo(true); P = demoProject(); resetSeq(); sel = null; drawStart = null; uPath = null; uDirty = true; updateDrawbar(); commit(); fit(); break;
     case 'open': $('#fileIn').accept = '.json,application/json'; $('#fileIn').click(); break;
     case 'ifcin': $('#fileIn').accept = '.ifc'; $('#fileIn').click(); break;
+    case 'heat': heatOpen(); break;
+    case 'heatroom': if (sel && sel.t === 'ar') heatOpen(sel.id); break;
     case 'arlist': archListOpen(); break;
     case 'artypes': archTypesOpen(); break;
     case 'artype': if (sel && sel.t === 'ae') select({ t: 'at', id: arKey(arch().els[sel.id]) }); break;
@@ -3753,6 +3765,15 @@ $('#floorSw').addEventListener('click', e => { const b = e.target.closest('[data
 
 // ---------------- 3D view and view modes ----------------
 const glCanvas = $('#gl');
+let arOpenV = 0; const archTick = () => { arOpenV++; };
+// ---------------- borders between plan, 3D and side panel can be moved ----------------
+{
+  const R = document.documentElement.style, store = (k, v) => LS.set(k, v == null ? '' : String(v)), redo = () => { resize(); if (V3) V3.render(); };
+  const sp = parseFloat(LS.get('otga_split')), sw = parseFloat(LS.get('otga_side')); if (sp >= 10 && sp <= 90) R.setProperty('--split', sp + '%'); if (sw >= 240) R.setProperty('--sidew', `min(${sw}px,75vw)`);
+  const drag = (id, move, reset) => { const h = $(id); let on = false; h.addEventListener('pointerdown', e => { on = true; h.setPointerCapture(e.pointerId); h.classList.add('on'); e.preventDefault(); }); h.addEventListener('pointermove', e => { if (on) { move(e); redo(); } }); const end = () => { on = false; h.classList.remove('on'); }; h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end); h.addEventListener('dblclick', () => { reset(); redo(); }); };
+  drag('#spView', e => { const r = stage.getBoundingClientRect(), v = clamp((e.clientX - r.left) / r.width * 100, 12, 88); R.setProperty('--split', v.toFixed(2) + '%'); store('otga_split', v.toFixed(2)); }, () => { R.removeProperty('--split'); store('otga_split', null); });
+  drag('#spSide', e => { const v = clamp(window.innerWidth - e.clientX, 260, window.innerWidth * 0.75); R.setProperty('--sidew', `min(${Math.round(v)}px,75vw)`); store('otga_side', Math.round(v)); }, () => { R.removeProperty('--sidew'); store('otga_side', null); });
+}
 function setView(m) {
   schemeClose(); stationClose();
   if (isNarrow() && m === 'split') m = '3d';
@@ -3764,10 +3785,11 @@ function setView(m) {
       model: () => ({ P, RES, COL, sel, index: RES && RES.ok ? RES.index : null, walls: opts.walls, BG, floorId,
         F: simFrame(), act: activeSegsOf(simFrame()), tempColor, windowSpots, wallSegs, simRooms: SIM ? SIM.rooms : [],
         WL, openingsOf, openingBox, matColor, xray: !!opts.xray, showRoof: !!opts.roof,
-        arch: arch(), arSee, arSel: arSelSet(), sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
+        arch: arch(), arSee, arSel: arSelSet(), arOpens: arch() ? arch().openings.map((o, i) => archOpen(i)) : [], arOpenV: arOpenV, sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
         warnSegs: new Set(CLR.flatMap(c => [c.a, c.b])), colorOf: r => (opts.color === 'vel' && r ? velColor(r.v / P.criteria.v_max).match(/\d+/g).map(v => v / 255) : null) }),
       visible: () => viewMode !== '2d',
-      pick: s => select(s),
+      pick: s => { if (!s && arch() && !arch().els.length) toast(t('ar_old'), 7000); select(s); },
+      hover: (s, x, y) => tipShow(s, glCanvas, x, y),
       overlay: draw3DLabels,
     });
     if (!V3) { toast(t('gl_fail'), 5000); viewMode = '2d'; stage.classList.remove('v3d', 'vsplit'); return; }
@@ -3780,10 +3802,18 @@ $$('#viewSw button[data-view]').forEach(b => b.addEventListener('click', () => s
 function update3Dtools() { $('#roofBtn').classList.toggle('on', !!opts.roof); $('#xrayBtn').classList.toggle('on', !!opts.xray); $('#tgaBtn').classList.toggle('on', !!opts.tga); }
 $('#tgaBtn').onclick = () => { opts.tga = !opts.tga; LS.set('otga_opts', JSON.stringify(opts)); update3Dtools(); if (V3) V3.invalidate(); };
 // names of fixtures and plant next to the objects in the 3D view
+/** compass in the 3D window: turns with the camera */
+function compass3D(g, w, h) {
+  const c = V3.camera(), n = num(P.building.site.north, 0) * Math.PI / 180, nx = Math.sin(n), ny = Math.cos(n), k = Math.max(0.35, Math.sin(c.pitch)), x = w - 46, y = h - 52, r = 24, pr = (a, b) => [x + (-Math.sin(c.yaw) * a + Math.cos(c.yaw) * b) * r, y + (Math.cos(c.yaw) * a + Math.sin(c.yaw) * b) * r * k];
+  g.save(); g.beginPath(); g.ellipse(x, y, r + 5, (r + 5) * k, 0, 0, 7); g.fillStyle = COL.panel; g.globalAlpha = 0.85; g.fill(); g.globalAlpha = 1; g.lineWidth = 1; g.strokeStyle = COL.sub; g.stroke();
+  const N = pr(nx, ny), S = pr(-nx, -ny), E = pr(ny * 0.28, -nx * 0.28), W_ = pr(-ny * 0.28, nx * 0.28); g.beginPath(); g.moveTo(...N); g.lineTo(...E); g.lineTo(...W_); g.closePath(); g.fillStyle = '#e0413a'; g.fill(); g.beginPath(); g.moveTo(...S); g.lineTo(...E); g.lineTo(...W_); g.closePath(); g.fillStyle = COL.sub; g.fill();
+  g.font = `800 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const T = pr(nx * 1.55, ny * 1.55); g.lineWidth = 4; g.strokeStyle = COL['cv-bg']; g.strokeText('N', ...T); g.fillStyle = COL.ink; g.fillText('N', ...T); g.restore();
+}
 function draw3DLabels(project, w, h, dpr) {
   const c = $('#glo'), g = c.getContext('2d');
   if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (V3 && !V3.sectionOn()) compass3D(g, w, h);
   if (V3 && V3.sectionOn && V3.sectionOn()) { if (opts.labels && arch()) archSectionLabels(g, project, w, h); return; }
   if (!opts.labels || !SYS) return;
   const fl = floors(), act = activeFloor(), zCut = act === fl[fl.length - 1] ? Infinity : act.elev + act.height;
