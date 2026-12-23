@@ -45,6 +45,7 @@ func main() {
 	browserF := flag.Bool("browser", false, "Notfall: im Edge/Chrome-Fenster statt im eigenen Programmfenster")
 	noBrowser := flag.Bool("no-browser", false, "kein Fenster öffnen (Test)")
 	portF := flag.Int("port", 0, "Port (Test)")
+	afterF := flag.Bool("after-update", false, "Start nach einem Update")
 	flag.Parse()
 
 	dir := dataDir()
@@ -75,6 +76,10 @@ func main() {
 	if *portF != 0 {
 		list = []int{*portF}
 	}
+	if *afterF {
+		afterUpdate(list)
+	}
+	go func() { time.Sleep(25 * time.Second); removeOldExe() }()
 	var ln net.Listener
 	for _, p := range list {
 		l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))

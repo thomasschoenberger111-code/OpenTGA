@@ -1,9 +1,14 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +26,8 @@ type fakeGH struct {
 	html, commit, msg, date string
 	private                 bool
 	hits                    []string
+	shell                   string
+	exe                     []byte
 }
 
 func (f *fakeGH) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -46,6 +53,12 @@ func (f *fakeGH) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"sha": blobSHA([]byte(f.html)), "content": base64.StdEncoding.EncodeToString([]byte(f.html))})
+	case strings.HasSuffix(r.URL.Path, "/contents/update/shell.json") && f.shell != "":
+		_, _ = io.WriteString(w, f.shell)
+	case strings.HasSuffix(r.URL.Path, "/contents/update/OpenTGA.exe.gz"):
+		g := gzip.NewWriter(w)
+		_, _ = g.Write(f.exe)
+		_ = g.Close()
 	default:
 		http.NotFound(w, r)
 	}
@@ -398,5 +411,58 @@ func TestHandLink(t *testing.T) {
 	}
 	if len(c) != 1 {
 		t.Fatal("messages", len(c))
+	}
+}
+
+func TestProgramUpdatesItself(t *testing.T) {
+	exeNew := append([]byte("MZ"), bytes.Repeat([]byte("n"), 1<<20)...)
+	sum := sha256.Sum256(exeNew)
+	man := func(v, h string) string {
+		return fmt.Sprintf(`{"version":%q,"sha256":%q,"size":%d,"notes":"Neu"}`, v, h, len(exeNew))
+	}
+	gh := &fakeGH{html: appHTML("v0"), commit: "c0", exe: exeNew, shell: man("9.0.0", strings.Repeat("0", 64))}
+	srv, _, done := setup(t, gh)
+	defer done()
+	exe := filepath.Join(t.TempDir(), "OpenTGA.exe")
+	_ = os.WriteFile(exe, []byte("old"), 0o755)
+	started := make(chan string, 1)
+	keepE, keepR := exePath, restart
+	exePath, restart = func() (string, error) { return exe, nil }, func(p string) { started <- p }
+	defer func() { exePath, restart = keepE, keepR }()
+	h := srv.handler()
+	read := func(p string) string { b, _ := os.ReadFile(p); return string(b) }
+
+	// wrong checksum: refused, the old program stays
+	do(h, "POST", "/__otga/api/check", api, "")
+	if w := do(h, "POST", "/__otga/api/apply", api, ""); w.Code != 500 || read(exe) != "old" {
+		t.Fatal("damaged download accepted", w.Code)
+	}
+	// same or older version: nothing offered
+	gh.shell = man(shellVersion, hex.EncodeToString(sum[:]))
+	if st := do(h, "POST", "/__otga/api/check", api, "").Body.String(); !strings.Contains(st, `"newShell":null`) {
+		t.Fatal(st)
+	}
+	gh.shell = man("9.0.0", hex.EncodeToString(sum[:]))
+	if st := do(h, "POST", "/__otga/api/check", api, "").Body.String(); !strings.Contains(st, `"version":"9.0.0"`) {
+		t.Fatal(st)
+	}
+	if w := do(h, "POST", "/__otga/api/apply", api, ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"restarting":true`) {
+		t.Fatal(w.Body.String())
+	}
+	if read(exe) != string(exeNew) || read(oldExe(exe)) != "old" {
+		t.Fatal("not exchanged")
+	}
+	select {
+	case p := <-started:
+		if p != exe {
+			t.Fatal(p)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no restart")
+	}
+	for _, x := range [][2]string{{"1.10.0", "1.9.9"}, {"2.0", "1.9.9"}, {"1.6.1", "1.6.0"}} {
+		if !newer(x[0], x[1]) || newer(x[1], x[0]) || newer(x[0], x[0]) {
+			t.Fatal(x)
+		}
 	}
 }

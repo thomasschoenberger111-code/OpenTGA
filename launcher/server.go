@@ -18,12 +18,14 @@ type Server struct {
 	embedded []byte
 	port     int
 
-	mu        sync.RWMutex
-	cur       Current
-	available *Remote
-	lastErr   string
-	lastCheck string
-	lastPing  time.Time
+	mu         sync.RWMutex
+	cur        Current
+	available  *Remote
+	shell      *ShellInfo
+	lastErr    string
+	restarting bool
+	lastCheck  string
+	lastPing   time.Time
 }
 
 func newServer(dir string, cfg *Config, embedded []byte) *Server {
@@ -37,9 +39,15 @@ func (s *Server) updater() *Updater {
 }
 
 func (s *Server) check() {
-	rm, err := s.updater().Latest()
+	u := s.updater()
+	rm, err := u.Latest()
+	var sh *ShellInfo
+	if err == nil {
+		sh = u.LatestShell(shellVersion)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.shell = sh
 	s.lastCheck = time.Now().Format("02.01.2006 15:04")
 	if err != nil {
 		s.lastErr, s.available = err.Error(), nil
@@ -55,12 +63,35 @@ func (s *Server) check() {
 
 func (s *Server) apply() error {
 	s.mu.RLock()
-	rm := s.available
+	rm, sh := s.available, s.shell
 	s.mu.RUnlock()
+	u := s.updater()
+	if sh != nil { // the program file first: if it fails, nothing has changed yet
+		b, err := u.DownloadShell(sh)
+		exe := ""
+		if err == nil {
+			exe, err = exePath()
+		}
+		if err == nil {
+			err = swapExe(exe, b)
+		}
+		if err != nil {
+			s.mu.Lock()
+			s.lastErr = err.Error()
+			s.mu.Unlock()
+			return err
+		}
+		s.mu.Lock()
+		s.shell, s.restarting = nil, true
+		s.mu.Unlock()
+		defer func() {
+			go func() { time.Sleep(1200 * time.Millisecond); restart(exe) }() // after the answer to the update window
+		}()
+	}
 	if rm == nil {
 		return nil
 	}
-	b, blob, err := s.updater().Download(rm)
+	b, blob, err := u.Download(rm)
 	if err == nil {
 		err = applyUpdate(s.dir, b, blob, rm)
 	}
@@ -192,7 +223,7 @@ func (s *Server) status() map[string]any {
 	return map[string]any{
 		"shell": shellVersion, "source": s.cur.Source, "commit": s.cur.Commit, "date": s.cur.Date,
 		"repo": s.cfg.Repo, "branch": s.cfg.Branch, "hasToken": s.cfg.token() != "",
-		"available": s.available, "error": s.lastErr, "lastCheck": s.lastCheck, "data": s.dir,
+		"available": s.available, "newShell": s.shell, "restarting": s.restarting, "error": s.lastErr, "lastCheck": s.lastCheck, "data": s.dir,
 	}
 }
 

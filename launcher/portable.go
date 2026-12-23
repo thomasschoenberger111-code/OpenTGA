@@ -28,7 +28,8 @@ import (
 
 var portable = "" // "1" is set when building OpenTGA.exe
 
-func isPortable() bool { return portable == "1" }
+// The same OpenTGA.exe also updates an installed OpenTGA; next to the marker file of the setup it behaves as installed.
+func isPortable() bool { return portable == "1" && !installedHere() }
 
 var portablePorts = func() (p []int) {
 	for i := 47641; i <= 47660; i++ {

@@ -8,7 +8,7 @@ b.style.cssText='position:fixed;left:8px;bottom:8px;z-index:2147483000;width:30p
 b.onmouseenter=function(){b.style.opacity=1};b.onmouseleave=function(){b.style.opacity=b.dataset.n?1:.55};
 var dot=document.createElement('span');dot.style.cssText='position:absolute;right:-1px;top:-1px;width:10px;height:10px;border-radius:5px;background:#f59e0b;display:none';b.appendChild(dot);
 b.onclick=function(){window.open('/__otga/update','otga-update','width=560,height=720')};
-function st(){fetch('/__otga/api/status',{headers:H}).then(function(r){return r.json()}).then(function(s){var n=!!s.available;dot.style.display=n?'block':'none';b.dataset.n=n?'1':'';b.style.opacity=n?1:.55;b.title=n?'OpenTGA: neue Version – klicken':'OpenTGA Update'}).catch(function(){})}
+function st(){fetch('/__otga/api/status',{headers:H}).then(function(r){return r.json()}).then(function(s){var n=!!(s.available||s.newShell);dot.style.display=n?'block':'none';b.dataset.n=n?'1':'';b.style.opacity=n?1:.55;b.title=(n?'OpenTGA: neue Version – klicken':'OpenTGA Update')+' ('+s.shell+')'}).catch(function(){})}
 function ping(){fetch('/__otga/ping').catch(function(){})}
 document.body.appendChild(b);setTimeout(st,5000);setInterval(st,60000);ping();setInterval(ping,20000);
 }catch(e){}})();`
@@ -35,10 +35,11 @@ input{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px 
 var H={'X-OpenTGA':'1'},$=function(i){return document.getElementById(i)};
 function call(p,m,b){return fetch('/__otga/api/'+p,{method:m||'GET',headers:Object.assign({'Content-Type':'application/json'},H),body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})}
 function show(s){
- $('ver').textContent='Программа: '+(s.source==='update'?'обновление '+(s.commit||'').slice(0,7)+(s.date?' от '+s.date.slice(0,10):''):'версия из установки'+(s.commit?' ('+s.commit.slice(0,7)+')':''))+'\nОболочка '+s.shell+' · '+s.repo+' @ '+s.branch;
+ $('ver').textContent='Чертёжная часть: '+(s.source==='update'?'обновление '+(s.commit||'').slice(0,7)+(s.date?' от '+s.date.slice(0,10):''):'версия из установки'+(s.commit?' ('+s.commit.slice(0,7)+')':''))+'\nПрограмма '+s.shell+' · '+s.repo+' @ '+s.branch;
  $('ver').style.whiteSpace='pre-wrap';
  var st=$('state'),a=$('app');a.style.display='none';
  if(s.error){st.className='msg err';st.textContent=s.error}
+ else if(s.newShell){st.className='msg ok';st.textContent='Доступна новая программа '+s.newShell.version+' (сейчас '+s.shell+'):\n'+(s.newShell.notes||'')+'\n\nРазмер загрузки около '+Math.round(s.newShell.size/2e6)+' МБ. Программа перезапустится сама, проекты останутся.';a.style.display=''}
  else if(s.available){st.className='msg ok';var m=(s.available.message||'').split('\n'),rest=m.slice(1).join('\n').trim();st.textContent='Доступна новая версия от '+(s.available.date||'').slice(0,10)+':\n'+m[0];if(rest){var d=document.createElement('details'),y=document.createElement('summary');y=d.appendChild(y);y.textContent='Подробнее';y.style.cssText='cursor:pointer;color:#8f9bb3;margin-top:6px';var t=document.createElement('div');t.className='k';t.style.cssText='white-space:pre-wrap;margin-top:6px;font-size:12px';t.textContent=rest;d.appendChild(t);st.appendChild(d)}a.style.display=''}
  else if(s.lastCheck){st.className='msg k';st.textContent='Установлена последняя версия (проверено '+s.lastCheck+')'}
  else{st.className='msg k';st.textContent=''}
@@ -46,7 +47,7 @@ function show(s){
 }
 function busy(b,on){b.disabled=on}
 $('chk').onclick=function(){var b=this;busy(b,1);$('state').className='msg k';$('state').textContent='Проверяю…';call('check','POST').then(show).catch(function(e){$('state').className='msg err';$('state').textContent=e.message}).then(function(){busy(b,0)})};
-$('app').onclick=function(){var b=this;busy(b,1);$('state').textContent='Загружаю…';call('apply','POST').then(function(s){show(s);$('state').className='msg ok';$('state').textContent='Установлено. Перезагружаю программу…';setTimeout(function(){try{window.opener.location.reload()}catch(e){}window.close()},900)}).catch(function(e){$('state').className='msg err';$('state').textContent=e.message;busy(b,0)})};
+$('app').onclick=function(){var b=this;busy(b,1);$('state').textContent='Загружаю…';call('apply','POST').then(function(s){show(s);$('state').className='msg ok';$('state').textContent=s.restarting?'Установлено. Программа перезапускается…':'Установлено. Перезагружаю программу…';if(s.restarting)return;setTimeout(function(){try{window.opener.location.reload()}catch(e){}window.close()},900)}).catch(function(e){$('state').className='msg err';$('state').textContent=e.message;busy(b,0)})};
 $('save').onclick=function(){call('token','POST',{token:$('tok').value}).then(function(s){$('tok').value='';show(s)}).catch(function(e){$('tokst').textContent=' '+e.message})};
 $('rb').onclick=function(){if(confirm('Отбросить загруженные обновления?'))call('rollback','POST').then(function(s){show(s);try{window.opener.location.reload()}catch(e){}}).catch(function(e){$('state').className='msg err';$('state').textContent=e.message})};
 call('status').then(function(s){show(s);if(!s.lastCheck&&s.hasToken)$('chk').click()});
