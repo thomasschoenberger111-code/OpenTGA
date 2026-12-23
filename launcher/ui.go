@@ -27,7 +27,7 @@ input{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px 
 <div class="box"><div id="ver" class="k">…</div><div id="state" class="msg"></div>
 <button class="p" id="chk">Проверить обновления</button><button class="p" id="app" style="display:none">Установить</button></div>
 <h2>Доступ к обновлениям</h2>
-<div class="box"><small>Репозиторий приватный. Один раз вставьте токен GitHub (fine-grained, только чтение «Contents»). Он хранится зашифрованным на этом компьютере.</small>
+<div class="box"><small>Репозиторий приватный. Один раз вставьте токен GitHub (fine-grained, только чтение «Contents»). Он хранится зашифрованным и действует только на этом компьютере: на другом его нужно вставить снова.</small>
 <input id="tok" type="password" placeholder="github_pat_…" style="margin-top:8px"><button id="save">Сохранить</button><span id="tokst" class="k"></span></div>
 <h2>Если что-то пошло не так</h2>
 <div class="box"><button id="rb">Вернуться к версии из программы</button><div><small>Отбрасывает скачанные обновления. Проекты не затрагиваются.</small></div></div>

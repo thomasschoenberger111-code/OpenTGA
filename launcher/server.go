@@ -114,6 +114,9 @@ func (s *Server) handler() http.Handler {
 		case "/", "/index.html":
 			s.mu.RLock()
 			page := inject(s.cur.HTML)
+			if isPortable() {
+				page = portablePage(page, s.dir)
+			}
 			s.mu.RUnlock()
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
@@ -125,7 +128,7 @@ func (s *Server) handler() http.Handler {
 			s.mu.Lock()
 			s.lastPing = time.Now()
 			s.mu.Unlock()
-			_, _ = io.WriteString(w, "OpenTGA")
+			_, _ = io.WriteString(w, identity(s.dir))
 		case "/__otga/update":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
@@ -143,6 +146,9 @@ func (s *Server) handler() http.Handler {
 			v, code := f(r)
 			writeJSON(w, code, v)
 		}
+	}
+	if isPortable() {
+		s.portableAPI(mux, api)
 	}
 	mux.HandleFunc("/__otga/api/status", api(false, func(r *http.Request) (any, int) { return s.status(), 200 }))
 	mux.HandleFunc("/__otga/api/check", api(true, func(r *http.Request) (any, int) { s.check(); return s.status(), 200 }))

@@ -139,7 +139,7 @@ static void drawCmds(const Buf &b, const Strs &st, const float base[6]) {
 static void paintTo(FBO &f, const Buf &b, const Strs &s, float cw, float ch, float k, bool clear = true, NVGcolor bg = nvgRGBA(0, 0, 0, 0)) {
   int w = std::max(1, (int)(cw * k + .5f)), h = std::max(1, (int)(ch * k + .5f)); fboSize(f, w, h, false); glBindFramebuffer(GL_FRAMEBUFFER, f.fb); glViewport(0, 0, w, h); glDisable(GL_SCISSOR_TEST); glColorMask(1, 1, 1, 1); glDepthMask(1); glStencilMask(0xff);
   if (clear) { glClearColor(bg.r * bg.a, bg.g * bg.a, bg.b * bg.a, bg.a); glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); }
-  nvgBeginFrame(vg, cw, ch, k); const float I[6] = {1, 0, 0, 1, 0, 0}; drawCmds(b, s, I); nvgEndFrame(vg); glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  double q0 = nowMs(); nvgBeginFrame(vg, cw, ch, k); const float I[6] = {1, 0, 0, 1, 0, 0}; drawCmds(b, s, I); double q1 = nowMs(); nvgEndFrame(vg); if (testMode && b.size() > 9000) { static int c = 0; if (c++ % 5 == 0) logMsg("paint cpu " + std::to_string(q1 - q0).substr(0, 5) + " submit " + std::to_string(nowMs() - q1).substr(0, 5) + " floats " + std::to_string(b.size())); } glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
 // ---------------------------------------------------------------- 3D

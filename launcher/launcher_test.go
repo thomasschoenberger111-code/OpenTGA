@@ -322,3 +322,40 @@ func TestSetupInstallFlow(t *testing.T) {
 		t.Fatal("leftover temp files")
 	}
 }
+
+func TestPortableStoreAndExport(t *testing.T) {
+	portable = "1"
+	defer func() { portable = "" }()
+	root := filepath.Join(t.TempDir(), "Stick Ü тест")
+	t.Setenv("OPENTGA_ROOT", root)
+	t.Setenv("OPENTGA_DATA", "")
+	dir := dataDir()
+	if dir != filepath.Join(root, "OpenTGA-Daten") {
+		t.Fatal(dir)
+	}
+	if err := saveStore(dir, "otga_project", `{"name":"</script><b>"}`); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"../x", "otga_../a", "other", ""} {
+		if saveStore(dir, k, "x") == nil {
+			t.Fatal("bad key accepted:", k)
+		}
+	}
+	p := string(portablePage([]byte("<html><head></head><body></body></html>"), dir))
+	if strings.Count(p, "</script>") != 1 || !strings.Contains(p, "otga_project") {
+		t.Fatal("state not embedded safely")
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := saveExport(root, `..\Haus: "A"/x.opentga.json`, []byte{byte(i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f, _ := filepath.Glob(filepath.Join(root, "Projekte", "*.json"))
+	o, _ := filepath.Glob(filepath.Join(root, "Projekte", "Alte Versionen", "*.json"))
+	if len(f) != 1 || len(o) != 1 {
+		t.Fatal("files", f, o)
+	}
+	if identity("/a") == identity("/b") || identity("/a") == "OpenTGA" {
+		t.Fatal("identity")
+	}
+}

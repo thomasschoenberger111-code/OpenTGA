@@ -33,6 +33,8 @@ def scripts():
     app = patch(app, "async function saveFile(name, text) {", "async function saveFile(name, text) {\n  { const r = __save(name, text); if (r) toast(t('saved', r)); else if (r === false) toast(t('save_unavail'), 5000); return; }")
     app = patch(app, "const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');", "const IN_CLAUDE = false;")
     app = patch(app, "window.__otga = {", "globalThis.__chart = drawSimChart; globalThis.__flush = () => { clearTimeout(saveT); saveLocal(); }; window.__otga = {")
+    # mouse moves without a change need no new drawing
+    app = patch(app, "  hover = h;\n  cursorSnap = tool !== 'select' ? snapAt(sx, sy, tool === 'pipe') : null;\n  render();", "  const hk = h ? h.t + (h.id || h.k) : '', same = tool === 'select' && hk === globalThis.__hk && !cursorSnap;\n  globalThis.__hk = hk; hover = h;\n  cursorSnap = tool !== 'select' ? snapAt(sx, sy, tool === 'pipe') : null;\n  if (!same) render();")
     body = re.search(r"<body>(.*)$", rd("head.html"), re.S).group(1)
     import json
     pre = (H / "src" / "route.js").read_text(encoding="utf-8")
@@ -50,7 +52,7 @@ def build(win):
     tgt = ["-target", "x86_64-windows-gnu"] if win else []
     G, I, Q, N = LIB / "glfw", LIB / "imgui", LIB / "quickjs", LIB / "nanovg" / "src"
     inc = [f"-I{p}" for p in (G / "include", G / "deps", I, Q, N, GEN)]
-    com = ["-O2", "-fno-sanitize=undefined", "-fno-strict-aliasing", "-w"] + inc
+    com = ["-O3", "-DNDEBUG", "-march=x86_64_v2", "-fno-sanitize=undefined", "-fno-strict-aliasing", "-w"] + inc
     plat = ["context", "init", "input", "monitor", "platform", "vulkan", "window", "egl_context", "osmesa_context", "null_init", "null_monitor", "null_window", "null_joystick"]
     plat += ["win32_module", "win32_time", "win32_thread", "win32_init", "win32_joystick", "win32_monitor", "win32_window", "wgl_context"] if win else ["posix_module", "posix_time", "posix_thread", "posix_poll", "linux_joystick", "x11_init", "x11_monitor", "x11_window", "xkb_unicode", "glx_context"]
     cs = [(G / "src" / f"{p}.c", ["-D_GLFW_WIN32", "-DUNICODE", "-D_UNICODE"] if win else ["-D_GLFW_X11", "-D_GNU_SOURCE", "-I/usr/include"]) for p in plat]

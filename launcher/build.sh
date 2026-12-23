@@ -10,5 +10,7 @@ NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 go vet ./... && go test ./...
 GOOS=windows GOARCH=amd64 go vet ./...
 mkdir -p dist
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H=windowsgui -s -w -X main.shellVersion=$VERSION -X main.bundledCommit=$COMMIT -X main.buildTime=$NOW" -o dist/OpenTGA-Setup.exe .
-ls -l dist/OpenTGA-Setup.exe; sha256sum dist/OpenTGA-Setup.exe
+LD="-H=windowsgui -s -w -X main.shellVersion=$VERSION -X main.bundledCommit=$COMMIT -X main.buildTime=$NOW"
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$LD" -o dist/OpenTGA-Setup.exe .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$LD -X main.portable=1" -o dist/OpenTGA.exe .
+ls -l dist/*.exe; sha256sum dist/*.exe

@@ -35,8 +35,8 @@ func isOurs(port int) bool {
 		return false
 	}
 	defer r.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(r.Body, 16))
-	return strings.TrimSpace(string(b)) == "OpenTGA"
+	b, _ := io.ReadAll(io.LimitReader(r.Body, 64))
+	return strings.TrimSpace(string(b)) == identity(dataDir())
 }
 
 func main() {
@@ -54,11 +54,11 @@ func main() {
 	}
 	log.SetFlags(log.LstdFlags)
 
-	if *uninstallF {
+	if *uninstallF && !isPortable() {
 		doUninstall(selfDir())
 		return
 	}
-	if !*noInstall && !installedHere() { // not installed yet (or the downloaded setup file): show the setup wizard
+	if !*noInstall && !isPortable() && !installedHere() { // not installed yet (or the downloaded setup file): show the setup wizard
 		runSetup()
 		return
 	}
@@ -66,6 +66,12 @@ func main() {
 	cfg := loadConfig(dir)
 	srv := newServer(dir, cfg, embeddedApp)
 	list := ports
+	if isPortable() {
+		list = portablePorts
+		if !strings.HasPrefix(dir, portableRoot()) {
+			showMessage("OpenTGA", "Der Datenträger ist schreibgeschützt. Änderungen werden nicht auf ihm gespeichert.\n\nДиск защищён от записи. Изменения на нём не сохранятся.")
+		}
+	}
 	if *portF != 0 {
 		list = []int{*portF}
 	}
@@ -77,6 +83,10 @@ func main() {
 			break
 		}
 		if isOurs(p) { // already running: just open another window
+			if isPortable() { // two windows would overwrite each other's autosave
+				showMessage("OpenTGA", "OpenTGA läuft bereits von diesem Datenträger.\n\nOpenTGA уже запущена с этого диска.")
+				return
+			}
 			if !*noBrowser {
 				u := fmt.Sprintf("http://127.0.0.1:%d/", p)
 				if !*browserF && openProgramWindow(u) {
@@ -90,10 +100,10 @@ func main() {
 		}
 	}
 	if ln == nil {
-		showMessage("OpenTGA", "Kein freier Port (47631–47635). Bitte andere Programme schließen und erneut starten.")
+		showMessage("OpenTGA", "Kein freier Port. Bitte andere Programme schließen und erneut starten.")
 		os.Exit(1)
 	}
-	if srv.port != ports[0] && *portF == 0 {
+	if srv.port != ports[0] && *portF == 0 && !isPortable() {
 		log.Printf("Port %d statt %d: die Projekte im Browser liegen unter einer anderen Adresse", srv.port, ports[0])
 	}
 	hs := &http.Server{Handler: srv.handler(), ReadHeaderTimeout: 10 * time.Second}
@@ -105,6 +115,7 @@ func main() {
 	}
 	appURL := fmt.Sprintf("http://127.0.0.1:%d/", srv.port)
 	if !*browserF && openProgramWindow(appURL) { // own program window with the engine built in; ends when the window is closed
+		time.Sleep(700 * time.Millisecond) // the last changes are still being written
 		return
 	}
 	wait, err := launchApp(appURL, filepath.Join(dir, "profile"), "1440,900")
@@ -141,6 +152,10 @@ func openProgramWindow(url string) bool {
 		return true
 	}
 	if why == "" { // not Windows (development and tests)
+		return false
+	}
+	if isPortable() { // nothing is installed on a foreign computer: use Edge/Chrome there, the data is the same
+		log.Println("eigenes Fenster nicht möglich (" + why + "), Edge/Chrome-Fenster")
 		return false
 	}
 	if why == "missing" {

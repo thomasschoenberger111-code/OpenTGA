@@ -21,6 +21,12 @@ func dataDir() string {
 	if d := os.Getenv("OPENTGA_DATA"); d != "" {
 		return d
 	}
+	if isPortable() {
+		if d := filepath.Join(portableRoot(), "OpenTGA-Daten"); canWrite(d) {
+			return d
+		}
+		return filepath.Join(os.TempDir(), "OpenTGA-Portable") // write-protected stick
+	}
 	base, err := os.UserConfigDir() // %APPDATA% on Windows
 	if err != nil {
 		base = "."
