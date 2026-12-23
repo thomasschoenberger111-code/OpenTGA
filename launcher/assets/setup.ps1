@@ -26,7 +26,7 @@ $T = @{
         desk = 'Verknüpfung auf dem Desktop anlegen'; start = 'Verknüpfung im Startmenü anlegen'
         keep = "Projekte werden getrennt vom Programm gespeichert und bleiben bei Updates und beim Entfernen erhalten.`r`nUpdates holen Sie später direkt im Programm (Knopf unten links)."
         h3 = 'OpenTGA wird installiert...'
-        s_stop = 'Laufendes OpenTGA wird beendet...'; s_copy = 'Programmdateien werden kopiert...'; s_icon = 'Symbol wird angelegt...'
+        s_stop = 'Laufendes OpenTGA wird beendet...'; s_copy = 'Programmdateien werden kopiert...'; s_icon = 'Symbol wird angelegt...'; s_webview = 'Microsoft WebView2 wird installiert (einmalig)...'
         s_shortcuts = 'Verknüpfungen werden erstellt...'; s_register = 'Eintrag in Windows Apps & Features...'
         h4 = 'OpenTGA ist installiert'; done = 'Die Installation ist abgeschlossen.'; launch = 'OpenTGA jetzt starten'
         h5 = 'Installation fehlgeschlagen'; errhint = 'Wählen Sie einen Ordner, in den Sie schreiben dürfen (zum Beispiel unter Ihrem Benutzerordner).'
@@ -41,7 +41,7 @@ $T = @{
         desk = 'Создать ярлык на рабочем столе'; start = 'Создать ярлык в меню "Пуск"'
         keep = "Проекты хранятся отдельно от программы и сохраняются при обновлении и удалении.`r`nОбновления потом ставятся прямо в программе (кнопка внизу слева)."
         h3 = 'Установка OpenTGA...'
-        s_stop = 'Закрываю запущенную OpenTGA...'; s_copy = 'Копирую файлы программы...'; s_icon = 'Создаю значок...'
+        s_stop = 'Закрываю запущенную OpenTGA...'; s_copy = 'Копирую файлы программы...'; s_icon = 'Создаю значок...'; s_webview = 'Устанавливаю Microsoft WebView2 (один раз)...'
         s_shortcuts = 'Создаю ярлыки...'; s_register = 'Запись в "Приложения и возможности" Windows...'
         h4 = 'OpenTGA установлена'; done = 'Установка завершена.'; launch = 'Запустить OpenTGA сейчас'
         h5 = 'Не удалось установить'; errhint = 'Выберите папку, в которую можно писать (например, в папке пользователя).'

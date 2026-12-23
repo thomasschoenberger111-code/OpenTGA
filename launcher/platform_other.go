@@ -35,4 +35,6 @@ func showMessage(title, text string)            { log.Println(title+":", text) }
 func runNativeWizard(port int, quit <-chan struct{}) bool { return false }
 
 // the built-in window exists only on Windows
-func nativeWindow(url string) bool { return false }
+func nativeWindow(url string) (bool, string) { return false, "" }
+func webview2Installed() bool                { return true }
+func installWebView2() error                 { return nil }

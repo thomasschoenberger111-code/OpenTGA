@@ -3,13 +3,16 @@
 package main
 
 import (
+	"fmt"
 	"log"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 
 	webview2 "github.com/jchv/go-webview2"
+	"github.com/jchv/go-webview2/pkg/edge"
 	"golang.org/x/sys/windows"
 )
 
@@ -39,15 +42,20 @@ func webview2Installed() bool {
 // nativeWindow shows the program in its own window with the engine built in (no browser window, no address bar).
 // It returns false if that is not possible; the caller then opens the Edge/Chrome app window instead.
 // When it returns true the window has been closed by the user.
-func nativeWindow(url string) (ok bool) {
+func nativeWindow(url string) (ok bool, reason string) {
 	if !webview2Installed() {
 		log.Println("WebView2-Laufzeit nicht gefunden")
-		return false
+		return false, "missing"
+	}
+	edge.Fatal = func(msg string) {
+		log.Println("WebView2:", msg)
+		showMessage("OpenTGA", "Das Programmfenster konnte nicht erstellt werden (WebView2):\n"+msg+"\n\nМне не удалось создать окно программы (WebView2):\n"+msg+"\n\nLog: "+filepath.Join(dataDir(), "launcher.log"))
+		os.Exit(3)
 	}
 	defer func() {
 		if r := recover(); r != nil {
 			log.Println("WebView2:", r)
-			ok = false
+			ok, reason = false, fmt.Sprint(r)
 		}
 	}()
 	runtime.LockOSThread()
@@ -65,11 +73,20 @@ func nativeWindow(url string) (ok bool) {
 	})
 	if w == nil {
 		log.Println("WebView2: Fenster nicht erstellt")
-		return false
+		return false, "Fenster nicht erstellt / окно не создано"
 	}
 	defer w.Destroy()
 	w.SetSize(1440, 900, webview2.HintNone)
 	w.Navigate(url)
 	w.Run()
-	return true
+	return true, ""
+}
+
+// installWebView2 downloads the small Microsoft installer of the WebView2 runtime and runs it (Windows asks once for permission).
+func installWebView2() error {
+	return powershell(`$ErrorActionPreference='Stop';[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;` +
+		`$f=Join-Path $env:TEMP 'MicrosoftEdgeWebview2Setup.exe';` +
+		`Invoke-WebRequest -UseBasicParsing -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $f;` +
+		`$p=Start-Process -FilePath $f -ArgumentList '/silent','/install' -Wait -PassThru;Remove-Item $f -ErrorAction SilentlyContinue;` +
+		`if($p.ExitCode -ne 0){exit $p.ExitCode}`)
 }

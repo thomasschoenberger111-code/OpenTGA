@@ -130,7 +130,13 @@ func (s *setupSrv) run(o setupReq) {
 		s.fail(err)
 		return
 	}
-	s.setProg(70, "shortcuts")
+	if !webview2Installed() {
+		s.setProg(62, "webview")
+		if err := installWebView2(); err != nil {
+			log.Println("WebView2:", err) // not fatal here: the program offers it again at the first start
+		}
+	}
+	s.setProg(75, "shortcuts")
 	if err := makeShortcuts(dir, o.Desktop, o.StartMenu); err != nil {
 		log.Println("shortcuts:", err) // not fatal: the program is installed
 	}

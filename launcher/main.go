@@ -42,6 +42,7 @@ func isOurs(port int) bool {
 func main() {
 	uninstallF := flag.Bool("uninstall", false, "OpenTGA entfernen (Projekte bleiben)")
 	noInstall := flag.Bool("no-install", false, "ohne Installation starten (ohne Setup-Fenster)")
+	browserF := flag.Bool("browser", false, "Notfall: im Edge/Chrome-Fenster statt im eigenen Programmfenster")
 	noBrowser := flag.Bool("no-browser", false, "kein Fenster öffnen (Test)")
 	portF := flag.Int("port", 0, "Port (Test)")
 	flag.Parse()
@@ -78,7 +79,10 @@ func main() {
 		if isOurs(p) { // already running: just open another window
 			if !*noBrowser {
 				u := fmt.Sprintf("http://127.0.0.1:%d/", p)
-				if !nativeWindow(u) {
+				if !*browserF && openProgramWindow(u) {
+					return
+				}
+				if *browserF {
 					_, _ = launchApp(u, filepath.Join(dir, "profile"), "1440,900")
 				}
 			}
@@ -100,7 +104,7 @@ func main() {
 		select {} // tests
 	}
 	appURL := fmt.Sprintf("http://127.0.0.1:%d/", srv.port)
-	if nativeWindow(appURL) { // own program window with the engine built in; ends when the window is closed
+	if !*browserF && openProgramWindow(appURL) { // own program window with the engine built in; ends when the window is closed
 		return
 	}
 	wait, err := launchApp(appURL, filepath.Join(dir, "profile"), "1440,900")
@@ -128,3 +132,30 @@ func main() {
 }
 
 var startTime = time.Now()
+
+// openProgramWindow shows the program in its own window. It returns true when that happened (and the window is closed again).
+// Without the built-in engine it offers to install it and says plainly if that does not work; it never silently opens a browser.
+func openProgramWindow(url string) bool {
+	ok, why := nativeWindow(url)
+	if ok {
+		return true
+	}
+	if why == "" { // not Windows (development and tests)
+		return false
+	}
+	if why == "missing" {
+		if !confirm("OpenTGA", "OpenTGA braucht die Microsoft-Komponente WebView2 (ca. 2 MB, einmalig, Download von microsoft.com). Jetzt installieren?\n\nOpenTGA нужен компонент Microsoft WebView2 (около 2 МБ, один раз, скачивается с microsoft.com). Установить сейчас?") {
+			return true
+		}
+		if err := installWebView2(); err != nil {
+			log.Println("WebView2 Installation:", err)
+		}
+		if ok2, why2 := nativeWindow(url); ok2 {
+			return true
+		} else {
+			why = why2
+		}
+	}
+	showMessage("OpenTGA", "Das Programmfenster konnte nicht geöffnet werden: "+why+"\nWebView2 (Microsoft) fehlt oder ist defekt. Installation: https://go.microsoft.com/fwlink/p/?LinkId=2124703\n\nНе удалось открыть окно программы: "+why+"\nВозможно, нет компонента WebView2 (Microsoft). Установка: https://go.microsoft.com/fwlink/p/?LinkId=2124703\n\nLog: "+filepath.Join(dataDir(), "launcher.log"))
+	return true
+}

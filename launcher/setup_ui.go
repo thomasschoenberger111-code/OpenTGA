@@ -39,7 +39,7 @@ upd:"OpenTGA ist bereits installiert in %s. Es wird aktualisiert, Ihre Projekte 
 next:"Weiter",back:"Zurück",cancel:"Abbrechen",install:"Installieren",finish:"Fertig",
 h2:"Installationsort und Verknüpfungen",folder:"Zielordner",browse:"Durchsuchen…",desk:"Verknüpfung auf dem Desktop anlegen",start:"Verknüpfung im Startmenü anlegen",
 keep:"Projekte werden getrennt vom Programm gespeichert und bleiben bei Updates und beim Entfernen erhalten. Updates holen Sie später direkt im Programm (Knopf unten links).",
-h3:"OpenTGA wird installiert…",steps:{stop:"Laufendes OpenTGA wird beendet…",copy:"Programmdateien werden kopiert…",icon:"Symbol wird angelegt…",shortcuts:"Verknüpfungen werden erstellt…",register:"Eintrag in Windows „Apps & Features“…"},
+h3:"OpenTGA wird installiert…",steps:{stop:"Laufendes OpenTGA wird beendet…",copy:"Programmdateien werden kopiert…",icon:"Symbol wird angelegt…",webview:"Microsoft WebView2 wird installiert (einmalig)…",shortcuts:"Verknüpfungen werden erstellt…",register:"Eintrag in Windows „Apps & Features“…"},
 h4:"OpenTGA ist installiert",done:"Die Installation ist abgeschlossen.",launch:"OpenTGA jetzt starten",
 h5:"Installation fehlgeschlagen",errhint:"Wählen Sie einen Ordner, in den Sie schreiben dürfen (zum Beispiel unter Ihrem Benutzerordner).",
 bad:"Bitte einen vollständigen Ordnerpfad angeben, zum Beispiel C:\\Users\\Name\\OpenTGA"},
@@ -49,7 +49,7 @@ upd:"OpenTGA уже установлена в %s. Программа будет 
 next:"Далее",back:"Назад",cancel:"Отмена",install:"Установить",finish:"Готово",
 h2:"Папка установки и ярлыки",folder:"Папка установки",browse:"Обзор…",desk:"Создать ярлык на рабочем столе",start:"Создать ярлык в меню «Пуск»",
 keep:"Проекты хранятся отдельно от программы и сохраняются при обновлении и удалении. Обновления потом ставятся прямо в программе (кнопка внизу слева).",
-h3:"Установка OpenTGA…",steps:{stop:"Закрываю запущенную OpenTGA…",copy:"Копирую файлы программы…",icon:"Создаю значок…",shortcuts:"Создаю ярлыки…",register:"Запись в «Приложения и возможности» Windows…"},
+h3:"Установка OpenTGA…",steps:{stop:"Закрываю запущенную OpenTGA…",copy:"Копирую файлы программы…",icon:"Создаю значок…",webview:"Устанавливаю Microsoft WebView2 (один раз)…",shortcuts:"Создаю ярлыки…",register:"Запись в «Приложения и возможности» Windows…"},
 h4:"OpenTGA установлена",done:"Установка завершена.",launch:"Запустить OpenTGA сейчас",
 h5:"Не удалось установить",errhint:"Выберите папку, в которую можно писать (например, в папке пользователя).",
 bad:"Укажите полный путь к папке, например C:\\Users\\Имя\\OpenTGA"}};

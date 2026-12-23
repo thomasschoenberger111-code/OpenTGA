@@ -4,6 +4,7 @@
 package edge
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -13,6 +14,9 @@ import (
 	"github.com/jchv/go-webview2/internal/w32"
 	"golang.org/x/sys/windows"
 )
+
+// Fatal is called when the engine cannot be started; the application may replace it (OpenTGA shows a message).
+var Fatal = func(msg string) { log.Fatal(msg) }
 
 type Chromium struct {
 	hwnd                  uintptr
@@ -170,7 +174,7 @@ func (e *Chromium) Release() uintptr {
 
 func (e *Chromium) EnvironmentCompleted(res uintptr, env *ICoreWebView2Environment) uintptr {
 	if int64(res) < 0 {
-		log.Fatalf("Creating environment failed with %08x", res)
+		Fatal(fmt.Sprintf("Creating environment failed with %08x", res))
 	}
 	_, _, _ = env.vtbl.AddRef.Call(uintptr(unsafe.Pointer(env)))
 	e.environment = env
@@ -185,7 +189,7 @@ func (e *Chromium) EnvironmentCompleted(res uintptr, env *ICoreWebView2Environme
 
 func (e *Chromium) CreateCoreWebView2ControllerCompleted(res uintptr, controller *ICoreWebView2Controller) uintptr {
 	if int64(res) < 0 {
-		log.Fatalf("Creating controller failed with %08x", res)
+		Fatal(fmt.Sprintf("Creating controller failed with %08x", res))
 	}
 	_, _, _ = controller.vtbl.AddRef.Call(uintptr(unsafe.Pointer(controller)))
 	e.controller = controller
