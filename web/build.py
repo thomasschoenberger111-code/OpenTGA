@@ -10,7 +10,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "web" / "src"
 OUT = ROOT / "OpenTGA.html"
-SCRIPTS = ["calc.js", "planning.js", "building.js", "site.js", "vent.js", "heat.js", "partsdata.js", "parts.js", "systems.js", "scheme.js", "station.js", "i18n.js", "view3d.js", "app.js"]  # order matters
+SCRIPTS = ["calc.js", "planning.js", "building.js", "site.js", "vent.js", "heat.js", "partsdata.js", "parts.js", "tgacore.js", "systems.js", "scheme.js", "station.js", "i18n.js", "view3d.js", "app.js"]  # order matters
 
 
 def build() -> str:
@@ -25,6 +25,7 @@ def build() -> str:
             src = src.replace("//@@ARCHUI@@", (SRC / "archui.js").read_text(encoding="utf-8"))
             src = src.replace("//@@EXISTUI@@", (SRC / "existui.js").read_text(encoding="utf-8"))
             src = src.replace("//@@HEATUI@@", (SRC / "heatui.js").read_text(encoding="utf-8"))
+            src = src.replace("//@@CHECKUI@@", (SRC / "checkui.js").read_text(encoding="utf-8"))
             src = src.replace("//@@STATIONUI@@", (SRC / "stationui.js").read_text(encoding="utf-8"))
         parts.append(src)
     parts.append("</script>\n</body>\n</html>\n")

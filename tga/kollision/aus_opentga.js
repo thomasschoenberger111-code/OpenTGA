@@ -1,7 +1,7 @@
 // Building elements and existing lines from a project of the program (field archData, made by the IFC import). Reads only; the import itself is not touched.
 'use strict';
 const K = require('./koerper.js');
-const dec = s => { const b = Buffer.from(s, 'base64'); return new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.byteLength & ~1))); };
+const dec = s => { if (typeof Buffer === 'undefined') { const q = atob(s), u = new Uint8Array(q.length); for (let i = 0; i < q.length; i++) u[i] = q.charCodeAt(i); return new Uint16Array(u.buffer, 0, u.length >> 1); } const b = Buffer.from(s, 'base64'); return new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.byteLength & ~1))); };
 const IFC = { wall: 'IfcWall', slab: 'IfcSlab', roof: 'IfcSlab', beam: 'IfcBeam', column: 'IfcColumn' };
 /** outline of every wall, slab, beam and column from its triangles: all faces that look up, from the lowest to the highest point of the element */
 function bauteile(a, { entpacken = dec } = {}) {

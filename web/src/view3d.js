@@ -652,6 +652,10 @@ function View3D(canvas, host) {
       for (const q of minus2(plot, [[ox0, oy0, ox1, oy1]])) quad(xr ? wall : tri, V(q[0], q[1], zt), V(q[2], q[1], zt), V(q[2], q[3], zt), V(q[0], q[3], zt), gc2);
       if (SL) for (const [R, c] of [[SL.walk, [0.74, 0.74, 0.72]], [SL.road, [0.46, 0.47, 0.49]]]) quad(xr ? wall : tri, V(R[0], R[1], SL.street), V(R[2], R[1], SL.street), V(R[2], R[3], SL.street), V(R[0], R[3], SL.street), c);
     }
+      if (m.marks) { // result of the check: findings as balls, openings as frames in the element
+        for (const q of m.marks.pts) if (q.at[2] <= zSvc + 50) sphere(V(...q.at), Math.max(0.035, q.r / 1000 * 1.25), q.k === 'im_bauteil' ? [0.95, 0.55, 0.1] : [0.9, 0.1, 0.1]);
+        for (const f of m.marks.frames) { if (f.mitte[2] > zSvc + 50) continue; const flat = Math.abs(f.normale[2]) > 0.5, u = [f.laengs[0], f.laengs[1], 0], v = flat ? [-u[1], u[0], 0] : [0, 0, 1], n = f.normale, d = f.tiefe / 2 + 8, c = [0.1, 0.45, 0.95]; const pt = (a, b, e) => V(...[0, 1, 2].map(i => f.mitte[i] + u[i] * a * f.breite / 2 + v[i] * b * f.hoehe / 2 + n[i] * e * d)); for (const e of [-1, 1]) { const C4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => pt(a, b, e)); for (let i = 0; i < 4; i++) cyl(C4[i], C4[(i + 1) % 4], 0.006, c, 6); } }
+      }
     // public sewers in the street (x-ray and services view)
     if (SL && (m.xray || m.tga) && lay('s_sewer')) for (const sw of SL.sewers) cyl(V(sw.line[0][0], sw.line[0][1], sw.inv + sw.dn / 2), V(sw.line[1][0], sw.line[1][1], sw.inv + sw.dn / 2), sw.dn / 2000, hex((m.SYSCOL || {})[sw.k === 'sw' ? 'ww' : 'rw'] || '#888888'), 18);
     // plan lines on the floor, walls from the DXF only when there is no room model

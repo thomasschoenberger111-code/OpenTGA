@@ -587,7 +587,7 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
     if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 0.5) return null;
     const l = Object.assign({ sys, a, b, d, ins: ins || 0, r: d / 2 + (ins || 0), label: '' }, extra || {}); lines.push(l); return l;
   };
-  const zFloor = st => st.slab + 20;                   // centre of pipes on the raw slab
+  const zFloor = st => st.slab + 25;                   // centre of pipes on the raw slab: 32 mm pipe with 9 mm insulation lies on it
   const zTopLayer = st => st.slab + st.layer;          // top of the levelling layer
   const zUnder = s0.slab - B.cons.floor_ground.layers.reduce((s, l, i, a) => s + (a.findIndex(q => q[0] === 'concrete') <= i ? l[1] : 0), 0);
   const issue = (k, a, at) => out.issues.push({ lvl: 'warn', k, a: a || [], at });

@@ -61,6 +61,25 @@
    "oeffnung": {
     "vorhanden": "O1"
    },
+   "rahmen": {
+    "mitte": [
+     3058,
+     1000,
+     2400
+    ],
+    "normale": [
+     1,
+     0,
+     0
+    ],
+    "laengs": [
+     0,
+     -1
+    ],
+    "breite": 161,
+    "hoehe": 161,
+    "tiefe": 115
+   },
    "brandschutz": {
     "klasse": "keine Anforderung",
     "status": "keine Anforderung",
@@ -97,6 +116,25 @@
     "senkrecht": {
      "kernbohrung": 161
     }
+   },
+   "rahmen": {
+    "mitte": [
+     6120,
+     1000,
+     2400
+    ],
+    "normale": [
+     1,
+     0,
+     0
+    ],
+    "laengs": [
+     0,
+     -1
+    ],
+    "breite": 161,
+    "hoehe": 161,
+    "tiefe": 240
    },
    "brandschutz": {
     "klasse": "feuerbeständig",
@@ -205,6 +243,25 @@
      "kernbohrung": 161
     }
    },
+   "rahmen": {
+    "mitte": [
+     3058,
+     3000,
+     2650
+    ],
+    "normale": [
+     1,
+     0,
+     0
+    ],
+    "laengs": [
+     0,
+     -1
+    ],
+    "breite": 161,
+    "hoehe": 161,
+    "tiefe": 115
+   },
    "brandschutz": {
     "klasse": "keine Anforderung",
     "status": "keine Anforderung",
@@ -241,6 +298,25 @@
     "senkrecht": {
      "kernbohrung": 161
     }
+   },
+   "rahmen": {
+    "mitte": [
+     6120,
+     3000,
+     2650
+    ],
+    "normale": [
+     1,
+     0,
+     0
+    ],
+    "laengs": [
+     0,
+     -1
+    ],
+    "breite": 161,
+    "hoehe": 161,
+    "tiefe": 240
    },
    "brandschutz": {
     "klasse": "feuerbeständig",

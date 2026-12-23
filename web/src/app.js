@@ -364,6 +364,7 @@ function recalc(light) {
     } else { SITEC = null; GREASE = null; }
   }
   if (SYS) RES.issues.push(...SYS.issues);
+  { const pi = light ? null : partsInfo(); if (pi && (pi.zaehl.fehlt || pi.eng.length)) RES.issues.push({ lvl: 'info', k: 'iss_parts', a: [pi.zaehl.fehlt, pi.eng.length] }); }
   if (FS) for (const c of FS.checks) if (!c.ok && c.k !== 'fs_win') { const fl = P.building.floors.find(q => q.id === c.a[0]), rm = P.building.rooms.find(q => q.id === c.a[0]); RES.issues.push({ lvl: 'warn', k: 'iss_' + c.k, a: [fl ? fl.name : rm ? rm.name : c.a[0], ...c.a.slice(1)] }); }
   if (FS) for (const r of FS.floors) if (r.kind === 'upper') for (const id of r.noWin || []) { const rm = P.building.rooms.find(q => q.id === id); RES.issues.push({ lvl: 'warn', k: 'iss_fs_nowin', a: [rm ? rm.name : id] }); }
   if (SYS && SYS.site && SYS.site.drain) for (const c of SYS.site.drain.checks) if (!c.ok) RES.issues.push({ lvl: 'warn', k: 'iss_' + c.k, a: c.a });
@@ -651,7 +652,7 @@ const LAYERS = [
   ['bs', '#d93b30', ['b_route', 'b_rwm', 'b_rwmc', 'b_fw']],
   ['ex', '#a0643c', ['x_heat', 'x_rad', 'x_vent', 'x_dev', 'x_water', 'x_waste', 'x_ground', 'x_um']],
   ['site', '#6e8b3d', ['s_plot', 's_sewer', 's_util']],
-  ['gen', '#7d8590', ['g_fit', 'g_ins', 'g_sup', 'g_text']],
+  ['gen', '#7d8590', ['g_fit', 'g_ins', 'g_sup', 'g_check', 'g_text']],
 ];
 const LGROUP = {}; for (const [g, , subs] of LAYERS) for (const k of subs) LGROUP[k] = g;
 const LAYER_OFF = new Set(['b_rwmc', 'x_ground']); // sub-layers that start switched off (monitored areas of the detectors)
@@ -2671,6 +2672,7 @@ function elNavigator() {
 //@@ARCHUI@@
 //@@EXISTUI@@
 //@@HEATUI@@
+//@@CHECKUI@@
 //@@VENTUI@@
 function paneSystems() {
   const B = P.building;
@@ -2702,8 +2704,8 @@ function sysBom() {
   if (!SYS) return { lines: [], comps: [] };
   const L = {};
   for (const s of SYS.segs) { const k = s.sys + '|' + s.label; (L[k] = L[k] || { sys: s.sys, label: s.label || '–', len: 0 }).len += Math.hypot(s.a[0] - s.b[0], s.a[1] - s.b[1], s.a[2] - s.b[2]) / 1000; }
-  if (P.building.rooms.length) for (const s of Object.values(P.segs)) { const size = (RES.ok && RES.segs[s.id] && RES.segs[s.id].size) || s.size || '?', k = 'rl|' + size; (L[k] = L[k] || { sys: 'rl', label: size, len: 0 }).len += segLenMM(P, s) / 1000; }
-  const order = ['rl', 'pwc', 'pwh', 'pwhc', 'ww', 'rw', 'zul', 'abl', 'aul', 'fol'];
+  if (P.building.rooms.length) for (const s of Object.values(P.segs)) { const size = (RES.ok && RES.segs[s.id] && RES.segs[s.id].size) || s.size || '?', k = 'vl|' + size; (L[k] = L[k] || { sys: 'vl', label: size, len: 0 }).len += segLenMM(P, s) / 1000; }
+  const order = ['vl', 'rl', 'pwc', 'pwh', 'pwhc', 'ww', 'rw', 'zul', 'abl', 'aul', 'fol'];
   const lines = Object.values(L).sort((a, b) => order.indexOf(a.sys) - order.indexOf(b.sys) || a.label.localeCompare(b.label, 'de', { numeric: true }));
   const c = [], add = (sys, txt, n) => { if (n > 0) c.push({ sys, txt, n }); };
   const Hp = SYS.heat, rads = Object.values(P.nodes).filter(n => n.kind === 'terminal').length, fx = P.building.fixtures || [];
@@ -2734,8 +2736,10 @@ function sysBom() {
   for (const st of P.building.stairs || []) { const g = stairGeom(P.building, st); add('arch', t('cp_stair', g.n, fmt(g.rise, 1), g.a, g.w), 1); }
   // fittings as the installer orders them
   const FK = { elbow: 'ft_elbow', tee: 'ft_tee', reducer: 'ft_reducer', bend90: 'ft_bend90', tee_duct: 'ft_tee_duct', bend45: 'ft_bend45', ybranch: 'ft_ybranch', tee87: 'ft_tee87', bridge: 'ft_bridge', trap: 'ft_trap', clean: 'ft_clean', sleeve: 'ft_sleeve', capvalve: 'ft_capvalve', hblock: 'ft_hblock' };
-  const fc = {};
-  for (const f of SYS.fits) { if (!FK[f.kind]) continue; const g = LAYER_OF[f.sys] || 'hzg', k = g + '|' + f.kind; fc[k] = (fc[k] || 0) + (f.n || 1) * (f.kind === 'bridge' ? 2 : 1); }
+  const fc = {}, PI = partsInfo(), pc = {}; if (PI) for (const q of PI.teile) { const k = (LAYER_OF[q.sys] || 'hzg') + '|' + q.part.bezeichnung; pc[k] = (pc[k] || 0) + q.n; }
+  for (const [k, n] of Object.entries(pc)) { const i = k.indexOf('|'); add(k.slice(0, i), k.slice(i + 1), n); }
+  const rc = {}; for (const q of SYS.rads || []) if (q.part) { const k = `${t('cp_rad')} Purmo ${t('ck_typ', q.part.hk_typ, q.hgt, q.len)}`; rc[k] = (rc[k] || 0) + 1; } for (const [k, n] of Object.entries(rc)) add('hzg', k, n);
+  for (const f of SYS.fits) { if (!FK[f.kind] || (PI && /^(elbow|tee|reducer|bend90|tee_duct|bend45|ybranch|tee87)$/.test(f.kind))) continue; const g = LAYER_OF[f.sys] || 'hzg', k = g + '|' + f.kind; fc[k] = (fc[k] || 0) + (f.n || 1) * (f.kind === 'bridge' ? 2 : 1); }
   for (const [k, n] of Object.entries(fc).sort()) { const [g, kind] = k.split('|'); add(g, t(FK[kind]), n); }
   // supports
   const sc = {}; for (const sp of SYS.sups) sc[sp.kind] = (sc[sp.kind] || 0) + (sp.n || 1);
@@ -2776,8 +2780,9 @@ function paneBom() {
   let tot = 0;
   for (const r of b.rows) { tot += r.len; h += `<tr><td>${esc(matName(r.mat))}</td><td>${esc(r.size)}</td><td>${esc(insOf(r))}</td><td>${fmt(r.n)}</td><td>${fmt(r.len, 2)} m</td></tr>`; }
   h += `<tr><td><b>${esc(t('total'))}</b></td><td></td><td></td><td></td><td><b>${fmt(tot, 2)} m</b></td></tr></tbody></table></div>`;
-  h += `<h3>${esc(t('bom_fit'))}</h3>`;
-  for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) h += ro(t('f_' + k), fmt(b.fit[k]));
+  const own = partsInfo(); // real fittings stand in the list of the services
+  if (!own) h += `<h3>${esc(t('bom_fit'))}</h3>`;
+  if (!own) for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) h += ro(t('f_' + k), fmt(b.fit[k]));
   h += `<h3>${esc(t('bom_dev'))}</h3>` + ro(t('k_terms'), fmt(b.terms.length)) + ro(t('k_load'), `${fmt(b.terms.reduce((s, n) => s + n.demand_w, 0) / 1000, 2)} kW`);
   if (QTY) {
     h += `<h3>${esc(t('bom_build'))}</h3>`;
@@ -2799,7 +2804,7 @@ function paneBom() {
     for (const c of sb.comps) h += `<tr><td style="text-align:left">${esc(t('ly_' + c.sys))}</td><td style="text-align:left;white-space:normal">${esc(c.txt)}</td><td>${fmt(c.n)}</td></tr>`;
     h += `</tbody></table></div>`;
   }
-  h += `<p class="note">${esc(t('bom_note'))}</p><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button><button class="btn" data-act="gaeb">${esc(t('m_gaeb'))}</button></div>`;
+  h += `<p class="note">${esc(t(own ? 'bom_note2' : 'bom_note'))}</p><div class="btnrow"><button class="btn" data-act="csv">${esc(t('m_csv'))}</button><button class="btn" data-act="gaeb">${esc(t('m_gaeb'))}</button></div>`;
   return h;
 }
 const findOpening = id => P.building.windows.find(w => w.id === id) || P.building.doors.find(d => d.id === id);
@@ -2810,6 +2815,7 @@ function updatePanel() {
   let h;
   if (activeTab === 'res') h = paneResults();
   else if (activeTab === 'bom') h = paneBom();
+  else if (activeTab === 'chk') h = paneCheck();
   else if (activeTab === 'iss') h = paneIssues();
   else if (activeTab === 'sim') h = paneSim();
   else if (activeTab === 'sys') h = paneSystems();
@@ -3204,8 +3210,8 @@ function csvExport() {
   const b = bomData();
   L.push(q(t('bom_pipes')), [t('s_mat'), t('c_dim'), t('c_count'), t('c_len') + ' [m]'].map(q).join(';'));
   for (const r of b.rows) L.push([q(matName(r.mat)), q(r.size), r.n, N(r.len, 2)].join(';'));
-  L.push('', q(t('bom_fit')));
-  for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) L.push([q(t('f_' + k)), b.fit[k]].join(';'));
+  if (!partsInfo()) L.push('', q(t('bom_fit')));
+  if (!partsInfo()) for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) L.push([q(t('f_' + k)), b.fit[k]].join(';'));
   const sb = sysBom();
   if (sb.lines.length) { L.push('', q(t('bom_sys')), [t('c_sys'), t('c_dim'), t('c_len') + ' [m]'].map(q).join(';')); for (const l of sb.lines) L.push([q(t('sy_' + l.sys)), q(l.label), N(l.len, 2)].join(';')); }
   if (sb.comps.length) { L.push('', q(t('bom_comp')), [t('c_sys'), t('bom_dev'), t('c_count')].map(q).join(';')); for (const c of sb.comps) L.push([q(t('ly_' + c.sys)), q(c.txt), c.n].join(';')); }
@@ -3383,7 +3389,7 @@ function reportBody() {
   const b = bomData();
   h += `<h2>${esc(t('tab_bom'))}</h2><table><thead><tr><th>${esc(t('s_mat'))}</th><th>${esc(t('c_dim'))}</th><th>${esc(t('c_count'))}</th><th>${esc(t('c_len'))}</th></tr></thead><tbody>`;
   for (const r of b.rows) h += `<tr><td>${esc(matName(r.mat))}</td><td>${esc(r.size)}</td><td>${fmt(r.n)}</td><td>${fmt(r.len, 2)} m</td></tr>`;
-  for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) if (b.fit[k]) h += `<tr><td>${esc(t('f_' + k))}</td><td></td><td>${fmt(b.fit[k])}</td><td></td></tr>`;
+  for (const k of ['elbow_90', 'elbow_45', 'tee', 'cross', 'reducer']) if (b.fit[k] && !partsInfo()) h += `<tr><td>${esc(t('f_' + k))}</td><td></td><td>${fmt(b.fit[k])}</td><td></td></tr>`;
   h += '</tbody></table>';
   for (const sec of sysSummary()) if (sec.rows.length) { h += `<h2>${esc(t(sec.key))}</h2><table class="kv"><tbody>`; for (const [l, v] of sec.rows) h += `<tr><td>${esc(l)}</td><td>${esc(v)}</td></tr>`; h += '</tbody></table>'; }
   const sb = sysBom();
@@ -3554,6 +3560,7 @@ stage.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransf
 
 // ---------------- actions ----------------
 function act(a, el) {
+  if (/^ck/.test(a) && chkAct(a)) return;
   hideMenu();
   switch (a) {
     case 'simon': setSim(true); break;
@@ -3792,7 +3799,7 @@ function setView(m) {
       model: () => ({ P, RES, COL, sel, index: RES && RES.ok ? RES.index : null, walls: opts.walls, BG, floorId,
         F: simFrame(), act: activeSegsOf(simFrame()), tempColor, windowSpots, wallSegs, simRooms: SIM ? SIM.rooms : [],
         WL, openingsOf, openingBox, matColor, xray: !!opts.xray, showRoof: !!opts.roof,
-        arch: arch(), arSee, arSel: arSelSet(), arOpens: arch() ? arch().openings.map((o, i) => archOpen(i)) : [], arOpenV: arOpenV + exPhase(), exMesh, exSee, exHid: exPhase() === 'b' ? exHid() : null, exShut: exPhase() === 'b' ? exShut() : null, exPhase: exPhase(), sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, real: opts.real !== false, netMat: netMat(), lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
+        arch: arch(), arSee, arSel: arSelSet(), arOpens: arch() ? arch().openings.map((o, i) => archOpen(i)) : [], arOpenV: arOpenV + exPhase(), exMesh, exSee, exHid: exPhase() === 'b' ? exHid() : null, exShut: exPhase() === 'b' ? exShut() : null, exPhase: exPhase(), sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, real: opts.real !== false, netMat: netMat(), marks: chkMarks(), marks: chkMarks(), lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
         warnSegs: new Set(CLR.flatMap(c => [c.a, c.b])), colorOf: r => (opts.color === 'vel' && r ? velColor(r.v / P.criteria.v_max).match(/\d+/g).map(v => v / 255) : null) }),
       visible: () => viewMode !== '2d',
       pick: s => { if (!s && arch() && !arch().els.length) toast(t('ar_old'), 7000); select(s); },
@@ -3882,7 +3889,7 @@ function init() {
   requestAnimationFrame(() => { resize(); fit(); });
   archRestore();
   if (first) { scheduleSave(); setTimeout(() => toast(t('welcome'), 5200), 400); }
-  window.__otga = { get P() { return P; }, get sel() { return sel; }, select, showSection, w2s, arch, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
+  window.__otga = { chkRun, get CHK() { return CHK; }, chkHouse, get P() { return P; }, get sel() { return sel; }, select, showSection, w2s, arch, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }
 //@@SCHEMEUI@@
 //@@STATIONUI@@

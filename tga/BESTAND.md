@@ -70,10 +70,10 @@ Diese Zahlen rechnet das Programm, in `tga/data/` gibt es dafür keinen Beleg. D
 
 ## Gezeichnetes Netz im Beispielhaus
 
-Das Programm legt 998 Leitungsstücke. Ihre Geometrie entsteht aus einem Durchmesser an der Linie, nicht aus einem Bauteil mit Quelle; Bögen und T-Stücke haben kein eigenes Bauteil. 359 Stücke haben einen Außendurchmesser, den kein Rohr und kein Kanal in `tga/data/details.json` hat:
+Das Programm legt 956 Leitungsstücke. Ihre Geometrie entsteht aus einem Durchmesser an der Linie, nicht aus einem Bauteil mit Quelle; Bögen und T-Stücke haben kein eigenes Bauteil. 360 Stücke haben einen Außendurchmesser, den kein Rohr und kein Kanal in `tga/data/details.json` hat:
 
 | System im Programm | da mm | Stücke | m |
 | --- | --- | --- | --- |
-| el | 9 | 340 | 442,1 |
+| el | 9 | 341 | 442,3 |
 | el | 13 | 12 | 12,8 |
 | pe | 10 | 7 | 45,3 |
