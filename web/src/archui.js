@@ -10,11 +10,12 @@ function sanitizeArch(a) {
   if (!a || typeof a !== 'object' || a.v !== 1 || !Array.isArray(a.levels) || !a.levels.length || !Array.isArray(a.rooms) || !Array.isArray(a.mesh)) return null;
   const S = (v, n = 160) => String(v ?? '').slice(0, n), nums = l => (Array.isArray(l) ? l.filter(Number.isFinite) : []), polys = l => (Array.isArray(l) ? l.map(nums) : []), nl = a.levels.length, L = v => clamp(Math.round(num(v)), 0, nl - 1);
   return { v: 1, name: S(a.name), file: S(a.file), num: S(a.num, 40), address: S(a.address), date: S(a.date, 10), schema: S(a.schema, 20), dup: num(a.dup), T: Object.fromEntries(['rot', 'ox', 'oy', 'x0', 'y0', 'z0'].map(k => [k, num(a.T && a.T[k])])), dirs: nums(a.dirs), bbox: [0, 1, 2, 3].map(i => num(a.bbox && a.bbox[i])), q: [0, 1, 2, 3].map(i => num(a.q && a.q[i])), tri: nums(a.tri), cnt: Object.fromEntries(Object.entries(a.cnt || {}).slice(0, 40).map(([k, v]) => [S(k, 20), num(v)])),
-    levels: a.levels.slice(0, 200).map((l, i) => ({ id: 'F' + i, name: S(l.name, 60), elev: num(l.elev), height: num(l.height, 3000), nhn: num(l.nhn), wall: polys(l.wall), col: polys(l.col), furn: polys(l.furn), stair: polys(l.stair) })),
+    levels: a.levels.slice(0, 200).map((l, i) => ({ id: 'F' + i, name: S(l.name, 60), elev: num(l.elev), height: num(l.height, 3000), nhn: num(l.nhn), wall: polys(l.wall), col: polys(l.col), furn: polys(l.furn), stair: polys(l.stair), wallE: nums(l.wallE), colE: nums(l.colE), furnE: nums(l.furnE), stairE: nums(l.stairE) })),
     rooms: a.rooms.map(r => ({ id: S(r.id, 20), lv: L(r.lv), no: S(r.no, 20), A: num(r.A), h: num(r.h, 2.5), V: num(r.V), ext: num(r.ext), win: num(r.win), x: num(r.x), y: num(r.y), poly: nums(r.poly), has: (r.has || []).map(q => S(q, 60)) })),
     openings: (a.openings || []).map(o => ({ k: o.k === 'door' ? 'door' : 'window', lv: L(o.lv), ext: !!o.ext, r: (o.r || []).slice(0, 2).map(q => (q == null ? null : S(q, 20))), x: num(o.x), y: num(o.y), w: num(o.w), d: num(o.d), a: num(o.a), sill: num(o.sill), head: num(o.head) })),
-    devs: (a.devs || []).map(d => ({ k: d.k === 'vent' ? 'vent' : 'rad', name: S(d.name), lv: L(d.lv), x: num(d.x), y: num(d.y), z: num(d.z), w: num(d.w), d: num(d.d), h: num(d.h), a: num(d.a), room: d.room ? S(d.room, 20) : null })),
-    mesh: a.mesh.filter(m => typeof m.v === 'string' && typeof m.i === 'string').map(m => ({ k: S(m.k, 12), lv: L(m.lv), c: [0, 1, 2, 3].map(i => clamp(num(m.c && m.c[i], 0.8), 0, 1)), v: m.v, i: m.i })) };
+    els: (Array.isArray(a.els) ? a.els : []).map(e => ({ k: S(e.k, 12), f: S(e.f, 80), n: S(e.n, 120), t: S(e.t, 20), g: S(e.g, 30), m: S(e.m, 120), lv: L(e.lv), s: [0, 1, 2].map(i => num(e.s && e.s[i])), z: [0, 1].map(i => num(e.z && e.z[i])), c: [0, 1].map(i => num(e.c && e.c[i])), p: Object.fromEntries(Object.entries(e.p && typeof e.p === 'object' ? e.p : {}).slice(0, 14).map(([k, v]) => [S(k, 40), typeof v === 'number' ? v : S(v, 80)])) })),
+    devs: (a.devs || []).map(d => ({ el: Number.isInteger(d.el) ? d.el : -1, k: d.k === 'vent' ? 'vent' : 'rad', name: S(d.name), lv: L(d.lv), x: num(d.x), y: num(d.y), z: num(d.z), w: num(d.w), d: num(d.d), h: num(d.h), a: num(d.a), room: d.room ? S(d.room, 20) : null })),
+    mesh: a.mesh.filter(m => typeof m.v === 'string' && typeof m.i === 'string').map(m => ({ k: S(m.k, 12), lv: L(m.lv), c: [0, 1, 2, 3].map(i => clamp(num(m.c && m.c[i], 0.8), 0, 1)), v: m.v, i: m.i, e: nums(m.e) })) };
 }
 const sanitizeArchRef = r => (r && typeof r.id === 'string' && r.id ? { id: r.id.slice(0, 60), rooms: Object.fromEntries(Object.entries(r.rooms && typeof r.rooms === 'object' ? r.rooms : {}).slice(0, 5000).map(([k, v]) => [k.slice(0, 20), { ...(v.name != null ? { name: String(v.name).slice(0, 60) } : {}), ...(USES.includes(v.use) ? { use: v.use } : {}), ...(Number.isFinite(v.pers) ? { pers: clamp(v.pers, 0, 5000) } : {}), ...(Number.isFinite(v.ti) ? { ti: clamp(v.ti, 5, 35) } : {}) }])) } : null);
 
@@ -55,18 +56,36 @@ function drawArch() {
   const L = archPath(a)[k], RS = archRooms().filter(r => r.lv === k), by = Object.fromEntries(RS.map(r => [r.id, r])), px = 1 / view.scale;
   ctx.save(); ctx.setTransform(DPR * view.scale, 0, 0, -DPR * view.scale, DPR * (W / 2 - view.cx * view.scale), DPR * (H / 2 + view.cy * view.scale));
   for (const [id, p] of L.rooms) { const on = sel && sel.t === 'ar' && sel.id === id; ctx.globalAlpha = on ? 0.45 : 0.16; ctx.fillStyle = on ? COL.sel : ARCH_COL[by[id].use] || '#9fb3c8'; ctx.fill(p); }
-  ctx.globalAlpha = 0.55; ctx.lineWidth = px; ctx.strokeStyle = COL.sub; ctx.stroke(L.furn); ctx.stroke(L.stair);
-  ctx.globalAlpha = 1; ctx.fillStyle = COL.ink; ctx.globalAlpha = 0.72; ctx.fill(L.wall); ctx.globalAlpha = 1; ctx.lineWidth = 1.2 * px; ctx.strokeStyle = COL.ink; ctx.stroke(L.wall); ctx.fillStyle = '#b5622b'; ctx.fill(L.col);
+  ctx.globalAlpha = 0.55; ctx.lineWidth = px; ctx.strokeStyle = COL.sub; if (arSee('furn')) ctx.stroke(L.furn); if (arSee('stair')) ctx.stroke(L.stair);
+  if (arSee('wall')) { ctx.globalAlpha = 0.72; ctx.fillStyle = COL.ink; ctx.fill(L.wall); ctx.globalAlpha = 1; ctx.lineWidth = 1.2 * px; ctx.strokeStyle = COL.ink; ctx.stroke(L.wall); } ctx.globalAlpha = 1;
+  if (arSee('column')) { ctx.fillStyle = '#b5622b'; ctx.fill(L.col); }
   // openings: glass line in outside walls, clear width in inside walls
   for (const o of a.openings) if (o.lv === k) { const C = Math.cos(o.a) * o.w / 2, S = Math.sin(o.a) * o.w / 2; ctx.beginPath(); ctx.moveTo(o.x - C, o.y - S); ctx.lineTo(o.x + C, o.y + S); ctx.lineWidth = (o.ext ? 2 : 1) * px; ctx.setLineDash(o.k === 'door' ? [4 * px, 3 * px] : []); ctx.strokeStyle = o.ext ? '#2f80c2' : COL.sub; ctx.stroke(); }
   ctx.setLineDash([]); ctx.lineWidth = 1.2 * px;
-  for (const d of a.devs) if (d.lv === k && layerOn(d.k === 'rad' ? 'h_rad' : 'l_unit')) { const C = Math.cos(d.a), S = Math.sin(d.a), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [d.x + u * d.w / 2 * C - v * d.d / 2 * S, d.y + u * d.w / 2 * S + v * d.d / 2 * C]); ctx.beginPath(); q.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fillStyle = d.k === 'rad' ? '#d42a3c' : '#3fa0e8'; ctx.globalAlpha = 0.85; ctx.fill(); if (d.k === 'vent') { ctx.moveTo(...q[0]); ctx.lineTo(...q[2]); ctx.moveTo(...q[1]); ctx.lineTo(...q[3]); } ctx.strokeStyle = COL.ink; ctx.stroke(); ctx.globalAlpha = 1; }
+  for (const d of a.devs) if (d.lv === k && arSee(d.k) && layerOn(d.k === 'rad' ? 'h_rad' : 'l_unit')) { const C = Math.cos(d.a), S = Math.sin(d.a), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [d.x + u * d.w / 2 * C - v * d.d / 2 * S, d.y + u * d.w / 2 * S + v * d.d / 2 * C]); ctx.beginPath(); q.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fillStyle = d.k === 'rad' ? '#d42a3c' : '#3fa0e8'; ctx.globalAlpha = 0.85; ctx.fill(); if (d.k === 'vent') { ctx.moveTo(...q[0]); ctx.lineTo(...q[2]); ctx.moveTo(...q[1]); ctx.lineTo(...q[3]); } ctx.strokeStyle = COL.ink; ctx.stroke(); ctx.globalAlpha = 1; }
+  // the selected part or all parts of the selected type
+  const on = arSelSet(); if (on) { const l = a.levels[k]; ctx.fillStyle = COL.sel; ctx.strokeStyle = COL.sel; ctx.lineWidth = 3 * px;
+    for (const c of ['wall', 'col', 'furn', 'stair']) { const p = new Path2D(); let n = 0; (l[c + 'E'] || []).forEach((e, i) => { if (!on.has(e)) return; const q = l[c][i]; n++; p.moveTo(q[0], q[1]); for (let j = 2; j < q.length; j += 2) p.lineTo(q[j], q[j + 1]); }); if (n) { if (c !== 'stair') ctx.fill(p); ctx.stroke(p); } }
+    for (const d of a.devs) if (d.lv === k && on.has(d.el)) { ctx.beginPath(); devRing(d).forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
+  if (sel && sel.t === 'ao' && a.openings[sel.id] && a.openings[sel.id].lv === k) { const o = a.openings[sel.id], C = Math.cos(o.a) * o.w / 2, S = Math.sin(o.a) * o.w / 2; ctx.beginPath(); ctx.moveTo(o.x - C, o.y - S); ctx.lineTo(o.x + C, o.y + S); ctx.lineWidth = Math.max(6 * px, o.d * 0.6); ctx.strokeStyle = COL.sel; ctx.globalAlpha = 0.8; ctx.stroke(); }
   ctx.restore();
   if (opts.labels && layerOn('a_stamp')) for (const r of RS) { const [x, y] = w2s(r.x, r.y), s = Math.sqrt(r.A) * 1000 * view.scale; if (s < 34 || x < -60 || y < -40 || x > W + 60 || y > H + 40) continue; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const big = s > 78;
     htext(r.no, x, y - (big ? 14 : 0), COL.ink, `700 ${big ? 12 : 10}px ${FONT}`, 'force'); if (big) { htext(s > 110 ? `${r.name}${r.sure || (P.arch.rooms[r.id] || {}).name ? '' : ' ?'}` : `${fmt(r.A, 1)} m²`, x, y + 1, COL.ink, `11px ${FONT}`); if (s > 110) htext(`${fmt(r.A, 1)} m²${r.q ? ` · ${fmt(r.q)} m³/h` : ''}`, x, y + 15, COL.sub, `11px ${FONT}`); } }
 }
+const devRing = d => { const C = Math.cos(d.a), S = Math.sin(d.a); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [d.x + u * d.w / 2 * C - v * d.d / 2 * S, d.y + u * d.w / 2 * S + v * d.d / 2 * C]); };
+const inRing = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
+/** the part under the pointer: devices, columns, openings, walls, furniture, stairs; the room comes last */
 function hitArch(sx, sy) {
-  const a = arch(), k = archLv(); if (!a || k < 0) return null; const [x, y] = s2w(sx, sy);
+  const a = arch(), k = archLv(); if (!a || k < 0) return null; const [x, y] = s2w(sx, sy), l = a.levels[k], tol = 5 / view.scale;
+  if (a.els.length) {
+    for (const d of a.devs) if (d.lv === k && d.el >= 0 && arSee(d.k)) { const C = Math.cos(d.a), S = Math.sin(d.a), u = (x - d.x) * C + (y - d.y) * S, v = -(x - d.x) * S + (y - d.y) * C; if (Math.abs(u) < d.w / 2 + tol / 2 && Math.abs(v) < d.d / 2 + tol) return { t: 'ae', id: d.el }; }
+    for (const c of ['col', 'wall']) if (arSee(c === 'col' ? 'column' : c)) { if (c === 'wall') { const i = a.openings.findIndex(o => { if (o.lv !== k) return false; const C = Math.cos(o.a), S = Math.sin(o.a); return Math.abs((x - o.x) * C + (y - o.y) * S) < o.w / 2 && Math.abs(-(x - o.x) * S + (y - o.y) * C) < Math.max(o.d / 2, tol); }); if (i >= 0) return { t: 'ao', id: i }; } for (let i = 0; i < l[c].length; i++) if (l[c + 'E'][i] != null && inRing(l[c][i], x, y)) return { t: 'ae', id: l[c + 'E'][i] }; }
+    if (arSee('furn')) for (let i = 0; i < l.furn.length; i++) { const q = l.furn[i]; for (let j = 0; j + 3 < q.length; j += 2) { const dx = q[j + 2] - q[j], dy = q[j + 3] - q[j + 1], L2 = dx * dx + dy * dy || 1, u = clamp(((x - q[j]) * dx + (y - q[j + 1]) * dy) / L2, 0, 1); if (Math.hypot(x - q[j] - u * dx, y - q[j + 1] - u * dy) < tol) return { t: 'ae', id: l.furnE[i] }; } }
+  }
+  const r = hitArchRoom(k, x, y); return r ? { t: 'ar', id: r } : null;
+}
+function hitArchRoom(k, x, y) {
+  const a = arch();
   for (const r of a.rooms) if (r.lv === k) { let c = false; const p = r.poly; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; if (c) return r.id; } return null;
 }
 
@@ -88,7 +107,7 @@ function paneArch() {
   h += ro(t('sy_zul'), `${fmt(s(r => (r.wet ? 0 : r.q)))} m³/h`) + ro(t('ar_heat'), `${fmt(s(r => r.heat) / 1000, 1)} kW`) + ro(t('ar_unsure'), fmt(R.filter(r => !r.sure).length), R.some(r => !r.sure) ? 'w' : '');
   h += ro(t('ar_zero'), `${fmt(a.T.z0, 2)} m`) + ro(t('ar_rot'), `${fmt(a.T.rot, 2)}°`);
   if (a.dup) h += `<p class="note">${esc(t('ar_dup', a.dup))}</p>`; if (!a.cnt.door && !a.cnt.window) h += `<p class="note">${esc(t('ar_nodoor'))}</p>`; if (!a.cnt.space) h += `<p class="note">${esc(t('ar_nospace'))}</p>`;
-  return h + `<div class="btnrow"><button class="btn pri" data-act="arlist">${esc(t('ar_list'))}</button><button class="btn" data-act="ifcin">${esc(t('ar_new'))}</button></div>`;
+  return h + `<div class="btnrow"><button class="btn pri" data-act="arlist">${esc(t('ar_list'))}</button><button class="btn" data-act="ifcin">${esc(t('ar_newupd'))}</button></div>` + archParts();
 }
 const AR_HEAD = () => ['Nr.', t('room'), 'm²', 'h m', 'm³', t('vc_pers'), t('sy_zul') + ' m³/h', t('sy_abl') + ' m³/h', t('ar_heat') + ' W', 'W/m²', t('ar_win') + ' m²', t('ar_radn'), t('ar_ventn')];
 const arRow = r => [r.no, r.name + (r.sure ? '' : ' ?'), fmt(r.A, 1), fmt(r.h, 2), fmt(r.V, 0), r.pers ? fmt(r.pers) : '–', r.wet || !r.q ? '–' : fmt(r.q), r.wet ? fmt(r.q) : '–', fmt(r.heat), fmt(r.heat / Math.max(1, r.A)), fmt(r.win, 1), r.rad.length || '–', r.vent.length || '–'];
@@ -103,6 +122,50 @@ function archListOpen() {
 }
 const archLevelName = (a, k) => { const z = a.levels.findIndex(l => l.elev === 0), d = k - Math.max(0, z); return `${d === 0 ? t('fl_eg') : d > 0 ? (d === 1 ? t('fl_og') : t('ar_og', d, d + 1)) : t('ar_ug', -d)}`; };
 
+// ---------- parts of the model
+const AR_CLS = ['wall', 'column', 'beam', 'slab', 'roof', 'cover', 'stair', 'rail', 'rad', 'vent', 'furn', 'other'];
+const arSee = k => !(opts.arHide && opts.arHide[k]);
+const arKey = e => e.k + '|' + e.f + '|' + e.n;
+/** indices of the selected parts */
+let arSetC = null; function arSelSet() { const a = arch(); if (!a || !sel || (sel.t !== 'ae' && sel.t !== 'at')) return null; if (arSetC && arSetC.a === a && arSetC.t === sel.t && arSetC.id === sel.id) return arSetC.s; const s = new Set(); if (sel.t === 'ae') s.add(sel.id); else a.els.forEach((e, i) => { if (arKey(e) === sel.id) s.add(i); }); arSetC = { a, t: sel.t, id: sel.id, s }; return s; }
+const arM = z => `${z < 0 ? '−' : z > 0 ? '+' : '±'}${fmt(Math.abs(z) / 1000, 2)} m`;
+function paneArchEl(i) {
+  const a = arch(), e = a.els[i], d = a.devs.find(q => q.el === i), n = a.els.filter(q => arKey(q) === arKey(e)).length;
+  let h = `<h2>${esc(t('ac_' + e.k))}</h2><p class="note">${esc([e.f, e.n].filter(Boolean).join(': '))}</p>` + ro(t('ar_state0'), archLevelName(a, e.lv));
+  h += ro(t('ar_len'), `${fmt(e.s[0])} mm`) + ro(e.k === 'wall' ? t('ar_thick') : t('ar_wid'), `${fmt(e.s[1])} mm`) + ro(t('ar_hei'), `${fmt(e.s[2])} mm`) + ro(t('ar_z'), `${arM(e.z[0])} … ${arM(e.z[1])}`);
+  if (e.m) h += ro(t('ar_mat'), e.m); if (d && d.room) { const r = archRoom(d.room); if (r) h += ro(t('room'), `${r.no} · ${r.name}`); } h += ro(t('ar_same'), `${fmt(n)}`);
+  const p = Object.entries(e.p || {}); if (p.length) h += `<h3>${esc(t('ar_props'))}</h3>` + p.map(([k, v]) => ro(k, typeof v === 'number' ? fmt(v, Number.isInteger(v) ? 0 : 3) : String(v))).join('');
+  h += `<h3>IFC</h3>` + (e.t ? ro('Revit-ID', e.t) : '') + (e.g ? ro('GlobalId', e.g) : '');
+  return h + `<div class="btnrow"><button class="btn pri" data-act="arfocus">${esc(t('ar_focus'))}</button><button class="btn" data-act="artype">${esc(t('ar_alltype'))}</button><button class="btn" data-act="arhide">${esc(t('ar_hide', t('ac_' + e.k)))}</button></div>`;
+}
+function paneArchType(key) {
+  const a = arch(), L = a.els.filter(e => arKey(e) === key); if (!L.length) return ''; const e = L[0];
+  return `<h2>${esc(e.n)}</h2><p class="note">${esc(t('ac_' + e.k))}${e.f ? ' · ' + esc(e.f) : ''}</p>` + ro(t('ar_same'), fmt(L.length), 'hl') + a.levels.map((l, k) => ro(archLevelName(a, k), fmt(L.filter(q => q.lv === k).length))).join('') + (e.m ? ro(t('ar_mat'), e.m) : '') + (e.k === 'wall' ? ro(t('ar_sumlen'), `${fmt(L.reduce((s, q) => s + q.s[0], 0) / 1000, 1)} m`) : '') + `<p class="note">${esc(t('ar_marked'))}</p>`;
+}
+function paneArchOpening(i) {
+  const a = arch(), o = a.openings[i]; if (!o) return ''; const nm = r => (r === 'out' ? t('outside') : r ? (q => (q ? `${q.no} · ${q.name}` : r))(archRoom(r)) : '–');
+  return `<h2>${esc(t(o.k === 'door' ? 'ar_door' : 'ar_window'))}</h2><p class="note">${esc(t('ar_opfound'))}</p>` + ro(t('ar_wid'), `${fmt(o.w)} mm`) + ro(t('ar_hei'), `${fmt(o.head - o.sill)} mm`) + ro(t('ar_sill'), `${fmt(o.sill)} mm`) + ro(t('ar_between'), `${nm(o.r[0])} / ${nm(o.r[1])}`);
+}
+/** what the model consists of, with switches */
+function archParts() {
+  const a = arch(); if (!a || !a.els.length) return `<p class="note">${esc(t('ar_old'))}</p>`;
+  return `<h3>${esc(t('ar_struct'))}</h3><p class="note">${esc(t('ar_struct_note'))}</p>` + AR_CLS.map(k => { const n = a.els.filter(e => e.k === k).length; return n ? `<label class="f"><span>${esc(t('ac_' + k))} · ${fmt(n)}</span><input type="checkbox" data-k="ah.${k}"${arSee(k) ? ' checked' : ''} style="justify-self:end;width:22px;height:22px"></label>` : ''; }).join('') + `<div class="btnrow"><button class="btn" data-act="artypes">${esc(t('ar_types'))}</button></div>`;
+}
+function archTypesOpen() {
+  const a = arch(); if (!a) return; const G = new Map(); for (const e of a.els) { const k = arKey(e); let g = G.get(k); if (!g) G.set(k, g = { e, n: a.levels.map(() => 0) }); g.n[e.lv]++; }
+  const R = [...G.entries()].sort(([, p], [, q]) => AR_CLS.indexOf(p.e.k) - AR_CLS.indexOf(q.e.k) || p.e.n.localeCompare(q.e.n, 'de', { numeric: true }));
+  openModal(t('ar_types'), `<p class="note">${esc(t('ar_types_note'))}</p><div class="scroll"><table class="t"><thead><tr><th style="text-align:left">${esc(t('ar_cls'))}</th><th style="text-align:left">${esc(t('ar_type'))}</th><th style="text-align:left">${esc(t('ar_mat'))}</th>${a.levels.map((l, k) => `<th>${esc(archLevelName(a, k))}</th>`).join('')}<th>Σ</th></tr></thead><tbody>${R.map(([k, g], i) => `<tr data-at="${i}" style="cursor:pointer"><td style="text-align:left">${esc(t('ac_' + g.e.k))}</td><td style="text-align:left">${esc(g.e.n)}</td><td style="text-align:left">${esc(g.e.m.slice(0, 40))}</td>${g.n.map(n => `<td>${n || '–'}</td>`).join('')}<td>${g.n.reduce((x, y) => x + y, 0)}</td></tr>`).join('')}</tbody></table></div>`, [{ label: t('close'), cls: 'pri', fn: closeModal }], () => $('#modal').classList.remove('wide'));
+  $('#modal').classList.add('wide'); $$('#mBody [data-at]').forEach(el => { el.onclick = () => { closeModal(); select({ t: 'at', id: R[+el.dataset.at][0] }); }; });
+}
+/** labels of the section: levels and the rooms that are cut */
+function archSectionLabels(g, project, w, h) {
+  const a = arch(), q = SECQ; if (!a || !q) return; const dx = q.b[0] - q.a[0], dy = q.b[1] - q.a[1], L = Math.hypot(dx, dy) || 1, k = q.flip ? -1 : 1, tag = (x, y, s, b, al = 'center') => { g.font = `${b ? 700 : 500} 12px ${FONT}`; g.textAlign = al; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = COL['cv-bg']; g.strokeText(s, x, y); g.fillStyle = b ? COL.ink : COL.sub; g.fillText(s, x, y); };
+  const left = k > 0 ? q.a : q.b; void left;
+  a.levels.forEach((l, i) => { const p = project(q.a[0], q.a[1], l.elev), r = project(q.b[0], q.b[1], l.elev); if (!p || !r) return; tag(Math.max(8, Math.min(p[0], r[0]) - 118), p[1] - 9, `${arM(l.elev)}  ${archLevelName(a, i)}`, true, 'left');
+    let run = null; const N = Math.ceil(L / 100), end = u => { if (!run) return; const m = (run.u + u) / 2, c = project(q.a[0] + dx * m, q.a[1] + dy * m, l.elev + 1500), e = project(q.a[0] + dx * run.u, q.a[1] + dy * run.u, 0), f = project(q.a[0] + dx * u, q.a[1] + dy * u, 0), R = archRoom(run.id); if (c && e && f && R && Math.abs(e[0] - f[0]) > 26) { tag(c[0], c[1] - 7, R.no, true); if (Math.abs(e[0] - f[0]) > 90) tag(c[0], c[1] + 8, R.name, false); } run = null; };
+    for (let s = 0; s <= N; s++) { const u = s / N, id = hitArchRoom(i, q.a[0] + dx * u, q.a[1] + dy * u); if (run && run.id !== id) end(u); if (!run && id) run = { id, u }; } end(1); });
+}
+
 // ---------- import
 async function unpack64(id) { const s = atob(document.getElementById(id).textContent), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
 let archBusy = false;
@@ -115,8 +178,16 @@ async function importIfc(f) {
     const url = URL.createObjectURL(new Blob([js], { type: 'text/javascript' })); w = new Worker(url);
     const a = await new Promise((ok, no) => { w.onmessage = e => { const m = e.data; if (m.step) say(t('ar_s_' + m.step)); else if (m.arch) ok(m.arch); else no(new Error(I18N['ar_e_' + m.error] ? t('ar_e_' + m.error) : m.error)); }; w.onerror = e => no(new Error(e.message || 'Worker')); w.postMessage({ buf, wasm, name: f.name }, [buf, wasm]); });
     w.terminate(); w = null; URL.revokeObjectURL(url); if (stop) return;
-    archProject(sanitizeArch(a), f.name); closeModal(); toast(t('ar_done', arch().levels.length, arch().rooms.length, arch().openings.length), 7000);
+    const A = sanitizeArch(a); if (P.arch) { archBusy = false; const how = await new Promise(r => openModal(t('ar_import'), `<p>${esc(t('ar_ask', P.name))}</p>`, [{ label: t('ar_new'), fn: () => r('new') }, { label: t('ar_upd'), cls: 'pri', fn: () => r('upd') }], () => r(null))); if (!how) return; closeModal(); if (how === 'upd') { archUpdate(A); toast(t('ar_done', A.levels.length, A.rooms.length, A.openings.length), 7000); return; } }
+    archProject(A, f.name); closeModal(); toast(t('ar_done', arch().levels.length, arch().rooms.length, arch().openings.length), 7000);
   } catch (e) { if (!stop) { closeModal(); toast(`${t('err_open')}: ${e && e.message ? e.message : e}`, 7000); } } finally { archBusy = false; }
+}
+/** a new state of the model in the same project: names and uses of the rooms stay with the place they were given for */
+function archUpdate(a) {
+  pushUndo(true); const o = arch(), id = uuid(), ed = P.arch.rooms, rooms = {}; ARCHS.set(id, a); archPut(id, a).then(ok => { if (!ok) toast(t('ar_nostore'), 8000); });
+  const rad = Math.PI / 180, to = (T, x, y) => { const u = x / 1000 + T.x0, v = y / 1000 + T.y0, c = Math.cos(-T.rot * rad), s = Math.sin(-T.rot * rad); return [u * c - v * s + T.ox, u * s + v * c + T.oy]; }, back = (T, x, y) => { const c = Math.cos(T.rot * rad), s = Math.sin(T.rot * rad), u = x - T.ox, v = y - T.oy; return [(u * c - v * s - T.x0) * 1000, (u * s + v * c - T.y0) * 1000]; };
+  P.arch = { id, rooms }; if (o) for (const r of o.rooms) if (ed[r.id]) { const [x, y] = back(a.T, ...to(o.T, r.x, r.y)); const k = a.levels.findIndex(l => Math.abs(l.nhn - o.levels[r.lv].nhn) < 1), n = k < 0 ? null : hitArchRoom(k, x, y); if (n) rooms[n] = ed[r.id]; } if (!o) P.arch.rooms = ed;
+  sel = null; P.building.floors = a.levels.map((l, k) => ({ ...(P.building.floors[k] || {}), id: l.id, name: (P.building.floors[k] || {}).name || archLevelName(a, k), elev: l.elev, height: l.height })); commit(); fit(); if (V3) { V3.invalidate(); V3.fit(); }
 }
 /** a new project on the architect's model */
 function archProject(a) {

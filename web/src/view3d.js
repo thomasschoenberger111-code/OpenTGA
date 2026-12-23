@@ -54,21 +54,65 @@ function View3D(canvas, host) {
     if (AB) for (const p of AB.parts) gl.deleteBuffer(p.b);
     AB = { a, center: center.slice(), parts: [] };
     const dec = s => { const q = atob(s), u = new Uint8Array(q.length); for (let i = 0; i < q.length; i++) u[i] = q.charCodeAt(i); return new Uint16Array(u.buffer, 0, u.length >> 1); };
-    const [q, ox, oy, oz] = a.q, put = (k, lv, n, P, C) => { const o = new Float32Array(n * 27); let w = 0; // P(i): corner i of the triangle list in mm
+    const [q, ox, oy, oz] = a.q, put = (k, lv, n, P, C, e) => { const o = new Float32Array(n * 27); let w = 0; // P(i): corner i of the triangle list in mm
       for (let t = 0; t < n; t++) { const A = P(t * 3), B = P(t * 3 + 1), D = P(t * 3 + 2), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - A[0], vy = D[1] - A[1], vz = D[2] - A[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
         for (const p of [A, B, D]) { o[w++] = p[0] / 1000 - center[0]; o[w++] = p[1] / 1000 - center[1]; o[w++] = p[2] / 1000 - center[2]; o[w++] = x; o[w++] = y; o[w++] = z; o[w++] = C[0]; o[w++] = C[1]; o[w++] = C[2]; } }
-      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); AB.parts.push({ k, lv, b, n: n * 3 }); };
-    for (const m of a.mesh) { const v = dec(m.v), I = dec(m.i), nv = v.length / 3, ok = I.every(i => i < nv); if (ok) put(m.k, m.lv, Math.floor(I.length / 3), i => { const j = I[i] * 3; return [ox + v[j] * q, oy + v[j + 1] * q, oz + v[j + 2] * q]; }, m.c); }
-    for (const k of ['rad', 'vent']) a.levels.forEach((L, lv) => { const T = [];
-      for (const d of a.devs) if (d.k === k && d.lv === lv) { const c = Math.cos(d.a), s = Math.sin(d.a), z = L.elev + d.z, C = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => [d.x + u * d.w / 2 * c - w * d.d / 2 * s, d.y + u * d.w / 2 * s + w * d.d / 2 * c]), at = (i, h) => [C[i][0], C[i][1], z + h * d.h];
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); AB.parts.push({ k, lv, b, n: n * 3, o, e: e && e.length ? e : [-1, 0] }); };
+    for (const m of a.mesh) { const v = dec(m.v), I = dec(m.i), nv = v.length / 3, ok = I.every(i => i < nv); if (ok) put(m.k, m.lv, Math.floor(I.length / 3), i => { const j = I[i] * 3; return [ox + v[j] * q, oy + v[j + 1] * q, oz + v[j + 2] * q]; }, m.c, m.e); }
+    for (const k of ['rad', 'vent']) a.levels.forEach((L, lv) => { const T = [], E = [];
+      for (const d of a.devs) if (d.k === k && d.lv === lv) { E.push(d.el ?? -1, T.length / 3); const c = Math.cos(d.a), s = Math.sin(d.a), z = L.elev + d.z, C = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => [d.x + u * d.w / 2 * c - w * d.d / 2 * s, d.y + u * d.w / 2 * s + w * d.d / 2 * c]), at = (i, h) => [C[i][0], C[i][1], z + h * d.h];
         for (const f of [[at(0, 0), at(1, 0), at(1, 1), at(0, 1)], [at(1, 0), at(2, 0), at(2, 1), at(1, 1)], [at(2, 0), at(3, 0), at(3, 1), at(2, 1)], [at(3, 0), at(0, 0), at(0, 1), at(3, 1)], [at(0, 1), at(1, 1), at(2, 1), at(3, 1)], [at(3, 0), at(2, 0), at(1, 0), at(0, 0)]]) T.push(f[0], f[1], f[2], f[0], f[2], f[3]); }
-      if (T.length) put(k, lv, T.length / 3, i => T[i], k === 'rad' ? [0.86, 0.3, 0.3] : [0.25, 0.6, 0.92]); });
+      if (T.length) put(k, lv, T.length / 3, i => T[i], k === 'rad' ? [0.86, 0.3, 0.3] : [0.25, 0.6, 0.92], E); });
   }
+  /** which parts are shown at the moment */
+  function archSee(m) {
+    const act = AB.a.levels.findIndex(l => l.id === m.floorId), top = SEC || m.showRoof || act < 0 ? 999 : act, over = !!SEC || m.showRoof;
+    return p => p.lv <= top && m.arSee(p.k) && (['roof', 'cover', 'beam'].includes(p.k) ? over : true) && (p.k === 'rad' ? m.lay('h_rad') : p.k === 'vent' ? m.lay('l_unit') : m.lay('a_wall') && !m.tga);
+  }
+  const eachEl = (p, f) => { for (let i = 0; i < p.e.length; i += 2) { const a = p.e[i + 1], b = i + 3 < p.e.length ? p.e[i + 3] : p.n / 3; if (b > a) f(p.e[i], a, b); } };
+  /** even-odd filling of outlines [s1, z1, s2, z2, ...] with strips */
+  function fillEO(S, quadOut) {
+    const zs = []; for (let i = 0; i < S.length; i += 4) zs.push(S[i + 1], S[i + 3]); zs.sort((a, b) => a - b); const Z = []; for (const z of zs) if (!Z.length || z - Z[Z.length - 1] > 5e-4) Z.push(z);
+    for (let k = 0; k + 1 < Z.length; k++) { const z0 = Z[k], z1 = Z[k + 1], zm = (z0 + z1) / 2, X = []; for (let i = 0; i < S.length; i += 4) { const a = S[i + 1], b = S[i + 3]; if ((a < zm) === (b < zm)) continue; const at = z => S[i] + (S[i + 2] - S[i]) * (z - a) / (b - a); X.push([at(zm), at(z0), at(z1)]); } X.sort((p, q) => p[0] - q[0]); for (let i = 0; i + 1 < X.length; i += 2) quadOut(X[i][1], X[i + 1][1], z0, X[i][2], X[i + 1][2], z1); }
+  }
+  /** cut faces of the section and the marking of the selected parts */
+  function archExtra(m) {
+    for (const k of ['cap', 'edge', 'mark']) if (AB && AB[k]) { gl.deleteBuffer(AB[k].b); AB[k] = null; }
+    if (!AB) return; const see = archSee(m), v3 = (l, p, n, c) => l.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2]);
+    if (SEC) {
+      const d = secFrame(), tri = [], ln = [], bg = hex(m.COL['cv-bg']), dark = bg[0] + bg[1] + bg[2] < 1.5, N = [-d.nx, -d.ny, 0], ink = dark ? [1, 1, 1] : [0.08, 0.09, 0.1];
+      const C = dark ? { wall: [0.8, 0.82, 0.86], column: [0.85, 0.52, 0.27], beam: [0.85, 0.52, 0.27], slab: [0.6, 0.64, 0.7], roof: [0.66, 0.7, 0.78], cover: [0.45, 0.6, 0.62], rad: [0.95, 0.35, 0.35], vent: [0.3, 0.65, 1] } : { wall: [0.3, 0.32, 0.36], column: [0.7, 0.38, 0.17], beam: [0.7, 0.38, 0.17], slab: [0.45, 0.47, 0.52], roof: [0.38, 0.41, 0.48], cover: [0.55, 0.7, 0.72], rad: [0.8, 0.2, 0.2], vent: [0.2, 0.5, 0.85] };
+      const px = d.mx - d.nx * 0.004, py = d.my - d.ny * 0.004, at = (s, z) => [px + d.ux * s, py + d.uy * s, z], half = d.L / 2 + 0.6;
+      for (const p of AB.parts) if (see(p)) eachEl(p, (e, a, b) => { const S = [], o = p.o; for (let t = a; t < b; t++) { const j = t * 27, D = [0, 1, 2].map(q => d.nx * o[j + q * 9] + d.ny * o[j + q * 9 + 1] + d.w || 1e-7); if (D[0] > 0 === D[1] > 0 && D[1] > 0 === D[2] > 0) continue; for (const [g, h] of [[0, 1], [1, 2], [2, 0]]) if (D[g] > 0 !== D[h] > 0) { const u = D[g] / (D[g] - D[h]), P = [0, 1, 2].map(r => o[j + g * 9 + r] + (o[j + h * 9 + r] - o[j + g * 9 + r]) * u); S.push((P[0] - d.mx) * d.ux + (P[1] - d.my) * d.uy, P[2]); } }
+        if (S.length < 8) return; let lo = 1e9, hi = -1e9; for (let i = 0; i < S.length; i += 2) { lo = Math.min(lo, S[i]); hi = Math.max(hi, S[i]); } if (hi < -half || lo > half) return; const c = m.arSel && m.arSel.has(e) ? hex(m.COL.sel) : C[p.k] || (dark ? [0.55, 0.57, 0.6] : [0.6, 0.62, 0.65]), K = v => Math.max(-half, Math.min(half, v));
+        fillEO(S, (a0, b0, z0, a1, b1, z1) => { const q = [at(K(a0), z0), at(K(b0), z0), at(K(b1), z1), at(K(a1), z1)]; for (const i of [0, 1, 2, 0, 2, 3]) v3(tri, q[i], N, c); }); for (let i = 0; i < S.length; i += 4) if (Math.abs(S[i]) <= half && Math.abs(S[i + 2]) <= half) { v3(ln, at(S[i], S[i + 1]), N, ink); v3(ln, at(S[i + 2], S[i + 3]), N, ink); } });
+      const lc = hex(m.COL.accent || '#4a90ff'); for (const l of AB.a.levels) { const z = l.elev / 1000 - center[2]; v3(ln, at(-half - 2.5, z), N, lc); v3(ln, at(-half, z), N, lc); }
+      AB.cap = upload(tri); AB.edge = upload(ln);
+    }
+    if (m.arSel || (m.sel && m.sel.t === 'ar')) { const tri = [], c = hex(m.COL.sel);
+      if (m.arSel) for (const p of AB.parts) eachEl(p, (e, a, b) => { if (!m.arSel.has(e)) return; const o = p.o; for (let i = a * 3; i < b * 3; i++) v3(tri, [o[i * 9], o[i * 9 + 1], o[i * 9 + 2]], [o[i * 9 + 3], o[i * 9 + 4], o[i * 9 + 5]], c); });
+      else { const r = AB.a.rooms.find(q => q.id === m.sel.id); if (r) { const S = [], q = r.poly, z = AB.a.levels[r.lv].elev / 1000 + 0.02 - center[2]; for (let i = 0; i < q.length; i += 2) { const j = (i + 2) % q.length; S.push(q[i] / 1000, q[i + 1] / 1000, q[j] / 1000, q[j + 1] / 1000); } fillEO(S, (a0, b0, y0, a1, b1, y1) => { const w = [[a0, y0], [b0, y0], [b1, y1], [a1, y1]].map(g => [g[0] - center[0], g[1] - center[1], z]); for (const i of [0, 1, 2, 0, 2, 3]) v3(tri, w[i], [0, 0, 1], c); }); } }
+      AB.mark = upload(tri); }
+  }
+  /** part of the architect's model under the pointer: ray against the visible triangles */
+  function archPick(sx, sy) {
+    if (!AB || !VP) return null; const m = host.model(), see = archSee(m), I = inv4(VP); if (!I) return null;
+    const un = z => { const x = sx / W * 2 - 1, y = 1 - sy / H * 2, o = [0, 1, 2, 3].map(i => I[i] * x + I[4 + i] * y + I[8 + i] * z + I[12 + i]); return [o[0] / o[3], o[1] / o[3], o[2] / o[3]]; }, A = un(-1), B = un(1), D = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], d = SEC ? secFrame() : null; let best = null, bt = 2;
+    for (const p of AB.parts) if (see(p)) { const o = p.o, n = p.n / 3; for (let t = 0; t < n; t++) { const j = t * 27, nx = o[j + 3], ny = o[j + 4], nz = o[j + 5], den = nx * D[0] + ny * D[1] + nz * D[2]; if (Math.abs(den) < 1e-9) continue; const u = (nx * (o[j] - A[0]) + ny * (o[j + 1] - A[1]) + nz * (o[j + 2] - A[2])) / den; if (u <= 0 || u >= bt) continue; const X = A[0] + D[0] * u, Y = A[1] + D[1] * u, Z = A[2] + D[2] * u; if (d) { const q = d.nx * X + d.ny * Y + d.w; if (q < 0 || q > SEC.depth / 1000) continue; }
+      let s = 0, ok = true; for (let g = 0; g < 3 && ok; g++) { const a = j + g * 9, b = j + (g + 1) % 3 * 9, ex = o[b] - o[a], ey = o[b + 1] - o[a + 1], ez = o[b + 2] - o[a + 2], fx = X - o[a], fy = Y - o[a + 1], fz = Z - o[a + 2], c = nx * (ey * fz - ez * fy) + ny * (ez * fx - ex * fz) + nz * (ex * fy - ey * fx); if (c < -1e-7) { if (s > 0) ok = false; s = -1; } else if (c > 1e-7) { if (s < 0) ok = false; s = 1; } } if (ok) { bt = u; best = [p, t]; } } }
+    if (d) { // the cut face lies in front of everything behind it
+      const den = d.nx * D[0] + d.ny * D[1], u = -(d.nx * A[0] + d.ny * A[1] + d.w) / den, s = (A[0] + D[0] * u - d.mx) * d.ux + (A[1] + D[1] * u - d.my) * d.uy, z = A[2] + D[2] * u; let hit = null;
+      for (const p of AB.parts) if (!hit && see(p)) eachEl(p, (e, a, b) => { if (hit != null) return; let c = false; const o = p.o; for (let t = a; t < b; t++) { const j = t * 27, Q = [0, 1, 2].map(q => d.nx * o[j + q * 9] + d.ny * o[j + q * 9 + 1] + d.w || 1e-7); if (Q[0] > 0 === Q[1] > 0 && Q[1] > 0 === Q[2] > 0) continue; const S = []; for (const [g, h] of [[0, 1], [1, 2], [2, 0]]) if (Q[g] > 0 !== Q[h] > 0) { const v = Q[g] / (Q[g] - Q[h]), P = [0, 1, 2].map(r => o[j + g * 9 + r] + (o[j + h * 9 + r] - o[j + g * 9 + r]) * v); S.push((P[0] - d.mx) * d.ux + (P[1] - d.my) * d.uy, P[2]); } if ((S[1] > z) !== (S[3] > z) && s < S[0] + (S[2] - S[0]) * (z - S[1]) / (S[3] - S[1])) c = !c; } if (c) hit = e; });
+      if (hit != null && hit >= 0) return { t: 'ae', id: hit }; }
+    if (!best) return null; let e = -1; eachEl(best[0], (q, a, b) => { if (best[1] >= a && best[1] < b) e = q; }); return e >= 0 ? { t: 'ae', id: e } : null;
+  }
+  function inv4(m) { const a = [...m], o = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; for (let c = 0; c < 4; c++) { let p = c; for (let r = c; r < 4; r++) if (Math.abs(a[r * 4 + c]) > Math.abs(a[p * 4 + c])) p = r; if (Math.abs(a[p * 4 + c]) < 1e-14) return null; for (let k = 0; k < 4; k++) { [a[c * 4 + k], a[p * 4 + k]] = [a[p * 4 + k], a[c * 4 + k]]; [o[c * 4 + k], o[p * 4 + k]] = [o[p * 4 + k], o[c * 4 + k]]; } const f = a[c * 4 + c]; for (let k = 0; k < 4; k++) { a[c * 4 + k] /= f; o[c * 4 + k] /= f; } for (let r = 0; r < 4; r++) if (r !== c) { const g = a[r * 4 + c]; for (let k = 0; k < 4; k++) { a[r * 4 + k] -= g * a[c * 4 + k]; o[r * 4 + k] -= g * o[c * 4 + k]; } } } return o; }
   function archDraw(m) {
-    if (!AB) return; const act = AB.a.levels.findIndex(l => l.id === m.floorId), top = SEC || m.showRoof || act < 0 ? 999 : act, over = SEC || m.showRoof, X = m.xray && !SEC;
-    const see = p => p.lv <= top && (['roof', 'cover', 'beam'].includes(p.k) ? over : true) && (p.k === 'rad' ? m.lay('h_rad') : p.k === 'vent' ? m.lay('l_unit') : m.lay('a_wall') && !m.tga);
+    if (!AB) return; const see = archSee(m), X = m.xray && !SEC; if (SEC) gl.uniform4f(U.uVD, 0, 0, 0, 0);
     for (const pass of [0, 1]) for (const p of AB.parts) { const dev = p.k === 'rad' || p.k === 'vent', soft = X && !dev; if (!see(p) || (pass === 1) !== soft) continue; bind(p); gl.depthMask(!soft); gl.uniform1f(U.uA, soft ? 0.13 : 1); gl.uniform1f(U.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, p.n); }
-    gl.depthMask(true);
+    gl.depthMask(true); gl.uniform1f(U.uFlat, 1); gl.uniform1f(U.uA, 1);
+    if (AB.mark && !SEC) { gl.uniform1f(U.uFlat, 0); if (X) gl.disable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -2); bind(AB.mark); gl.drawArrays(gl.TRIANGLES, 0, AB.mark.n); gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.DEPTH_TEST); gl.uniform1f(U.uFlat, 1); }
+    if (SEC) { gl.uniform4f(U.uC1, 0, 0, 0, 1); if (AB.cap) { bind(AB.cap); gl.drawArrays(gl.TRIANGLES, 0, AB.cap.n); } if (AB.edge) { gl.depthFunc(gl.LEQUAL); bind(AB.edge); gl.drawArrays(gl.LINES, 0, AB.edge.n); gl.depthFunc(gl.LESS); } const d = secFrame(); gl.uniform4f(U.uC1, d.nx, d.ny, 0, d.w); gl.uniform4f(U.uVD, d.nx, d.ny, 0, 1); }
   }
 
   function build() {
@@ -98,7 +142,7 @@ function View3D(canvas, host) {
     if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; z0 = 0; x1 = 10000; y1 = 8000; z1 = 2600; }
     center = [(x0 + x1) / 2000, (y0 + y1) / 2000, (z0 + z1) / 2000];
     radius = Math.max(2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2000);
-    archBuild(m.arch);
+    archBuild(m.arch); archExtra(m);
     const V = (x, y, z) => [x / 1000 - center[0], y / 1000 - center[1], z / 1000 - center[2]];
     const push = (arr, p, n, c) => { arr.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2]); };
     const tri3 = (arr, a, b, c, col) => {
@@ -602,6 +646,7 @@ function View3D(canvas, host) {
     // the eye stands right behind the midpoint of a-b: horizontal centre 0, a -> b runs left to right
     SEC.cx = 0;
     SEC.cz = 0; SEC.hw = Math.max(d.L / 2 + 1.5, radius * 0.9 * W / Math.max(H, 1));
+    if (AB) { const T = AB.a.levels, zt = T[T.length - 1].elev + T[T.length - 1].height + 600, zb = T[0].elev - 900; SEC.cz = (zt + zb) / 2000 - center[2]; SEC.hw = Math.max(d.L / 2 + 3.4, (zt - zb) / 2000 * 1.15 * W / Math.max(H, 1)); }
     render();
   }
   let raf = 0;
@@ -666,7 +711,7 @@ function View3D(canvas, host) {
       const d = Math.hypot(sx - a[0] - u * dx, sy - a[1] - u * dy);
       if (d < bd) { bd = d; best = { t: 's', id: sg.id }; }
     }
-    return best;
+    return best || archPick(sx, sy);
   }
 
   // ---------- camera interaction ----------

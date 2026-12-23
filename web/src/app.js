@@ -1770,8 +1770,9 @@ function paneSection(q) {
     + ro(t('sec_len'), `${fmt(d.L / 1000, 2)} m`)
     + `<div class="btnrow"><button class="btn pri" data-act="secview">${esc(t('sec_view'))}</button><button class="btn danger" data-act="delete">${esc(t('delete'))}</button></div><p class="note">${esc(t('sec_note'))}</p>`;
 }
+let SECQ = null; // the section shown at the moment
 function showSection(q) {
-  if (!q) return;
+  if (!q) return; SECQ = q;
   if (viewMode === '2d') setView(isNarrow() ? '3d' : 'split');
   const go = () => { if (!V3) return; V3.section({ a: q.a, b: q.b, depth: q.depth, flip: q.flip }); toast(t('sec_on', q.name), 4000); };
   requestAnimationFrame(() => requestAnimationFrame(go));
@@ -1873,7 +1874,7 @@ function onTap(sx, sy) {
     const rm = hitRoom(sx, sy);
     if (rm) { select({ t: 'r', id: rm.id }); return; }
     const am = hitArch(sx, sy);
-    if (am) { select({ t: 'ar', id: am }); return; }
+    if (am) { select(am); return; }
     if (sel) select(null);
     if (isNarrow()) $('#app').classList.remove('sheet');
     return;
@@ -2787,7 +2788,7 @@ function paneBom() {
   return h;
 }
 const findOpening = id => P.building.windows.find(w => w.id === id) || P.building.doors.find(d => d.id === id);
-const selExists = s => (s.t === 'ar' ? !!(arch() && arch().rooms.some(q => q.id === s.id)) : s.t === 'sec' ? (P.building.sections || []).some(q => q.id === s.id) : s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
+const selExists = s => (s.t === 'ae' ? !!(arch() && arch().els[s.id]) : s.t === 'at' ? !!(arch() && arch().els.some(e => arKey(e) === s.id)) : s.t === 'ao' ? !!(arch() && arch().openings[s.id]) : s.t === 'ar' ? !!(arch() && arch().rooms.some(q => q.id === s.id)) : s.t === 'sec' ? (P.building.sections || []).some(q => q.id === s.id) : s.t === 'st' ? (P.building.stairs || []).some(q => q.id === s.id) : s.t === 'fx' ? (P.building.fixtures || []).some(f => f.id === s.id) : s.t === 'eq' ? !!EQ_INFO[s.k] : s.t === 'n' ? !!P.nodes[s.id] : s.t === 's' ? !!P.segs[s.id] : s.t === 'r' ? P.building.rooms.some(r => r.id === s.id) : s.t === 'o' ? !!findOpening(s.id) : s.t === 'wall' ? !!(WL && WL[s.floor]) : P.issues.some(q => q.id === s.id));
 function updatePanel() {
   if (sel && !selExists(sel)) sel = null;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
@@ -2797,7 +2798,7 @@ function updatePanel() {
   else if (activeTab === 'iss') h = paneIssues();
   else if (activeTab === 'sim') h = paneSim();
   else if (activeTab === 'sys') h = paneSystems();
-  else h = !sel ? paneProject() : sel.t === 'ar' ? paneArchRoom(sel.id) : sel.t === 'sec' ? paneSection((P.building.sections || []).find(q => q.id === sel.id)) : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
+  else h = !sel ? paneProject() : sel.t === 'ar' ? paneArchRoom(sel.id) : sel.t === 'ae' ? paneArchEl(sel.id) : sel.t === 'at' ? paneArchType(sel.id) : sel.t === 'ao' ? paneArchOpening(sel.id) : sel.t === 'sec' ? paneSection((P.building.sections || []).find(q => q.id === sel.id)) : sel.t === 'st' ? paneStair(P.building.stairs.find(q => q.id === sel.id)) : sel.t === 'fx' ? paneFixture(P.building.fixtures.find(f => f.id === sel.id)) : sel.t === 'eq' ? paneEquip(sel.k) : sel.t === 'n' ? paneNode(P.nodes[sel.id]) : sel.t === 's' ? paneSeg(P.segs[sel.id]) : sel.t === 'r' ? paneRoom(P.building.rooms.find(r => r.id === sel.id)) : sel.t === 'o' ? paneOpening(findOpening(sel.id)) : sel.t === 'wall' ? paneWall(sel) : paneIssue(P.issues.find(q => q.id === sel.id));
   const pane = $('#pane'), st = pane.scrollTop;
   pane.innerHTML = h;
   if (activeTab !== 'props') pane.scrollTop = st;
@@ -2897,6 +2898,7 @@ function setField(key, el) {
     else if (f === 'rain') S.rain = clamp(nv, 50, 1000); else if (f === 'use') S.use = el.value === 'gastro' ? 'gastro' : 'wohnen';
     commit(); return;
   }
+  if (o === 'ah') { opts.arHide = { ...(opts.arHide || {}), [f]: !el.checked }; LS.set('otga_opts', JSON.stringify(opts)); render(); if (V3) V3.invalidate(); return; }
   if (o === 'ar') {
     if (!sel || sel.t !== 'ar') return; const nv = parseNum(el.value), e = P.arch.rooms[sel.id] = { ...(P.arch.rooms[sel.id] || {}) }; pushUndo();
     if (f === 'name') { if (el.value.trim()) e.name = el.value.trim().slice(0, 60); else delete e.name; } else if (f === 'use') e.use = USES.includes(el.value) ? el.value : 'other'; else if (Number.isFinite(nv)) e[f] = f === 'pers' ? clamp(Math.round(nv), 0, 5000) : clamp(nv, 5, 35); else delete e[f];
@@ -3567,6 +3569,10 @@ function act(a, el) {
     case 'open': $('#fileIn').accept = '.json,application/json'; $('#fileIn').click(); break;
     case 'ifcin': $('#fileIn').accept = '.ifc'; $('#fileIn').click(); break;
     case 'arlist': archListOpen(); break;
+    case 'artypes': archTypesOpen(); break;
+    case 'artype': if (sel && sel.t === 'ae') select({ t: 'at', id: arKey(arch().els[sel.id]) }); break;
+    case 'arhide': if (sel && sel.t === 'ae') { opts.arHide = { ...(opts.arHide || {}), [arch().els[sel.id].k]: true }; LS.set('otga_opts', JSON.stringify(opts)); select(null); } break;
+    case 'arfocus': if (sel && sel.t === 'ae') { const e = arch().els[sel.id]; if (floorId !== arch().levels[e.lv].id) { const s = sel; setFloor(arch().levels[e.lv].id); sel = s; updatePanel(); } endSection(); if (viewMode === '2d') setView(isNarrow() ? '3d' : 'split'); centerOn(...e.c); requestAnimationFrame(() => requestAnimationFrame(() => { if (V3) V3.focus(e.c[0], e.c[1], (e.z[0] + e.z[1]) / 2, clamp(Math.max(...e.s) / 1000 * 2.2, 5, 40)); })); } break;
     case 'dxfin': $('#fileIn').accept = '.dxf'; $('#fileIn').click(); break;
     case 'save': saveFile(`${fileBase()}.opentga.json`, JSON.stringify(toFile(true, true))); break;
     case 'dxf': saveFile(`${fileBase()}.dxf`, dxfExport()); break;
@@ -3758,7 +3764,7 @@ function setView(m) {
       model: () => ({ P, RES, COL, sel, index: RES && RES.ok ? RES.index : null, walls: opts.walls, BG, floorId,
         F: simFrame(), act: activeSegsOf(simFrame()), tempColor, windowSpots, wallSegs, simRooms: SIM ? SIM.rooms : [],
         WL, openingsOf, openingBox, matColor, xray: !!opts.xray, showRoof: !!opts.roof,
-        arch: arch(), sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
+        arch: arch(), arSee, arSel: arSelSet(), sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
         warnSegs: new Set(CLR.flatMap(c => [c.a, c.b])), colorOf: r => (opts.color === 'vel' && r ? velColor(r.v / P.criteria.v_max).match(/\d+/g).map(v => v / 255) : null) }),
       visible: () => viewMode !== '2d',
       pick: s => select(s),
@@ -3778,6 +3784,7 @@ function draw3DLabels(project, w, h, dpr) {
   const c = $('#glo'), g = c.getContext('2d');
   if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (V3 && V3.sectionOn && V3.sectionOn()) { if (opts.labels && arch()) archSectionLabels(g, project, w, h); return; }
   if (!opts.labels || !SYS) return;
   const fl = floors(), act = activeFloor(), zCut = act === fl[fl.length - 1] ? Infinity : act.elev + act.height;
   const items = [];
@@ -3835,7 +3842,7 @@ function init() {
   requestAnimationFrame(() => { resize(); fit(); });
   archRestore();
   if (first) { scheduleSave(); setTimeout(() => toast(t('welcome'), 5200), 400); }
-  window.__otga = { get P() { return P; }, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
+  window.__otga = { get P() { return P; }, get sel() { return sel; }, select, showSection, w2s, arch, get RES() { return RES; }, get SYS() { return SYS; }, get V3() { return V3; }, get FS() { return FS; }, get EPLAN() { return EPLAN; }, get opts() { return opts; }, tab(k) { activeTab = k; updatePanel(); }, setFloor, floors, commit, render, gaebExport, captureRoom, s2w, view, w2s, act, setTool, toFile, parseDXF, zipStore, dxfExport, csvExport, reportDoc, select };
 }
 //@@SCHEMEUI@@
 //@@STATIONUI@@
