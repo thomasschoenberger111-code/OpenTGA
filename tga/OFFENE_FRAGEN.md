@@ -1,0 +1,50 @@
+# Offene Fragen
+
+Für diese Werte wurde keine Quelle gefunden. Die Funktionen nehmen sie nur an, wenn der Aufrufer sie angibt oder wenn hier Wert **und** Quelle eingetragen und bestätigt sind (`tga/data/offen.json`: `wert`, `quelle`, `bestaetigt: true`).
+
+| Kennung | Thema | Frage | Einheit | steht heute im Programm, ohne Quelle |
+| --- | --- | --- | --- | --- |
+| rho-cp-luft | Heizung / Lüftung | Wärmekapazität der Luft im Lüftungswärmeverlust (volumenbezogen) | Wh/(m³K) | 0,34 in web/src/heat.js und vent.js |
+| cp-wasser | Heizung | Spezifische Wärmekapazität von Heizungswasser für den Massenstrom | Wh/(kg·K) | Stofftabelle in web/src/calc.js |
+| n-min | Heizung | Mindestluftwechsel nach DIN/TS 12831-1, Abschnitt 4.11 | 1/h | 0,5 in web/src/heat.js |
+| v-heizung | Heizung | Empfohlene Fließgeschwindigkeit und Druckgefälle in Heizungsrohren (Strang, Verteilung, Anbindung) | m/s, Pa/m | – |
+| k-stahl | Heizung | Rauheit k neuer Stahlrohre | mm | 0,045 in web/src/calc.js |
+| k-kupfer | Heizung / Sanitär | Rauheit k von Kupfer- und Edelstahlrohr | mm | 0,0015 in web/src/calc.js |
+| k-wickelfalz | Lüftung | Rauheit k von Wickelfalzrohr | mm | 0,15 in web/src/vent.js |
+| zeta-rohr | Heizung / Sanitär | Zeta-Werte von Bogen, T-Stück, Ventil je Hersteller | – | – |
+| zeta-kanal | Lüftung | Zeta-Werte von Bogen, T-Stück, Übergang (Lindab nennt nur Diagramme) | – | – |
+| v-kanal | Lüftung | Empfohlene Luftgeschwindigkeiten in Haupt-, Verteil- und Anschlussleitungen | m/s | – |
+| v-trinkwasser | Sanitär | Höchste Fließgeschwindigkeiten nach DIN 1988-300 für Stockwerks- und Steigleitungen | m/s | – |
+| en1505 | Lüftung | Maßreihe und Blechdicken rechteckiger Luftleitungen nach DIN EN 1505 | mm | – |
+| formstuecke-rohr | Heizung / Sanitär | Baumaße von Rohrbögen, T-Stücken und Reduzierungen (DIN EN 10253, DIN EN 1254, Pressfittings) | mm | – |
+| t-stueck-kanal | Lüftung | Baumaße von T-Stücken und Übergängen zu DIN EN 1506 | mm | – |
+| abfluss-liegend | Sanitär | Abflussvermögen liegender Leitungen bei h/di 0,5 und 0,7 (Tabellen S. 11/12 in SBZ-SW-2008 waren nicht eindeutig lesbar) | l/s | – |
+| en1264 | Heizung | Oberflächentemperaturen und Leistung der Fußbodenheizung nach DIN EN 1264 | °C, W/m² | – |
+| geg-daemmung | Heizung / Sanitär | Dämmdicken nach GEG Anlage 8 | mm | – |
+| theta-e | Heizung | Norm-Außentemperatur nach Postleitzahl (DIN/TS 12831-1, CD-ROM) | °C | – |
+| u-werte | Heizung | U-Werte nach Baualtersklasse | W/(m²K) | – |
+| ab-bad-wc-kueche | Lüftung | Abluft Bad, WC, Küche nach DIN 1946-6 Tabelle 16 (im Auszug nicht zuordenbar) | m³/h | – |
+| bsk-klassen | Brandschutz | Zuordnung feuerhemmend / hochfeuerhemmend / feuerbeständig zu EI-Klassen nach DIN EN 13501 und DIN 4102 | – | – |
+| durchbruch-zugabe | Kollision | Zugabe für Durchbrüche um Rohr und Kanal (Montagespalt) | mm | – |
+| montage-abstand | Kollision | Mindestabstände zwischen Rohren und zu Wänden für die Montage | mm | – |
+
+## Strittige Werte
+
+- **vr-wm**: Mindestfließdruck: eine Stelle desselben Portals nennt 1,0 bar, die Tabelle 0,5 bar
+- **vr-ds-20**: Fließdruck-Spalte im Auszug verschoben
+- **vr-spuele**: SHK Profi rechnet im Beispiel 2 mit 0,10 l/s
+- **gewinderohr-m-DN15**: Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm
+- **gewinderohr-m-DN20**: Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm
+- **gewinderohr-m-DN25**: Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm
+- **gewinderohr-m-DN32**: Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm
+- **gewinderohr-m-DN40**: Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm
+- **gewinderohr-m-DN50**: Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm
+- **gewinderohr-m-DN65**: Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm
+- **gewinderohr-m-DN80**: Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm
+- **gewinderohr-m-DN100**: Wanddicke: Hersteller nennen 2,65 / 3,25 / 3,65 / 4,05 mm, der Rohrkatalog in web/src/calc.js 2,6 / 3,2 / 3,6 / 4,0 mm
+
+## Fragen zu Normen
+
+- `DIN EN ISO 4067-1`: Unter dieser Nummer wurde keine deutsche Ausgabe gefunden. Welche Norm für TGA-Sinnbilder soll gelten?
+- `VDI 2087`: Gilt sie noch, oder ist sie ersetzt?
+- Niedersachsen: Welche Fassung der Leitungs- und Lüftungsanlagen-Richtlinie ist eingeführt? Gelesen wurden Baden-Württemberg 2025 und die Musterfassungen.
