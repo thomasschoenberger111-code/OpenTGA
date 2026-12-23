@@ -54,6 +54,98 @@
       },
     };
   }
-  const api = { Tracker, shape };
+
+  // ---------------------------------------------------------------- own gestures, learned from a demonstration
+  // A demonstration gives two things: the pose (which fingers, one or two hands) and what moves in it (the drive).
+  const ACTIONS = ['rotate', 'pan', 'zoom', 'fit', 'stop'];
+  function feature(h) { // independent of place, size and distance of the hand
+    const p = shape(h).palm, w = h[0], f = [];
+    for (const t of [4, 8, 12, 16, 20]) f.push(d(h[t], w) / p);
+    for (const [t, m] of [[8, 5], [12, 9], [16, 13], [20, 17], [4, 8], [4, 9], [8, 12], [12, 16], [16, 20]]) f.push(d(h[t], h[m]) / p);
+    const n = d(h[9], w) || 1; f.push(0.5 * (h[9][0] - w[0]) / n, 0.5 * (h[9][1] - w[1]) / n); // direction of the hand, less weight
+    return f;
+  }
+  const featAll = hs => hs.slice().sort((a, b) => a[9][0] - b[9][0]).flatMap(feature);
+  const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return Math.sqrt(s / a.length); };
+  const clean = l => { const L = (l || []).filter(h => h && h.length === 21), s = L.map(shape); return L.filter((_, i) => !s.slice(0, i).some(q => d(q.c, s[i].c) < 0.6 * Math.max(q.palm, s[i].palm))).slice(0, 2); };
+  function signals(hs) {
+    const s = hs.map(shape), n = hs.length, c = [s.reduce((a, q) => a + q.c[0], 0) / n, s.reduce((a, q) => a + q.c[1], 0) / n], palm = s.reduce((a, q) => a + q.palm, 0) / n;
+    const h = hs[0];
+    return { x: c[0], y: c[1], palm, depth: Math.log(palm), spread: s[0].pinch, dist: n > 1 ? Math.log(Math.max(0.02, d(s[0].c, s[1].c))) : 0,
+      roll: n > 1 ? Math.atan2(s[1].c[1] - s[0].c[1], s[1].c[0] - s[0].c[0]) : Math.atan2(h[9][0] - h[0][0], h[0][1] - h[9][1]) };
+  }
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const range = v => { const s = v.slice().sort((a, b) => a - b); return s[Math.floor((s.length - 1) * 0.92)] - s[Math.floor((s.length - 1) * 0.08)]; };
+  // frames: [{t, h}]; returns the learned action or {error}
+  function learn(action, frames) {
+    const F = frames.map(f => ({ t: f.t, h: clean(f.h) })).filter(f => f.h.length), two = F.filter(f => f.h.length === 2).length, n = two > F.length * 0.6 ? 2 : 1, U = F.filter(f => f.h.length === n);
+    if (U.length < 12) return { error: 'few' };
+    const G = U.map(f => signals(f.h.slice().sort((a, b) => a[9][0] - b[9][0]))), palm = G.map(g => g.palm).sort((a, b) => a - b)[G.length >> 1];
+    const r0 = G[0].roll, R = { x: range(G.map(g => g.x)) / palm / 1.6, y: range(G.map(g => g.y)) / palm / 1.6, depth: range(G.map(g => g.depth)) / 0.45, spread: range(G.map(g => g.spread)) / 0.55, roll: range(G.map(g => wrap(g.roll - r0))) / 0.8, dist: n > 1 ? range(G.map(g => g.dist)) / 0.45 : 0 };
+    const move = Math.max(R.x, R.y); let drive = 'none', amp = 0;
+    if (action === 'rotate') { drive = R.roll > move * 1.3 ? 'roll' : 'move'; amp = Math.max(R.roll, move); }
+    else if (action === 'pan') { drive = 'move'; amp = move; }
+    else if (action === 'zoom') { for (const k of ['depth', 'spread', 'dist', 'y', 'x', 'roll']) if (R[k] > amp * (k === 'x' || k === 'y' || k === 'roll' ? 1.25 : 1)) { amp = R[k]; drive = k; } }
+    if (drive !== 'none' && amp < 0.3) return { error: 'still' };
+    const step = Math.max(1, U.length / 70), S = []; for (let i = 0; i < U.length; i += step) S.push(featAll(U[Math.floor(i)].h).map(q => +q.toFixed(3)));
+    return { action, n, drive, S };
+  }
+  function nearest(model, hs) { // [action, distance] sorted
+    const f = featAll(hs);
+    return Object.values(model).filter(m => m.n === hs.length).map(m => { const q = m.S.map(s => dist(s, f)).sort((a, b) => a - b); return [m.action, (q[0] + q[Math.min(1, q.length - 1)] + q[Math.min(2, q.length - 1)]) / 3]; }).sort((a, b) => a[1] - b[1]);
+  }
+  // Actions shown with the same pose: fine if different movements drive them (they then work together), otherwise a conflict.
+  function relations(model) {
+    const A = Object.values(model), same = {}, conflict = [];
+    for (const a of A) for (const b of A) {
+      if (a === b || a.n !== b.n) continue;
+      const near = a.S.filter(s => Math.min(...b.S.map(q => dist(q, s))) < 0.13).length / a.S.length; if (near < 0.35) continue;
+      const da = a.drive === 'x' || a.drive === 'y' ? 'move' : a.drive, db = b.drive === 'x' || b.drive === 'y' ? 'move' : b.drive;
+      if (da === db || da === 'none' || db === 'none') { if (!conflict.some(c => c.includes(a.action) && c.includes(b.action))) conflict.push([a.action, b.action]); } else { (same[a.action] = same[a.action] || new Set()).add(b.action); (same[b.action] = same[b.action] || new Set()).add(a.action); }
+    }
+    return { same, conflict };
+  }
+  // opt: {model, speed, invert:{action:true}}; without a learned action the built-in gestures are used
+  function Control(opt) {
+    const base = Tracker(); let mode = 'none', cand = 'none', since = 0, prev = null, held = 0, F = null, rel = relations(opt.model || {});
+    const own = () => Object.keys(opt.model || {}).length > 0;
+    const fresh = () => ({ x: euro(), y: euro(), depth: euro(), spread: euro(), dist: euro(), rx: euro(), ry: euro() });
+    return {
+      set(o) { Object.assign(opt, o); rel = relations(opt.model || {}); prev = null; mode = 'none'; },
+      update(list, t) {
+        const sp = opt.speed || 1, inv = opt.invert || {}, hs = clean(list), out = { mode: 'none', modes: [], own: own(), hands: hs.length, yaw: 0, pitch: 0, px: 0, py: 0, zoom: 1, fit: false };
+        const finish = () => { if (inv.rotate) { out.yaw = -out.yaw; out.pitch = -out.pitch; } if (inv.pan) { out.px = -out.px; out.py = -out.py; } let z = Math.log(out.zoom) * sp; if (inv.zoom) z = -z; out.zoom = Math.exp(Math.max(-0.25, Math.min(0.25, z))); for (const k of ['yaw', 'pitch', 'px', 'py']) out[k] *= sp; return out; };
+        const b = base.update(list, t);
+        let want = 'none';
+        if (own() && hs.length) { const c = nearest(opt.model, hs); if (c.length && c[0][1] < 0.24) want = c[0][0]; }
+        if (own() && want === 'none' && b.mode !== 'none' && !opt.model[b.mode]) { mode = 'none'; prev = null; Object.assign(out, { mode: b.mode, modes: [b.mode], yaw: b.yaw, pitch: b.pitch, px: b.px, py: b.py, zoom: b.zoom }); return finish(); }
+        if (!own()) { Object.assign(out, { mode: b.mode, modes: b.mode === 'none' ? [] : [b.mode], yaw: b.yaw, pitch: b.pitch, px: b.px, py: b.py, zoom: b.zoom }); return finish(); }
+        const kin = (a, q) => a === q || (rel.same[a] && rel.same[a].has(q));
+        if (kin(mode, want) && mode !== 'none') want = mode; else if (kin(cand, want) && cand !== 'none' && want !== 'none') want = cand;
+        if (want !== cand) { cand = want; since = t; }
+        if (want !== mode) { if (t - since < 110) { prev = null; if (!hs.length || want !== 'none') return finish(); } else { mode = want; prev = null; held = 0; F = fresh(); } }
+        if (mode === 'none' || !hs.length || want !== mode) { prev = null; return finish(); }
+        out.mode = mode; out.modes = [mode, ...(rel.same[mode] || [])];
+        if (mode === 'fit') { if (!held) held = t; else if (held > 0 && t - held > 600) { out.fit = true; held = -1; } return finish(); }
+        if (mode === 'stop') { prev = null; return finish(); }
+        const g = signals(hs.slice().sort((a, q) => a[9][0] - q[9][0])), R = Math.atan2(F.ry(Math.sin(g.roll), t), F.rx(Math.cos(g.roll), t));
+        const now = { n: hs.length, x: F.x(g.x, t), y: F.y(g.y, t), depth: F.depth(g.depth, t), spread: F.spread(g.spread, t), dist: F.dist(g.dist, t), roll: R };
+        if (prev && prev.n === now.n) {
+          const D = { x: (now.x - prev.x) / g.palm, y: (now.y - prev.y) / g.palm, depth: now.depth - prev.depth, spread: now.spread - prev.spread, dist: now.dist - prev.dist, roll: wrap(now.roll - prev.roll) };
+          if (Math.hypot(D.x, D.y) < 1.5 && Math.abs(D.depth) < 0.4 && Math.abs(D.dist) < 0.5 && Math.abs(D.roll) < 0.8) for (const a of out.modes) {
+            const m = opt.model[a]; if (!m) continue;
+            if (a === 'rotate') { if (m.drive === 'roll') out.yaw -= D.roll * 1.6; else { out.yaw -= D.x * 0.8; out.pitch += D.y * 0.6; } }
+            else if (a === 'pan') { out.px += D.x * 170; out.py += D.y * 170; }
+            else if (a === 'zoom') { const v = { depth: D.depth * 1.6, spread: D.spread * 1.1, dist: D.dist * 1.2, y: -D.y * 0.35, x: D.x * 0.35, roll: D.roll * 1.0 }[m.drive] || 0; out.zoom *= Math.exp(-v); }
+          }
+        }
+        prev = now; return finish();
+      },
+    };
+  }
+  // turns the points of a picture that arrives sideways, k quarter turns clockwise
+  function turned(list, a, k) { let L = list, A = a; for (let i = 0; i < (k & 3); i++) { const b = A; L = L.map(h => h.map(([x, y]) => [(1 - y) / b, x / b])); A = 1 / b; } return { h: L, a: A }; }
+
+  const api = { Tracker, shape, learn, relations, nearest, Control, turned, clean, ACTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OtgaGesture = api;
 })(typeof window !== 'undefined' ? window : globalThis);

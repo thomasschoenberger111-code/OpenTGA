@@ -28,3 +28,36 @@ test('hands in swapped order and a short loss do not make a jump', () => {
 });
 test('trembling is smoothed', () => { let k = 0; const s = play(Tracker(), 90, () => [hand(.5 + .003 * ((k++ * 7919) % 5 - 2) / 2, .5, 'pinch')]); assert.ok(Math.abs(s.yaw) < .03, s.yaw); });
 test('one hand found twice does not zoom', () => { const s = play(Tracker(), 40, u => [hand(.3 + .3 * u, .5, 'pinch'), hand(.31 + .3 * u, .5, 'pinch')]); assert.ok(!s.modes.has('zoom')); assert.ok(s.yaw < -.4); });
+
+// ---------------- own gestures
+const { learn, relations, Control, turned } = require('./gesture.js');
+const flat = (cx, cy, s = 0.2) => hand(cx, cy, 'open', s), fistH = (cx, cy, s = 0.2) => hand(cx, cy, 'fist', s);
+const two = (cx, cy, s = 0.2) => { const h = hand(cx, cy, 'fist', s); h[8] = [cx - .25 * s, cy - s]; h[7] = [cx - .25 * s, cy - .75 * s]; h[6] = [cx - .25 * s, cy - .45 * s]; h[12] = [cx - .08 * s, cy - s]; h[11] = [cx - .08 * s, cy - .75 * s]; h[10] = [cx - .08 * s, cy - .45 * s]; return h; };
+const noisy = h => h.map(([x, y]) => [x + (Math.random() - .5) * .004, y + (Math.random() - .5) * .004]);
+const demo = f => Array.from({ length: 100 }, (_, i) => ({ t: i * 33, h: f((1 - Math.cos(i / 100 * 4 * Math.PI)) / 2).map(noisy) }));
+const run = (c, n, f) => { const S = { yaw: 0, px: 0, zoom: 1, fit: 0, modes: new Set() }; for (let i = 0; i < n; i++) { const o = c.update(f(i / (n - 1)).map(noisy), i * 33); S.yaw += o.yaw; S.px += o.px; S.zoom *= o.zoom; S.fit += o.fit ? 1 : 0; S.modes.add(o.mode); } return S; };
+test('learns flat hand = turn, fist = stop, two fingers = move, and applies it', () => {
+  const m = { rotate: learn('rotate', demo(u => [flat(.4 + .4 * u, .5)])), stop: learn('stop', demo(u => [fistH(.4 + .1 * u, .5)])), pan: learn('pan', demo(u => [two(.4 + .4 * u, .5)])) };
+  assert.equal(m.rotate.drive, 'move'); assert.deepEqual(relations(m).conflict, []);
+  const r = run(Control({ model: m }), 45, u => [flat(.3 + .5 * u, .45)]); assert.ok(r.yaw < -.8, r.yaw); assert.equal(r.px, 0);
+  const s = run(Control({ model: m }), 45, u => [fistH(.3 + .5 * u, .45)]); assert.equal(s.yaw, 0); assert.equal(s.px, 0);
+  assert.ok(run(Control({ model: m }), 45, u => [two(.3 + .5 * u, .45)]).px > 100);
+});
+test('zoom takes the movement that was shown', () => {
+  const z = { depth: learn('zoom', demo(u => [flat(.6, .5, .15 + .12 * u)])), dist: learn('zoom', demo(u => [fistH(.5 - .2 * u, .5, .12), fistH(.8 + .2 * u, .5, .12)])), y: learn('zoom', demo(u => [two(.6, .7 - .4 * u)])) };
+  for (const k in z) assert.equal(z[k].drive, k);
+  assert.ok(run(Control({ model: { zoom: z.depth } }), 45, u => [flat(.6, .5, .15 + .12 * u)]).zoom < .6);
+  assert.ok(run(Control({ model: { zoom: z.depth }, invert: { zoom: true } }), 45, u => [flat(.6, .5, .15 + .12 * u)]).zoom > 1.5);
+});
+test('the same hand with different movements works together, with the same movement it is reported', () => {
+  const m = { rotate: learn('rotate', demo(u => [flat(.4 + .4 * u, .5)])), zoom: learn('zoom', demo(u => [flat(.6, .5, .15 + .12 * u)])) }, r = relations(m);
+  assert.deepEqual(r.conflict, []); assert.ok(r.same.rotate.has('zoom'));
+  const s = run(Control({ model: m }), 45, u => [flat(.6, .5, .15 + .12 * u)]); assert.ok(s.zoom < .6 && Math.abs(s.yaw) < .3, s.zoom + ' ' + s.yaw);
+  m.pan = learn('pan', demo(u => [flat(.4 + .4 * u, .5)])); assert.deepEqual(relations(m).conflict, [['rotate', 'pan']]);
+});
+test('no movement, no hand and a held pose', () => {
+  assert.equal(learn('rotate', demo(() => [flat(.5, .5)])).error, 'still'); assert.equal(learn('rotate', demo(() => [])).error, 'few');
+  assert.equal(run(Control({ model: { fit: learn('fit', demo(() => [two(.5, .5)])) } }), 60, () => [two(.5, .5)]).fit, 1);
+});
+test('built-in gestures stay for actions that were not learned', () => { const m = { rotate: learn('rotate', demo(u => [flat(.4 + .4 * u, .5)])) }; assert.ok(run(Control({ model: m }), 45, u => [fistH(.3 + .5 * u, .5)]).px > 100); });
+test('a sideways picture is turned upright', () => { const h = [[.2, .1]], r = turned([h], 16 / 9, 1); assert.ok(Math.abs(r.a - 9 / 16) < 1e-9); const b = turned(r.h.map(x => x), r.a, 3); assert.ok(Math.abs(b.h[0][0][0] - .2) < 1e-9 && Math.abs(b.h[0][0][1] - .1) < 1e-9 && Math.abs(b.a - 16 / 9) < 1e-9); });
