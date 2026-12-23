@@ -252,7 +252,7 @@ function View3D(canvas, host) {
     const adj = {};
     for (const id in P.nodes) adj[id] = [];
     for (const s of Object.values(P.segs)) { adj[s.a].push(s); adj[s.b].push(s); }
-    const rOf = {};
+    const rOf = {}, REAL = !!m.real && !!m.sys && typeof serviceJoints === 'function' && !!m.sys.lines, userCol = {};
     for (const s of Object.values(P.segs)) {
       if (Math.min(P.nodes[s.a].z || 0, P.nodes[s.b].z || 0) > zSvc || !lay('h_pipe')) continue;
       const r = R && R.ok ? R.segs[s.id] : null;
@@ -263,13 +263,13 @@ function View3D(canvas, host) {
       const isSel = sel && sel.t === 's' && sel.id === s.id;
       const simC = F && F.Ts != null ? (m.act.has(s.id) ? rgbOf(m.tempColor(F.Ts, 20, 60)) : [0.47, 0.59, 0.7]) : null;
       const col = isSel ? selC : warnSegs.has(s.id) ? warnC : (R && R.ok && !r) ? subC : (simC || (m.colorOf && m.colorOf(r)) || pipeC);
-      const cz = clipZ([A.x, A.y, A.z || 0], [B.x, B.y, B.z || 0], zSvc); if (cz) cyl(V(...cz[0]), V(...cz[1]), rad, col);
+      const cz = clipZ([A.x, A.y, A.z || 0], [B.x, B.y, B.z || 0], zSvc); userCol[s.id] = isSel || warnSegs.has(s.id) || simC || (R && R.ok && !r) || (m.colorOf && m.colorOf(r)) ? col : null; if (cz && !REAL) cyl(V(...cz[0]), V(...cz[1]), rad, col);
     }
     const radsSys = m.sys && m.sys.rads ? m.sys.rads : null;
     for (const n of Object.values(P.nodes)) {
       if ((n.z || 0) > zSvc) continue;
       const segs = adj[n.id];
-      if (n.kind === 'junction' && segs.length >= 2 && lay('h_pipe')) {
+      if (n.kind === 'junction' && segs.length >= 2 && lay('h_pipe') && !(REAL && !(sel && sel.t === 'n' && sel.id === n.id))) {
         const r = Math.max(...segs.map(s => rOf[s.id])) * 1.04;
         const col = sel && sel.t === 'n' && sel.id === n.id ? selC : pipeC;
         sphere(V(n.x, n.y, n.z || 0), r, col);
@@ -286,9 +286,18 @@ function View3D(canvas, host) {
         const rc = fr && F.Ts != null && fr.Q > 5 ? rgbOf(m.tempColor((F.Ts + fr.Tr) / 2, 20, 60)) : (m.index === n.id && !F ? hex(C.accent) : [0.93, 0.93, 0.9]), cc = isSel ? selC : rc;
         const b = rdS.b, hz = rdS.horiz, back = rdS.wall + rdS.inw * 40;
         const pan = (d0, d1, z0, z1, col) => boxA(tri, hz ? [b[0], Math.min(back + rdS.inw * d0, back + rdS.inw * d1), z0, b[3], Math.max(back + rdS.inw * d0, back + rdS.inw * d1), z1] : [Math.min(back + rdS.inw * d0, back + rdS.inw * d1), b[1], z0, Math.max(back + rdS.inw * d0, back + rdS.inw * d1), b[4], z1], col);
-        pan(0, 28, b[2], b[5], cc); pan(72, 100, b[2], b[5], cc); pan(28, 72, b[2] + 20, b[5] - 10, [0.8, 0.8, 0.78]); pan(0, 100, b[5] - 8, b[5], [0.82, 0.82, 0.8]);
+        const dep = rdS.dep || 100, typ = rdS.part ? rdS.part.hk_typ : '22', nP = +typ[0] || 2, nK = parseInt(typ[1], 10) || 0, tP = 14, z0r = b[2], z1r = b[5], step = nP > 1 ? (dep - tP) / (nP - 1) : 0;
+        for (let q = 0; q < nP; q++) { // water-carrying panels with vertical ribs on the visible side
+          const at = nP > 1 ? q * step : dep - tP; pan(at, at + tP, z0r, z1r, cc); if (q === nP - 1 && REAL) { const a1 = hz ? b[0] : b[1], n = Math.floor(rdS.len / 50), cr = cc.map(v => v * 0.94); for (let i = 1; i < n; i++) { const c0 = a1 + i * rdS.len / n - 8, w0 = back + rdS.inw * dep, w1 = back + rdS.inw * (dep + 3); boxA(tri, hz ? [c0, Math.min(w0, w1), z0r + 40, c0 + 16, Math.max(w0, w1), z1r - 40] : [Math.min(w0, w1), c0, z0r + 40, Math.max(w0, w1), c0 + 16, z1r - 40], cr); } }
+        }
+        if (REAL) { // convector sheets: behind the single panel, or shared out over the gaps between the panels
+          const strips = []; if (nP === 1) strips.push([4, dep - tP - 6]); else for (let g = 0; g < nP - 1; g++) { const cnt = g === 0 ? nK - (nP - 2) : 1, w = (step - tP) / Math.max(1, cnt); for (let k = 0; k < cnt; k++) strips.push([g * step + tP + k * w + 0.5, w - 1]); }
+          const a1 = hz ? b[0] : b[1], n = Math.floor((rdS.len - 60) / 25); for (const [p0, wK] of strips) for (let i = 0; i <= n; i++) { const c0 = a1 + 30 + i * (rdS.len - 60) / n, w0 = back + rdS.inw * p0, w1 = back + rdS.inw * (p0 + wK); boxA(tri, hz ? [c0, Math.min(w0, w1), z0r + 30, c0 + 1.2, Math.max(w0, w1), z1r - 25] : [Math.min(w0, w1), c0, z0r + 30, Math.max(w0, w1), c0 + 1.2, z1r - 25], [0.82, 0.82, 0.8]); }
+        } else pan(tP, dep - tP, z0r + 20, z1r - 10, [0.8, 0.8, 0.78]);
+        if (nP > 1) { const a1 = hz ? b[0] : b[1], n = Math.floor(rdS.len / 60); if (REAL) for (let i = 0; i <= n; i++) { const c0 = a1 + i * (rdS.len - 14) / n; boxA(tri, hz ? [c0, Math.min(back, back + rdS.inw * dep), z1r - 4, c0 + 14, Math.max(back, back + rdS.inw * dep), z1r] : [Math.min(back, back + rdS.inw * dep), c0, z1r - 4, Math.max(back, back + rdS.inw * dep), c0 + 14, z1r], [0.88, 0.88, 0.86]); } else pan(0, dep, z1r - 8, z1r, [0.82, 0.82, 0.8]); }
+        if (REAL) { const e = rdS.end > 0 ? (hz ? b[3] : b[4]) : (hz ? b[0] : b[1]), md = back + rdS.inw * dep / 2, zT = z1r - 45, A1 = hz ? [e, md, zT] : [md, e, zT], pt = d => (hz ? V(A1[0] + rdS.end * d, md, zT) : V(md, A1[1] + rdS.end * d, zT)); cyl(pt(0), pt(28), 0.013, [0.75, 0.77, 0.8], 14); cyl(pt(28), pt(85), 0.022, [0.95, 0.95, 0.95], 18, 0.024); cyl(pt(85), pt(88), 0.024, [0.9, 0.9, 0.9], 18, 0.012); }
         for (const tt of [0.15, 0.85]) { const a0 = (hz ? b[0] : b[1]) + (rdS.len) * tt; boxA(tri, hz ? [a0 - 20, Math.min(rdS.wall, back), b[2] + 450, a0 + 20, Math.max(rdS.wall, back), b[2] + 520] : [Math.min(rdS.wall, back), a0 - 20, b[2] + 450, Math.max(rdS.wall, back), a0 + 20, b[2] + 520], [0.45, 0.45, 0.47]); }
-        const mid = rdS.wall + rdS.inw * 90, a0 = Math.min(rdS.aV, rdS.aR) - 25, a1 = Math.max(rdS.aV, rdS.aR) + 25, zE = b[2] - 150;
+        const mid = back + rdS.inw * (rdS.dep || 100) / 2, a0 = Math.min(rdS.aV, rdS.aR) - 25, a1 = Math.max(rdS.aV, rdS.aR) + 25, zE = b[2] - 150;
         boxA(tri, hz ? [a0, mid - 22, zE + 85, a1, mid + 22, zE + 150] : [mid - 22, a0, zE + 85, mid + 22, a1, zE + 150], [0.86, 0.87, 0.9]);
         continue;
       }
@@ -412,19 +421,20 @@ function View3D(canvas, host) {
     const lineSeg = (a, b, col) => { push(line, V(...a), [0, 0, 1], col); push(line, V(...b), [0, 0, 1], col); };
     if (SY) {
       // line segments are collected first: a joint is only drawn where it is one (see joints below)
-      const tubes = [], joints = {};
-      for (const s0 of SY.segs) {
+      const drawSet = (list, o) => { const tubes = [], joints = {};
+      for (const s0 of list) {
         const grp = m.layerOf[s0.sys];
         if (!sysOn(grp) || (m.segLayer && !lay(m.segLayer(s0)))) continue;
         const cz = clipZ(s0.a, s0.b, zSvc); if (!cz) continue;
         const s = { ...s0, a: cz[0], b: cz[1] };
         const col = hex(SC[s.sys] || '#888888');
         if (s.sys === 'el' || s.sys === 'pe') { lineSeg(s.a, s.b, col); continue; }
-        const r = Math.max(s.r / 1000, 0.006), duct = grp === 'lu', A = V(...s.a), Bq = V(...s.b);
+        const cu = o.cut ? o.cut(s0) : [0, 0], c0 = cu[0] && cz[0] === s0.a ? cu[0] : 0, c1 = cu[1] && cz[1] === s0.b ? cu[1] : 0; if (c0 || c1) { const LL = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]); if (c0 + c1 > LL - 0.5) continue; const w = [0, 1, 2].map(i => (s.b[i] - s.a[i]) / LL), a9 = s.a, b9 = s.b; s.a = a9.map((v, i) => v + w[i] * c0); s.b = b9.map((v, i) => v - w[i] * c1); }
+        const r = Math.max((o.r ? o.r(s0) : s.r) / 1000, 0.004), duct = grp === 'lu', A = V(...s.a), Bq = V(...s.b);
         const L = Math.hypot(Bq[0] - A[0], Bq[1] - A[1], Bq[2] - A[2]); if (L < 1e-6) continue;
-        const T = { a: A, b: Bq, r, col, seg: duct ? 18 : 10, sys: s.sys, ax: [(Bq[0] - A[0]) / L, (Bq[1] - A[1]) / L, (Bq[2] - A[2]) / L], m0: null, m1: null, cap0: false, cap1: false, uK: null, sel: false };
+        const T = { a: A, b: Bq, r, col: o.col ? o.col(s0, col) : col, src: s0, seg: duct ? (o.real ? 26 : 18) : o.real ? 14 : 10, sys: s.sys, ax: [(Bq[0] - A[0]) / L, (Bq[1] - A[1]) / L, (Bq[2] - A[2]) / L], m0: null, m1: null, cap0: false, cap1: false, uK: null, sel: false };
         tubes.push(T);
-        [[s.a, 0], [s.b, 1]].forEach(([q, e]) => { const k = q.map(Math.round).join(',') + s.sys; (joints[k] = joints[k] || []).push({ T, e }); });
+        [[s.a, 0], [s.b, 1]].forEach(([q, e]) => { if (e ? c1 : c0) { T[e ? 'cap1' : 'cap0'] = true; return; } const k = q.map(Math.round).join(',') + s.sys; (joints[k] = joints[k] || []).push({ T, e }); });
       }
       const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dotp = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], nrmz = a => { const l = Math.hypot(...a) || 1; return a.map(q => q / l); };
       for (const k in joints) {
@@ -455,12 +465,31 @@ function View3D(canvas, host) {
         if (!through) sphere(P0, rm, big[0].T.col);
       }
       for (const T of tubes) cylM(T.a, T.b, T.r, T.col, T.seg, T.m0, T.m1, T.cap0, T.cap1, T.uK);
+      return tubes; };
+      let tubes;
+      if (!REAL) tubes = drawSet(SY.segs, {});
+      else {
+        // real parts: bare pipe in the colour of its material, insulation as a sleeve that ends at the fittings, fittings with the dimensions of the manufacturer
+        const vis = l => sysOn(m.layerOf[l.sys]) && !(m.segLayer && !lay(m.segLayer(l))) && !(l.user && !lay('h_pipe')), all = SY.lines.filter(l => !['el', 'pe'].includes(l.sys) && vis(l)), J = serviceJoints(all, m.netMat), cutP = new Map(), cutI = new Map(), famOf = l => partFam(l.sys, l.mat || m.netMat), rgb = h => hex(h);
+        for (const j of J) if (j.res.status === 'teil') j.legs.forEach((g, i) => { const k = g.seg, e = g.end ? 1 : 0; if (!cutP.has(k)) { cutP.set(k, [0, 0]); cutI.set(k, [0, 0]); } cutP.get(k)[e] = Math.max(0.01, j.res.z[i]); cutI.get(k)[e] = j.res.l[i] + 8; });
+        for (const f of SY.fits) if (f.kind === 'bend90' && f.R) for (const l of all) if (l.sys === f.sys && l.bend == null) for (const e of [0, 1]) { const p = e ? l.b : l.a; if (Math.abs(Math.hypot(p[0] - f.at[0], p[1] - f.at[1]) - f.R) < 3 && Math.abs(p[2] - f.at[2]) < 2) { const w = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1], l.b[2] - l.a[2]) || 1, q = [0, 1, 2].map(i => (l.b[i] - l.a[i]) / w * 5), rr = l.d / 2000 + 0.003; if (p[2] <= zSvc) cyl(V(p[0] - q[0], p[1] - q[1], p[2] - q[2]), V(p[0] + q[0], p[1] + q[1], p[2] + q[2]), rr, rgb(PART_FAM.duct.fcol), 26); for (const g of [1, -1]) { const e9 = [0, 1, 2].map(i => p[i] + g * q[i]); cyl(V(...e9), V(...e9.map((v, i) => v + g * q[i] * 0.05)), rr, rgb(PART_FAM.duct.fcol), 26, rr * 0.8); } } }
+        const el = SY.segs.filter(l => ['el', 'pe'].includes(l.sys)), insC = [0.34, 0.35, 0.37], ov = l => (l.user ? userCol[l.user] : null);
+        tubes = drawSet(el.concat(all), { real: true, r: l => l.d / 2, col: (l, c) => ov(l) || (famOf(l) === 'none' ? c : rgb(PART_FAM[famOf(l)].col)), cut: l => cutP.get(l) || [0, 0] });
+        const insT = lay('g_ins') ? drawSet(all.filter(l => l.ins > 0.5), { real: true, r: l => l.d / 2 + l.ins, col: l => ov(l) || insC, cut: l => cutI.get(l) || [0, 0] }) : [];
+        // coloured bands show the system, as labels on the finished installation do
+        const banded = new Set(insT.map(T => T.src)); for (const T of [...insT, ...tubes.filter(q => !banded.has(q.src))]) { if (T.src.bend != null || ['el', 'pe'].includes(T.sys)) continue; const L = Math.hypot(T.b[0] - T.a[0], T.b[1] - T.a[1], T.b[2] - T.a[2]); if (L < 0.25) continue; const n = Math.max(1, Math.round(L / 1.2)), h = Math.min(0.03, L / 8), c = hex(SC[T.sys] || '#888888'); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * L, p = [0, 1, 2].map(k => T.a[k] + T.ax[k] * (u - h)), q = [0, 1, 2].map(k => T.a[k] + T.ax[k] * (u + h)); cyl(p, q, T.r + 0.0008, c, T.seg); } }
+        for (const j of J) { if (j.at[2] > zSvc) continue; const fc = rgb(PART_FAM[j.fam].fcol), sg = j.fam === 'duct' ? 26 : 16; for (const b of jointBodies(j)) { const c = b.k === 'body' ? fc : b.k === 'ring' ? fc.map(v => v * 0.82) : j.fam === 'mepla' ? [0.72, 0.74, 0.77] : fc.map(v => Math.min(1, v * 1.06)); if (b.pts.length === 2) { cyl(V(...b.pts[0]), V(...b.pts[1]), b.r / 1000, c, sg, b.r1 / 1000); if (b.k !== 'body') for (const e of [0, 1]) { const o9 = b.pts[1 - e], p9 = b.pts[e], d9 = [0, 1, 2].map(i => p9[i] - o9[i]), l9 = Math.hypot(...d9) || 1; cyl(V(...p9), V(...p9.map((v, i) => v + d9[i] / l9 * 0.4)), b.r / 1000, c, sg, b.r / 1000 * 0.7); } continue; }
+          let kk = null; for (let i = 0; i + 1 < b.pts.length; i++) { const p = b.pts, d = (x, y) => nr([y[0] - x[0], y[1] - x[1], y[2] - x[2]]), nr = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, bis = q => { if (q <= 0 || q >= p.length - 1) return null; const u = d(p[q - 1], p[q]), w = d(p[q], p[q + 1]), n = nr([u[0] + w[0], u[1] + w[1], u[2] + w[2]]), x = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; if (!kk && Math.hypot(...x) > 1e-6) kk = nr(x); return { J: V(...p[q]), n }; }; for (let q = 1; q < p.length - 1 && !kk; q++) bis(q); cylM(V(...p[i]), V(...p[i + 1]), b.r / 1000, c, sg, bis(i), bis(i + 1), i === 0, i === p.length - 2, kk); } } }
+      }
       // fittings: press fittings and branch pieces slightly thicker, traps, roof vent, wall sleeves
+      const ballValve = (f, T) => { // ball valve with press ends: length, height and handle of the data sheet
+        const p = typeof PARTS_DATA !== 'undefined' && PARTS_DATA.find(q => q.reihe === 'globo-hp' && q.da === f.d); if (!p || !T) return; const c = V(...f.at), ax = T.ax, h = p.l / 2000, br = [0.72, 0.45, 0.3], P9 = u => ax.map((v, i) => c[i] + v * u), up = Math.abs(ax[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1], top = c.map((v, i) => v + up[i] * p.h / 1000);
+        cyl(P9(-h), P9(h), f.d / 2000 + 0.003, br, 16); cyl(P9(-h * 0.45), P9(h * 0.45), f.d / 2000 + 0.011, br, 8); cyl(c, top, 0.006, [0.7, 0.72, 0.75], 10); cyl(top, top.map((v, i) => v + ax[i] * p.griff / 1000), 0.007, [0.8, 0.12, 0.1], 10); };
       for (const f of SY.fits) {
         if (!f.at || !lay('g_fit') || (f.sys && !sysOn(m.layerOf[f.sys])) || f.at[2] > zSvc) continue;
         const r = (f.d || 20) / 2000, near = (tol) => tubes.find(T => { const p = V(...f.at), d = (q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); return (!f.sys || T.sys === f.sys) && Math.min(d(T.a), d(T.b)) < tol; });
-        if (['elbow', 'tee', 'reducer', 'ybranch', 'bend45', 'tee87', 'capvalve'].includes(f.kind)) { if (near(0.006)) sphere(V(...f.at), r * 1.14, f.sys ? hex(SC[f.sys]).map(v => v * 0.8) : steel); }
-        else if (f.kind === 'trap') sphere(V(...f.at), r * 1.6, white);
+        if (['elbow', 'tee', 'reducer', 'ybranch', 'bend45', 'tee87', 'capvalve'].includes(f.kind)) { if (REAL && f.kind !== 'capvalve') continue; if (REAL && f.kind === 'capvalve') { ballValve(f, near(0.05)); continue; } if (near(0.006)) sphere(V(...f.at), r * 1.14, f.sys ? hex(SC[f.sys]).map(v => v * 0.8) : steel); }
+        else if (f.kind === 'trap') { if (!REAL) sphere(V(...f.at), r * 1.6, white); }
         else if (f.kind === 'roofvent') { cyl(V(...f.at), V(f.at[0], f.at[1], f.at[2] + 250), r * 1.1, [0.35, 0.35, 0.38], 12); disc([f.at[0], f.at[1]], (f.d || 110) * 0.8, f.at[2] + 250, [0.3, 0.3, 0.32], true); }
         else if (f.kind === 'sleeve') { const T = near(0.05); if (T) { const c = V(...f.at), h = 0.06; cyl([c[0] - T.ax[0] * h, c[1] - T.ax[1] * h, c[2] - T.ax[2] * h], [c[0] + T.ax[0] * h, c[1] + T.ax[1] * h, c[2] + T.ax[2] * h], T.r * 1.35, [0.55, 0.55, 0.55], 16); } }
         else if (f.kind === 'hblock') continue;

@@ -651,7 +651,7 @@ const LAYERS = [
   ['bs', '#d93b30', ['b_route', 'b_rwm', 'b_rwmc', 'b_fw']],
   ['ex', '#a0643c', ['x_heat', 'x_rad', 'x_vent', 'x_dev', 'x_water', 'x_waste', 'x_ground', 'x_um']],
   ['site', '#6e8b3d', ['s_plot', 's_sewer', 's_util']],
-  ['gen', '#7d8590', ['g_fit', 'g_sup', 'g_text']],
+  ['gen', '#7d8590', ['g_fit', 'g_ins', 'g_sup', 'g_text']],
 ];
 const LGROUP = {}; for (const [g, , subs] of LAYERS) for (const k of subs) LGROUP[k] = g;
 const LAYER_OFF = new Set(['b_rwmc', 'x_ground']); // sub-layers that start switched off (monitored areas of the detectors)
@@ -3792,7 +3792,7 @@ function setView(m) {
       model: () => ({ P, RES, COL, sel, index: RES && RES.ok ? RES.index : null, walls: opts.walls, BG, floorId,
         F: simFrame(), act: activeSegsOf(simFrame()), tempColor, windowSpots, wallSegs, simRooms: SIM ? SIM.rooms : [],
         WL, openingsOf, openingBox, matColor, xray: !!opts.xray, showRoof: !!opts.roof,
-        arch: arch(), arSee, arSel: arSelSet(), arOpens: arch() ? arch().openings.map((o, i) => archOpen(i)) : [], arOpenV: arOpenV + exPhase(), exMesh, exSee, exHid: exPhase() === 'b' ? exHid() : null, exShut: exPhase() === 'b' ? exShut() : null, exPhase: exPhase(), sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
+        arch: arch(), arSee, arSel: arSelSet(), arOpens: arch() ? arch().openings.map((o, i) => archOpen(i)) : [], arOpenV: arOpenV + exPhase(), exMesh, exSee, exHid: exPhase() === 'b' ? exHid() : null, exShut: exPhase() === 'b' ? exShut() : null, exPhase: exPhase(), sys: SYS, layers: opts.layers, SYSCOL, layerOf: LAYER_OF, FIXTURES, tga: !!opts.tga, real: opts.real !== false, netMat: netMat(), lay: layerOn, segLayer, eqLayer, FS, siteOn: !!P.building.rooms.length,
         warnSegs: new Set(CLR.flatMap(c => [c.a, c.b])), colorOf: r => (opts.color === 'vel' && r ? velColor(r.v / P.criteria.v_max).match(/\d+/g).map(v => v / 255) : null) }),
       visible: () => viewMode !== '2d',
       pick: s => { if (!s && arch() && !arch().els.length) toast(t('ar_old'), 7000); select(s); },
@@ -3806,7 +3806,10 @@ function setView(m) {
   requestAnimationFrame(() => { resize(); if (V3) V3.render(); });
 }
 $$('#viewSw button[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
-function update3Dtools() { $('#roofBtn').classList.toggle('on', !!opts.roof); $('#xrayBtn').classList.toggle('on', !!opts.xray); $('#tgaBtn').classList.toggle('on', !!opts.tga); }
+/** material of most pipes of the heating net: decides which fittings are installed */
+function netMat() { const c = {}; for (const s of Object.values(P.segs)) c[s.material] = (c[s.material] || 0) + 1; return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || 'copper'; }
+function update3Dtools() { $('#realBtn').classList.toggle('on', opts.real !== false); $('#roofBtn').classList.toggle('on', !!opts.roof); $('#xrayBtn').classList.toggle('on', !!opts.xray); $('#tgaBtn').classList.toggle('on', !!opts.tga); }
+$('#realBtn').onclick = () => { opts.real = opts.real === false; LS.set('otga_opts', JSON.stringify(opts)); update3Dtools(); if (V3) V3.invalidate(); };
 $('#tgaBtn').onclick = () => { opts.tga = !opts.tga; LS.set('otga_opts', JSON.stringify(opts)); update3Dtools(); if (V3) V3.invalidate(); };
 // names of fixtures and plant next to the objects in the 3D view
 /** compass in the 3D window: turns with the camera */

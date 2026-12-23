@@ -1,3 +1,4 @@
+if (typeof module !== 'undefined' && typeof chooseRad === 'undefined') Object.assign(globalThis, require('./parts.js'));
 // ===================================================================
 // OpenTGA building services generated from the building model
 //
@@ -324,6 +325,39 @@ function routeTree(G, root, targets, opt) {
   return { nodes, failed };
 }
 // a single path from A to B
+// Short jogs of the grid (a fixture stands 10 mm beside the grid line): two elbows cannot be fitted into 10 mm. The run beyond the jog is
+// shifted until it lines up. ok(a, b) says whether a shifted piece may lie there. Nodes with a reference and the root stay where they are.
+function straighten(nodes, J, ok) {
+  const dead = new Set(), par = i => nodes[i].parent, eAxis = (i, j) => (Math.abs(nodes[i].y - nodes[j].y) < 0.5 ? 'x' : Math.abs(nodes[i].x - nodes[j].x) < 0.5 ? 'y' : null), fixed = i => i === 0 || !!nodes[i].ref;
+  for (let pass = 0, again = true; again && pass < 200; pass++) {
+    again = false; const nb = nodes.map(() => []); nodes.forEach((q, i) => { if (!dead.has(i) && q.parent >= 0) { nb[i].push(q.parent); nb[q.parent].push(i); } });
+    for (let i = 1; i < nodes.length && !again; i++) {
+      if (dead.has(i)) continue; const p = par(i), ax = eAxis(i, p), e = Math.hypot(nodes[i].x - nodes[p].x, nodes[i].y - nodes[p].y); if (!ax || e > J || e < 0.5) continue; const run = ax === 'x' ? 'y' : 'x';
+      if (![i, p].every(k => nb[k].some(q => (q !== i && q !== p) && eAxis(k, q) === run) || fixed(k))) continue; // the line goes on in the same direction: no jog
+      for (const [mv, to] of [[p, i], [i, p]]) { // move the run at `mv` so that it meets `to`
+        const set = new Set([mv]), st = [mv]; while (st.length) { const k = st.pop(); for (const q of nb[k]) if (!set.has(q) && q !== to && eAxis(k, q) === run) { set.add(q); st.push(q); } } if ([...set].some(fixed)) continue;
+        const d = nodes[to][ax] - nodes[mv][ax], old = [...set].map(k => nodes[k][ax]), E = [], join = []; let good = true;
+        for (const k of set) for (const q of nb[k]) if (!set.has(q) && !(k === mv && q === to)) { const L0 = nodes[q][ax] - nodes[k][ax], L1 = L0 - d; if (Math.abs(L1) < 0.5) { if (eAxis(k, q) !== ax || fixed(k)) good = false; else join.push([k, q]); } else if (L0 * L1 <= 0 || (Math.abs(L1) < J && Math.abs(L1) < Math.abs(L0))) good = false; }
+        if (!good) continue; for (const k of set) { nodes[k][ax] += d; } for (const k of set) for (const q of nb[k]) if (!(k === mv && q === to) && !join.some(([a, b]) => a === k && b === q)) E.push([k, q]);
+        const was = k => (set.has(k) ? { ...nodes[k], [ax]: nodes[k][ax] - d } : nodes[k]); if (!E.every(([a, b]) => ok(nodes[a], nodes[b], was(a), was(b)))) { [...set].forEach((k, n) => { nodes[k][ax] = old[n]; }); continue; }
+        for (const [k, q] of [[mv, to], ...join]) { // k now lies on q: one node, the fixed one stays
+          if (dead.has(k) || dead.has(q)) continue; if (par(k) === q) { nodes.forEach((w, v) => { if (!dead.has(v) && v !== k && w.parent === k) w.parent = q; }); dead.add(k); }
+          else if (par(q) === k) { const up = par(k); nodes.forEach((w, v) => { if (!dead.has(v) && v !== q && w.parent === k) w.parent = q; }); nodes[q].parent = up; dead.add(k); }
+        }
+        again = true; break;
+      }
+    }
+  }
+  if (!dead.size) return nodes; const map = [], out = []; nodes.forEach((q, i) => { if (!dead.has(i)) { map[i] = out.length; out.push(q); } }); out.forEach(q => { if (q.parent >= 0) q.parent = map[q.parent]; }); return out;
+}
+// A node that lies on another edge of its own neighbour (the line would run back over itself) is put into that edge.
+function untangle(nodes) {
+  for (let n = 0, again = true; again && n < 100; n++) { again = false;
+    for (let i = 1; i < nodes.length && !again; i++) { const p = nodes[i].parent, L = nodes[i], P = nodes[p], a = [L.x - P.x, L.y - P.y], la = Math.hypot(...a); if (la < 0.5) continue;
+      for (let q = 0; q < nodes.length; q++) { if (q === i || q === p || !(nodes[q].parent === p || P.parent === q)) continue; const b = [nodes[q].x - P.x, nodes[q].y - P.y], lb = Math.hypot(...b); if (lb < 0.5 || (a[0] * b[0] + a[1] * b[1]) / la / lb < 0.99999 || la > lb + 0.5) continue;
+        if (la > lb - 0.5) continue; if (nodes[q].parent === p) nodes[q].parent = i; else { L.parent = q; P.parent = i; } again = true; break; } } }
+  return nodes;
+}
 function routePath(G, A, Bp, opt) {
   const saved = [];
   if (opt.block && opt.clearAround) for (const T of [A, Bp]) { const rad = opt.clearAround; for (let j = G.cj(T.y - rad); j <= G.cj(T.y + rad); j++) for (let i = G.ci(T.x - rad); i <= G.ci(T.x + rad); i++) { const c = j * G.nx + i; if (Math.hypot(G.cx(c) - T.x, G.cy(c) - T.y) <= rad) { saved.push([c, opt.block[c]]); opt.block[c] = 0; } } }
@@ -364,9 +398,10 @@ function emitTree(nodes, zOf, mode, sizeOf, keepOut) {
       const c = kids[i][0], [ux, uy, L1] = dir(XY(c), at);
       if (ux * vx + uy * vy > 0.999) { if (sizeOf(c).label !== sz.label) fits.push({ kind: 'reducer', at: [at[0], at[1], zOf(i)], d: sz.d }); continue; }
       if (mode === 'duct') {
-        const R = Math.min(Math.max(sz.d, 100), 0.45 * L1, 0.45 * L2), tin = [at[0] - ux * R, at[1] - uy * R], tout = [at[0] + vx * R, at[1] + vy * R], pts = [];
-        for (const t of [0.25, 0.5, 0.75]) pts.push([(1 - t) * (1 - t) * tin[0] + 2 * t * (1 - t) * at[0] + t * t * tout[0], (1 - t) * (1 - t) * tin[1] + 2 * t * (1 - t) * at[1] + t * t * tout[1]]);
-        corner.set(i, { tin, tout, pts, child: c }); fits.push({ kind: 'bend90', at: [at[0], at[1], zOf(i)], d: sz.d });
+        // pressed bend with r = d: the arc touches both lines at the distance T from the corner
+        const w = Math.acos(Math.max(-1, Math.min(1, ux * vx + uy * vy))), T = Math.min(Math.max(sz.d, 100) * Math.tan(w / 2), 0.45 * L1, 0.45 * L2), R = T / Math.tan(w / 2), tin = [at[0] - ux * T, at[1] - uy * T], tout = [at[0] + vx * T, at[1] + vy * T], pts = [];
+        const sg = ux * vy - uy * vx > 0 ? 1 : -1, cx = tin[0] - sg * uy * R, cy = tin[1] + sg * ux * R, a0 = Math.atan2(tin[1] - cy, tin[0] - cx), NB = Math.max(4, Math.round(w / Math.PI * 16)); for (let k2 = 1; k2 < NB; k2++) { const a2 = a0 + sg * w * k2 / NB; pts.push([cx + R * Math.cos(a2), cy + R * Math.sin(a2)]); }
+        corner.set(i, { tin, tout, pts, child: c }); fits.push({ kind: 'bend90', at: [at[0], at[1], zOf(i)], d: sz.d, R, w: w * 180 / Math.PI });
       } else if (mode === 'drain') {
         const ch = Math.min(Math.max(150, sz.d * 1.6), 0.45 * L1, 0.45 * L2);
         corner.set(i, { tin: [at[0] - ux * ch, at[1] - uy * ch], tout: [at[0] + vx * ch, at[1] + vy * ch], pts: [], child: c });
@@ -386,7 +421,7 @@ function emitTree(nodes, zOf, mode, sizeOf, keepOut) {
     }
   }
   const segs = [];
-  const push = (a, b, i) => { if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.5) segs.push({ a, b, edge: i }); };
+  const push = (a, b, i, bend) => { if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.5) segs.push(bend == null ? { a, b, edge: i } : { a, b, edge: i, bend }); };
   for (let i = 0; i < n; i++) {
     const p = nodes[i].parent; if (p < 0) continue;
     const s2 = corner.has(i) ? corner.get(i).tout : XY(i);
@@ -404,7 +439,7 @@ function emitTree(nodes, zOf, mode, sizeOf, keepOut) {
       const c = cn.child;
       for (let k = 1; k < pts.length; k++) {
         const za = k === 1 ? zOn(pts[0], c) : zOf(i), zb = k === pts.length - 1 ? zOn(pts[k], i) : zOf(i);
-        push([pts[k - 1][0], pts[k - 1][1], za], [pts[k][0], pts[k][1], zb], i);
+        push([pts[k - 1][0], pts[k - 1][1], za], [pts[k][0], pts[k][1], zb], i, mode === 'duct' ? i : undefined);
       }
     }
   }
@@ -559,7 +594,7 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
   const bb = B.rooms.reduce((q, r) => [Math.min(q[0], r.x0), Math.min(q[1], r.y0), Math.max(q[2], r.x1), Math.max(q[3], r.y1)], [Infinity, Infinity, -Infinity, -Infinity]);
   const outward = p => { const d = [[p.y - bb[1], [0, -1]], [bb[3] - p.y, [0, 1]], [p.x - bb[0], [-1, 0]], [bb[2] - p.x, [1, 0]]].sort((a, b) => a[0] - b[0]); return d[0][1]; };
   const box = (kind, x0, y0, z0, x1, y1, z1, extra) => { const b = Object.assign({ kind, box: [x0, y0, z0, x1, y1, z1] }, extra || {}); boxes.push(b); return b; };
-  const mlcp = catalogSizes('mlcp');
+  const mlcp = catalogSizes('mepla'); // drinking water: Geberit Mepla, dimensions of the manufacturer
   const sizeW = q => { for (const z of mlcp) { if (z.d_inner < 12) continue; if (q / 1000 / (Math.PI * (z.d_inner / 1000) ** 2 / 4) <= 2.0) return z; } return mlcp[mlcp.length - 1]; };
   const fxW = fixtures.filter(f => FIXTURES[f.type].c > 0 || FIXTURES[f.type].h > 0);
   const upperFx = fixtures.filter(f => fxSt(f) !== s0), anyHot = fixtures.some(f => FIXTURES[f.type].h > 0);
@@ -581,24 +616,35 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
   for (const n of Object.values(P.nodes)) {
     if (n.kind !== 'terminal') continue;
     const st = nodeSt(n.z || 0), r = B.rooms.find(q => q.floor === st.f.id && n.x >= q.x0 - 1 && n.x <= q.x1 + 1 && n.y >= q.y0 - 1 && n.y <= q.y1 + 1);
-    const len = Math.round(Math.max(400, Math.min(1800, (n.demand_w || 1000) / 1600 * 1000)) / 100) * 100;
+    const lenOld = Math.round(Math.max(400, Math.min(1800, (n.demand_w || 1000) / 1600 * 1000)) / 100) * 100;
     let side = 'S';
     if (r) side = [['S', n.y - r.y0], ['N', r.y1 - n.y], ['W', n.x - r.x0], ['E', r.x1 - n.x]].sort((a, b) => a[1] - b[1])[0][0];
     const horiz = side === 'S' || side === 'N', inw = side === 'S' || side === 'W' ? 1 : -1;
     const wall = r ? (side === 'S' ? r.y0 : side === 'N' ? r.y1 : side === 'W' ? r.x0 : r.x1) : (horiz ? n.y : n.x);
     const nA = horiz ? n.x : n.y, nN = horiz ? n.y : n.x;
-    let c = nA;
-    if (r) { const lo = (horiz ? r.x0 : r.y0) + len / 2 + 150, hi = (horiz ? r.x1 : r.y1) - len / 2 - 150; c = lo > hi ? ((horiz ? r.x0 + r.x1 : r.y0 + r.y1) / 2) : Math.max(lo, Math.min(hi, c)); }
-    const z0 = st.E + 150, back = wall + inw * 40, front = wall + inw * 140, zIn = (n.z || 0) < st.E ? n.z : st.slab + 20;
-    const P2 = (a, q, z) => (horiz ? [a, q, z] : [q, a, z]);
-    const b = horiz ? [c - len / 2, Math.min(back, front), z0, c + len / 2, Math.max(back, front), z0 + 600] : [Math.min(back, front), c - len / 2, z0, Math.max(back, front), c + len / 2, z0 + 600];
-    const end = nA >= c ? 1 : -1, outer = c + end * (len / 2 - 40), inner = outer - end * 50, slot = wall - inw * 25, mid = wall + inw * 90;
+    // radiator from the manufacturer's table: type and length cover the demand at the temperatures of the system
+    const tI = r && Number.isFinite(r.ti) ? r.ti : 20, room_ = r ? (horiz ? r.x1 - r.x0 : r.y1 - r.y0) - 300 : 1800, radOpt = { tV: P.supply_temp_c, tR: P.return_temp_c, tI, hMax: n.rad_h || 600, typ: n.rad_typ || null }, big = Math.max(400, Math.min(room_, 2600));
+    // as long as the window above it (1200 mm without a window), a deeper type before a longer one; longer only when no type is enough
+    const win = r && G0 && typeof openingsOf === 'function' ? openingsOf(B, G0, r).find(o => o.kind === 'window' && o.side === side && Math.abs(o.c - (horiz ? n.x : n.y)) < o.w / 2 + 400) : null, fit = Math.max(600, Math.min(big, win ? win.w : 1200));
+    let RC = typeof chooseRad === 'function' ? chooseRad(n.demand_w || 0, { ...radOpt, lMax: Math.min(big, fit) }) : null; if (RC && !RC.ok) RC = chooseRad(n.demand_w || 0, { ...radOpt, lMax: big });
+    const len = RC ? RC.len : lenOld, dep = RC ? RC.part.tiefe : 100, hgt = RC ? RC.part.hoehe : 600;
+    const z0 = st.E + 150, back = wall + inw * 40, front = back + inw * dep, zIn = (n.z || 0) < st.E ? n.z : st.slab + 20;
+    const P2 = (a, q, z) => (horiz ? [a, q, z] : [q, a, z]), nRA = nA + (horiz ? RLO[0] : RLO[1]), lo = r ? (horiz ? r.x0 : r.y0) + len / 2 + 150 : -Infinity, hi = r ? (horiz ? r.x1 : r.y1) - len / 2 - 150 : Infinity;
+    let c = nA; if (r) c = lo > hi ? ((horiz ? r.x0 + r.x1 : r.y0 + r.y1) / 2) : Math.max(lo, Math.min(hi, c));
+    const slot = wall - inw * 25, mid = back + inw * dep / 2, dV = Math.abs(nN - wall), dR = Math.abs((horiz ? n.y + RLO[1] : n.x + RLO[0]) - wall);
     // the line that arrives farther from the wall takes the outer valve connection, so the two never cross
-    const dV = Math.abs(nN - wall), dR = Math.abs((horiz ? n.y + RLO[1] : n.x + RLO[0]) - wall), aV = dR > dV ? inner : outer, aR = dR > dV ? outer : inner;
-    const rd = { id: n.id, room: r ? r.id : null, floor: st.f.id, side, horiz, inw, wall, c, len, z0, b, aV, aR, end };
+    let end = nA >= c ? 1 : -1; const valve = (c2, e2) => { const outer = c2 + e2 * (len / 2 - 40), inner = outer - e2 * 50; return dR > dV ? [inner, outer] : [outer, inner]; };
+    { // hang it so that every piece in the floor is either straight or long enough for two elbows
+      const J = 80, bad = (c2, e2) => { const [v, w] = valve(c2, e2); return [Math.abs(v - nA), Math.abs(w - nRA)].reduce((q, d) => q + (d > 0.5 && d < J ? 1 : 0), 0); }; let best = [bad(c, end), 0, c, end];
+      for (let d = 0; best[0] && d <= 400; d += 5) for (const sg of [1, -1]) for (const e2 of [end, -end]) { const c2 = c + sg * d; if (c2 < Math.min(lo, c) || c2 > Math.max(hi, c)) continue; for (const c3 of [c2, c2 + nA - valve(c2, e2)[0]]) { if (Math.abs(c3 - c) > 400 || c3 < Math.min(lo, c) || c3 > Math.max(hi, c)) continue; const q = bad(c3, e2); if (q < best[0]) best = [q, d, c3, e2]; } }
+      c = best[2]; end = best[3];
+    }
+    const [aV, aR] = valve(c, end), b = horiz ? [c - len / 2, Math.min(back, front), z0, c + len / 2, Math.max(back, front), z0 + hgt] : [Math.min(back, front), c - len / 2, z0, Math.max(back, front), c + len / 2, z0 + hgt];
+    const rd = { id: n.id, room: r ? r.id : null, floor: st.f.id, side, horiz, inw, wall, c, len, dep, hgt, z0, b, aV, aR, end, part: RC ? RC.part : null, q: RC ? RC.q : null, cover: RC ? RC.cover : null, ok: RC ? RC.ok : true, need: n.demand_w || 0, tI };
+    if (RC && !RC.ok) issue('iss_rad_small', [n.name || n.id, Math.round(RC.q), Math.round(n.demand_w || 0)], [n.x, n.y, z0]);
     out.rads.push(rd);
     box('rad', ...b, { id: n.id });
-    out.equip.push({ kind: 'rad', x: (b[0] + b[3]) / 2, y: (b[1] + b[4]) / 2, z: z0, floor: st.f.id, w: b[3] - b[0], d: b[4] - b[1], h: 600, shape: 'box', label: n.name || n.id, col: '#c9c9c4', noClash: true, node: n.id, room: rd.room });
+    out.equip.push({ kind: 'rad', x: (b[0] + b[3]) / 2, y: (b[1] + b[4]) / 2, z: z0, floor: st.f.id, w: b[3] - b[0], d: b[4] - b[1], h: hgt, shape: 'box', label: n.name || n.id, col: '#c9c9c4', noClash: true, node: n.id, room: rd.room });
     if ((n.z || 0) < st.E) {
       // in the floor build-up: from the node at right angles to the slot in the wall
       const legs = (sys, start, a, tag) => {
@@ -621,8 +667,8 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
   const stubs = [];
   for (const f of fixtures) {
     const F = FIXTURES[f.type], st = fxSt(f), c = fxConn(f);
-    if (F.c > 0) stubs.push(add('pwc', [c.c.x, c.c.y, zFloor(st)], [c.c.x, c.c.y, st.E + F.zc], 16, 4, { tree: 'stub', stub: true, fx: f.id, label: '16x2' }));
-    if (F.h > 0) stubs.push(add('pwh', [c.h.x, c.h.y, zFloor(st)], [c.h.x, c.h.y, st.E + F.zh], 16, 4, { tree: 'stub', stub: true, fx: f.id, label: '16x2' }));
+    if (F.c > 0) stubs.push(add('pwc', [c.c.x, c.c.y, zFloor(st)], [c.c.x, c.c.y, st.E + F.zc], 16, 4, { tree: 'stub', stub: true, fx: f.id, label: '16x2.25' }));
+    if (F.h > 0) stubs.push(add('pwh', [c.h.x, c.h.y, zFloor(st)], [c.h.x, c.h.y, st.E + F.zh], 16, 4, { tree: 'stub', stub: true, fx: f.id, label: '16x2.25' }));
   }
   // pre-walls along the wall behind fixtures that need one; one continuous pre-wall per wall
   const pwGroups = new Map();
@@ -722,7 +768,10 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
     // openings for stairs: no floor build-up on the floor above, no ceiling zone on the floor below
     const nxt = ST[ST.indexOf(st) + 1], vz = (z <= st.E ? VOIDS[st.f.id] || [] : []).concat(nxt && z >= st.E + 1800 ? VOIDS[nxt.f.id] || [] : []);
     for (const v of vz) { const m = rr + 40; for (let j = G.cj(v[1] - m); j <= G.cj(v[3] + m); j++) for (let i = G.ci(v[0] - m); i <= G.ci(v[2] + m); i++) opt.block[j * G.nx + i] |= 1; }
-    return kind === 'path' ? routePath(G, root, targets, opt) : routeTree(G, root, targets, opt);
+    if (kind === 'path') return routePath(G, root, targets, opt);
+    const res = routeTree(G, root, targets, opt), near = obst.filter(o => !o.cable);
+    res.nodes = straighten(res.nodes, opt.jog ?? 100, (a, b, a0, b0) => { // a crossing that was there before stays one (it is bridged later); no new conflict may arise
+      const P = q => [q.x, q.y, z], p = P(a), q = P(b), p0 = P(a0), q0 = P(b0); return near.every(o => { const need = rr + o.r + (o.sys === opt.sys ? 1 : o.clr ?? CLR), d = segSegClosest(p, q, o.a, o.b).d; return d >= need || (o.sys === opt.sys && d < 1.5) || (rr < 30 && segSegClosest(p0, q0, o.a, o.b).d < need); }); }); untangle(res.nodes); return res;
   };
   const failedAll = [];
   // stair openings in the slab above a storey (its ceiling zone has no room for ducts there)
@@ -752,10 +801,15 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
   const distTo = (nodes) => { const dd = nodes.map(() => 0); nodes.forEach((n, i) => { let d = 0; for (let j = i, c = 0; nodes[j].parent >= 0 && c < 10000; j = nodes[j].parent, c++) d += Math.hypot(nodes[j].x - nodes[nodes[j].parent].x, nodes[j].y - nodes[nodes[j].parent].y); dd[i] = d; }); return dd; };
   const slope = 0.02;
   let drain = null;
-  const stubDrain = (f, zLine, st) => { // outlet into the pre-wall, then down to the collector
+  // a point of a line becomes the end of two pieces, so that a branch can sit there
+  const splitAt = (sys, p) => { for (const l of lines) { if (l.sys !== sys || l.user) continue; const L = segLen3(l), t = [0, 1, 2].reduce((q, i) => q + (p[i] - l.a[i]) * (l.b[i] - l.a[i]), 0) / L; if (t < 1 || t > L - 1) continue; const c = lerp(l.a, l.b, t / L); if (Math.hypot(c[0] - p[0], c[1] - p[1], c[2] - p[2]) > 3) continue; const n = { ...l, a: c }; l.b = [...c]; lines.push(n); return c; } return null; };
+  const stubDrain = (f, zLine, st, down) => { // outlet into the pre-wall, then down to the collector
     const F = FIXTURES[f.type], c = fxConn(f), od = DRAIN_OD[F.dn] || 50, top = st.E + F.zw, tr = 'dstub_' + f.id;
     if (!F.drain) add('ww', [c.outlet.x, c.outlet.y, top], [c.d.x, c.d.y, top], od, 0, { tree: tr, label: `DN ${F.dn}`, fx: f.id });
-    add('ww', [c.d.x, c.d.y, top], [c.d.x, c.d.y, zLine], od, 0, { tree: tr, stub: true, label: `DN ${F.dn}`, fx: f.id });
+    let foot = zLine; if (down && typeof PARTS_DATA !== 'undefined') { // line passes below: branch 45° against the flow and bend 45° (no 87° branch in a lying drain)
+      const A = PARTS_DATA.find(p => p.typ === 'Abzweig' && p.winkel === 45 && p.da === down.d && p.da2 >= od), B2 = A && PART_BY.get('ht-bogen45-' + A.da2), R2 = A && A.da2 > od ? PARTS_DATA.find(p => p.typ === 'Reduzierung' && p.reihe === 'ht' && p.da === A.da2 && p.da2 === od) : null, h = A && B2 ? Math.ceil((A.z2 + B2.z1) / Math.SQRT2 + 5) : 0;
+      if (h && h < down.L - 60 && zLine + h + 150 < top) { const J = splitAt('ww', [c.d.x + down.u[0] * h, c.d.y + down.u[1] * h, zLine - down.s * h]); if (J) { foot = zLine + h; const dA = A.da2; let zv = foot; if (R2) { zv = foot + B2.z1 + PART_BY.get('ht-' + dA).muffe_t + 20; add('ww', [c.d.x, c.d.y, zv], [c.d.x, c.d.y, foot], dA, 0, { tree: tr, stub: true, label: `DN ${dA}`, fx: f.id }); } add('ww', [c.d.x, c.d.y, foot], J, dA, 0, { tree: tr, stub: true, label: `DN ${dA === 110 ? 100 : dA}`, fx: f.id, under: true }); foot = zv; } } }
+    add('ww', [c.d.x, c.d.y, top], [c.d.x, c.d.y, foot], od, 0, { tree: tr, stub: true, label: `DN ${F.dn}`, fx: f.id });
     out.fits.push({ kind: 'trap', at: [c.d.x, c.d.y, top], d: od, sys: 'ww' });
   };
   if (fixtures.length) {
@@ -763,7 +817,7 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
     const tg = fx0.map(f => { const c = fxConn(f); return { x: c.d.x, y: c.d.y, ref: { f } }; });
     if (upLoad) tg.push({ x: stP.x, y: stP.y, ref: { stack: true } });
     const zR = zUnder - 300, ghost = fx0.map(f => { const c = fxConn(f); return { sys: 'ww', a: [c.d.x, c.d.y, zUnder - 900], b: [c.d.x, c.d.y, s0.E + FIXTURES[f.type].zw], r: (DRAIN_OD[FIXTURES[f.type].dn] || 50) / 2 }; });
-    const res = route(s0, 'tree', { x: E.exit.x, y: E.exit.y }, tg, 80, zR, { sys: 'ww', walls: 'free', margin: 0, bend: 8, exclude: l => !(l.sys === 'pwc' && l.conn), extra: ghost, clearAround: 80 + 55 + CLR + 50 });
+    const res = route(s0, 'tree', { x: E.exit.x, y: E.exit.y }, tg, 80, zR, { sys: 'ww', walls: 'free', margin: 0, bend: 8, jog: 120, exclude: l => !(l.sys === 'pwc' && l.conn), extra: ghost, clearAround: 80 + 55 + CLR + 50 });
     const nodes = res.nodes; failedAll.push(...res.failed);
     const dist = distTo(nodes), maxD = Math.max(...dist), zFar = zUnder - 100 - 55;
     const zOf = i => zFar - slope * (maxD - dist[i]);
@@ -784,7 +838,7 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
       } else stack.a = [nodes[si].x, nodes[si].y, zN];
       out.fits.push({ kind: 'bend45', at: [nodes[si].x, nodes[si].y, zN], d: 110, n: 2, sys: 'ww' }, { kind: 'clean', at: [nodes[si].x, nodes[si].y, s0.E + 500], d: 110, sys: 'ww' });
     } else if (stack) stack.a = [stP.x, stP.y, zFar];
-    nodes.forEach((n, i) => { if (n.ref && n.ref.f) stubDrain(n.ref.f, zOf(i), s0); });
+    nodes.forEach((n, i) => { if (!(n.ref && n.ref.f)) return; const p = nodes[n.parent], L1 = Math.hypot(p.x - n.x, p.y - n.y) || 1, dx = (p.x - n.x) / L1, dy = (p.y - n.y) / L1; let L = L1; for (let k = n.parent; nodes[k].parent >= 0; k = nodes[k].parent) { const q = nodes[nodes[k].parent], l = Math.hypot(q.x - nodes[k].x, q.y - nodes[k].y) || 1; if (((q.x - nodes[k].x) * dx + (q.y - nodes[k].y) * dy) / l < 0.9999) break; L += l; } stubDrain(n.ref.f, zOf(i), s0, nodes.some(q => q.parent === i) ? { u: [dx, dy], L, d: DRAIN_OD[dnE[i]], s: slope } : null); });
     // out through the foundation (sleeve) to the inspection chamber at the property line and the public sewer (site plan)
     const nrm = outward({ x: E.exit.x, y: E.exit.y }), z0 = zOf(0), P0 = [E.exit.x, E.exit.y, z0];
     const qOut = wasteFlow(fixtures.reduce((a, f) => a + FIXTURES[f.type].du, 0), Math.max(...fixtures.map(f => FIXTURES[f.type].du)));
@@ -927,7 +981,7 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
         const onJoin = l => st === stF && l.sys === 'pwh' && segSegClosest([endP.x, endP.y, zFloor(st)], [endP.x, endP.y, zFloor(st)], l.a, l.b).d < 2;
         const obst = lines.filter(l => !isVert(l) && l.tree !== tr && !onJoin(l) && Math.abs((l.a[2] + l.b[2]) / 2 - zFloor(st)) < 200);
         const br = bridgeSegs(segs, obst, +1, zTopLayer(st), 2);
-        br.segs.forEach((s, i) => { add('pwhc', s.a, s.b, 16, 6, { tree: tr, label: '16x2', hop: s.hop, floorLayer: true, joinAny: i >= br.segs.length - 2 && st === stF }); Lc += segLen3(s) / 1000; });
+        br.segs.forEach((s, i) => { add('pwhc', s.a, s.b, 16, 6, { tree: tr, label: '16x2.25', hop: s.hop, floorLayer: true, joinAny: i >= br.segs.length - 2 && st === stF }); Lc += segLen3(s) / 1000; });
         out.fits.push(...br.fits); out.probs.push(...br.probs);
         for (let k = 1; k < res.pts.length - 1; k++) out.fits.push({ kind: 'elbow', at: [res.pts[k].x, res.pts[k].y, zFloor(st)], d: 16, sys: 'pwhc' });
       }
@@ -941,8 +995,8 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
       add('pwc', [storeCold.x, storeCold.y, s0.E + 250], [E.store.x - 300, storeCold.y, s0.E + 250], 26, 9, { tree: 'store_c', label: '26x3' });
       add('pwh', [storeHot.x, storeHot.y, zFloor(s0)], [storeHot.x, storeHot.y, s0.E + 1350], 26, 20, { tree: 'store_h', stub: true, label: '26x3' });
       add('pwh', [storeHot.x, storeHot.y, s0.E + 1350], [E.store.x + 300, storeHot.y, s0.E + 1350], 26, 20, { tree: 'store_h', label: '26x3' });
-      add('pwhc', [storeCirc.x, storeCirc.y, zFloor(s0)], [storeCirc.x, storeCirc.y, s0.E + 800], 16, 20, { tree: 'store_hc', stub: true, label: '16x2' });
-      add('pwhc', [storeCirc.x, storeCirc.y, s0.E + 800], [E.store.x + 300, storeCirc.y, s0.E + 800], 16, 20, { tree: 'store_hc', label: '16x2' });
+      add('pwhc', [storeCirc.x, storeCirc.y, zFloor(s0)], [storeCirc.x, storeCirc.y, s0.E + 800], 16, 20, { tree: 'store_hc', stub: true, label: '16x2.25' });
+      add('pwhc', [storeCirc.x, storeCirc.y, s0.E + 800], [E.store.x + 300, storeCirc.y, s0.E + 800], 16, 20, { tree: 'store_hc', label: '16x2.25' });
     }
     out.marks.push({ k: 'shaft', x: E.shaft.x, y: E.shaft.y, all: true });
   }
@@ -1036,7 +1090,7 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
         if (!tg.length) continue;
         const root = st === s0 ? (starter[k] || { x: E.unit.x + uS[UK.indexOf(k)][0], y: E.unit.y + uS[UK.indexOf(k)][1] }) : ductRiser[k] && ductRiser[k].p;
         if (!root) continue;
-        const rt = route(st, 'tree', root, tg, rr, z, { sys: k, regions: svc, margin: rr + 70, bend: 6, crossPen: 12, exclude: l => (l.sys === k && (l.stub || l.riser)) || (l.tree && l.tree.startsWith('unit_' + k)) });
+        const rt = route(st, 'tree', root, tg, rr, z, { sys: k, jog: 60, regions: svc, margin: rr + 70, bend: 6, crossPen: 12, exclude: l => (l.sys === k && (l.stub || l.riser)) || (l.tree && l.tree.startsWith('unit_' + k)) });
         failedAll.push(...rt.failed.map(f => ({ ...f, vent: k })));
         const nodes = rt.nodes, acc = accumulate(nodes, ref => ({ q: ref.q || 0 }));
         const dn = nodes.map((n, i) => (acc[i] ? Math.min(dnMax, sizeD(acc[i].q)) : DUCT_DN[0]));
@@ -1047,7 +1101,7 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
           const br = bridgeSegs(segs, lines.filter(l => l.sys === 'zul' && !isVert(l)), -1, null, clearFor('abl', 'zul'));
           segs = br.segs; out.fits.push(...br.fits.map(f => ({ ...f, sys: k })));
         }
-        segs.forEach(s => add(k, s.a, s.b, dn[s.edge], 0, { tree: tr, label: 'DN ' + dn[s.edge], q: acc[s.edge] ? acc[s.edge].q : 0, hop: s.hop, ceiling: true }));
+        segs.forEach(s => add(k, s.a, s.b, dn[s.edge], 0, { tree: tr, label: 'DN ' + dn[s.edge], q: acc[s.edge] ? acc[s.edge].q : 0, hop: s.hop, bend: s.bend, ceiling: true }));
         out.fits.push(...em.fits.map(f => ({ ...f, sys: k })));
         // the same tree for the calculation (vent.js)
         const base = NN.length, n45 = {}; segs.forEach(s => { if (Math.abs(s.a[2] - s.b[2]) > 1) n45[s.edge] = (n45[s.edge] || 0) + 2; });
@@ -1202,6 +1256,7 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
     }
   }
 
+  trimBack(lines);
   // ---------- 12. clash check and remaining problems ----------
   out.clashes = clashCheck(lines.filter(l => !(l.sys === 'el' && false)), boxes);
   out.clashes.forEach(c => issue(c.soft ? 'iss_clear' : 'iss_clash', c.soft ? [c.a.toUpperCase(), c.b.toUpperCase(), Math.round(c.clear), c.need] : [c.a.toUpperCase(), c.b.toUpperCase()], c.at));
@@ -1210,6 +1265,15 @@ function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts
   out.lines = lines; out.boxes = boxes; out.failed = failedAll;
   out.segs = lines.filter(l => !l.user);
   return out;
+}
+// A connection that runs back over the line it comes from: the common piece is taken out, the line ends where the connection leaves it.
+function trimBack(lines) {
+  const key = (p, sys) => p.map(v => Math.round(v)).join(',') + sys, J = new Map(); lines.forEach(l => { if (['el', 'pe'].includes(l.sys)) return; [['a', 'b'], ['b', 'a']].forEach(([e, o]) => { const k = key(l[e], l.sys); if (!J.has(k)) J.set(k, []); J.get(k).push({ l, e, o }); }); });
+  for (const v of J.values()) {
+    if (v.length !== 2 || v[0].l === v[1].l) continue; const d = v.map(({ l, e, o }) => { const q = [0, 1, 2].map(i => l[o][i] - l[e][i]), L = Math.hypot(...q); return { q, L }; }); if (!(d[0].L > 1 && d[1].L > 1)) continue;
+    const c = [0, 1, 2].reduce((s, i) => s + d[0].q[i] * d[1].q[i], 0) / d[0].L / d[1].L; if (c < 0.9999) continue; const [s, g] = d[0].L <= d[1].L ? [0, 1] : [1, 0]; if (d[g].L - d[s].L < 1) continue;
+    const to = v[s].l[v[s].o], gone = v[s].l, keep = v[g].l; if (keep.user) { const c2 = { ...keep, [v[g].e]: [...to] }; lines[lines.indexOf(keep)] = c2; } else keep[v[g].e] = [...to]; const i = lines.indexOf(gone); if (i >= 0) lines.splice(i, 1);
+  }
 }
 const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
@@ -1525,5 +1589,5 @@ function buildElectrical(B, ST, E, fixtures, WL, out) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { unitSpigots, clearFor, CLEAR, FIXTURES, SYSCOL, SYS_GROUPS, PRODUCTS, overlapCheck, peakFlow, wasteFlow, routeTree, routePath, makeGrid, gridPath, accumulate, emitTree, bridgeSegs, clashCheck, buildSystems, buildElectrical, equipOf, storeys, fxConn, fxWorld, DRAIN_DN, DUCT_DN, isServiceRoom };
+  module.exports = { straighten, trimBack, unitSpigots, clearFor, CLEAR, FIXTURES, SYSCOL, SYS_GROUPS, PRODUCTS, overlapCheck, peakFlow, wasteFlow, routeTree, routePath, makeGrid, gridPath, accumulate, emitTree, bridgeSegs, clashCheck, buildSystems, buildElectrical, equipOf, storeys, fxConn, fxWorld, DRAIN_DN, DUCT_DN, isServiceRoom };
 }

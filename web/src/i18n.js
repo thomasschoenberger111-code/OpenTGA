@@ -584,6 +584,8 @@ const I18N = {
   iss_stack: ['Fallleitung DN 100 überlastet ({0} l/s)', 'Стояк DN 100 перегружен ({0} л/с)', 'Stack DN 100 overloaded ({0} l/s)'],
   n_fixtures: ['{0} Sanitärobjekte', '{0} сантехприборов', '{0} sanitary fixtures'],
   // 0.8 clash-free routing, fittings, fixings, electrical
+  v3_real: ['Echte Bauteile', 'Реальные детали', 'Real parts'], ly_g_ins: ['Dämmung', 'Изоляция', 'Insulation'],
+  iss_rad_small: ['{0}: größter Heizkörper gibt {1} W, nötig sind {2} W', '{0}: самый большой радиатор даёт {1} Вт, нужно {2} Вт', '{0}: largest radiator gives {1} W, {2} W needed'],
   v3_tga: ['Nur TGA', 'Только инженерия', 'MEP only'],
   ly_el: ['Elektro', 'Электрика', 'Electrical'],
   ly_fix: ['Befestigung', 'Крепление', 'Fixings'],

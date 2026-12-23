@@ -10,7 +10,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "web" / "src"
 OUT = ROOT / "OpenTGA.html"
-SCRIPTS = ["calc.js", "planning.js", "building.js", "site.js", "vent.js", "heat.js", "systems.js", "scheme.js", "station.js", "i18n.js", "view3d.js", "app.js"]  # order matters
+SCRIPTS = ["calc.js", "planning.js", "building.js", "site.js", "vent.js", "heat.js", "partsdata.js", "parts.js", "systems.js", "scheme.js", "station.js", "i18n.js", "view3d.js", "app.js"]  # order matters
 
 
 def build() -> str:

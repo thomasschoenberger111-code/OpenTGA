@@ -17,6 +17,10 @@ const CATALOG = {
   mlcp: { name: ['Mehrschichtverbund', 'Металлопласт', 'Multilayer composite'], k_mm: 0.007,
     sizes: [['16x2', 16, 2], ['20x2', 20, 2], ['26x3', 26, 3], ['32x3', 32, 3], ['40x3.5', 40, 3.5],
             ['50x4', 50, 4], ['63x4.5', 63, 4.5]] },
+  mepla: {
+    name: ['Mehrschichtverbund Geberit Mepla', 'Металлопласт Geberit Mepla', 'Multilayer Geberit Mepla'], k_mm: 0.007,
+    sizes: [['16x2.25', 16, 2.25], ['20x2.5', 20, 2.5], ['26x3', 26, 3], ['32x3', 32, 3], ['40x3.5', 40, 3.5], ['50x4', 50, 4], ['63x4.5', 63, 4.5]],
+  },
 };
 
 function catalogSizes(mat) {
