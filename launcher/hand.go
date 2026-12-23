@@ -56,6 +56,7 @@ func (h *handHub) push(b []byte) {
 
 type handMsg struct {
 	T float64        `json:"t"`
+	A float64        `json:"a"` // width / height of the camera picture
 	H [][][2]float64 `json:"h"`
 }
 
@@ -75,6 +76,9 @@ func (h *handHub) receive(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "bad data", 400)
 			return
 		}
+	}
+	if m.A < 0.2 || m.A > 5 { // also an old phone page that does not send it
+		m.A = 4.0 / 3
 	}
 	if m.H == nil {
 		m.H = [][][2]float64{}
