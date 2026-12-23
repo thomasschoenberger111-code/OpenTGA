@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -357,5 +358,45 @@ func TestPortableStoreAndExport(t *testing.T) {
 	}
 	if identity("/a") == identity("/b") || identity("/a") == "OpenTGA" {
 		t.Fatal("identity")
+	}
+}
+
+func TestHandLink(t *testing.T) {
+	h := newHandHub()
+	c := make(chan []byte, 2)
+	h.subs[c] = true
+	urls, err := h.start(t.TempDir())
+	if err != nil {
+		t.Skip("no network here:", err)
+	}
+	defer h.stop()
+	cl := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+	do := func(method, u, body string, hdr bool) int {
+		rq, _ := http.NewRequest(method, u, strings.NewReader(body))
+		if hdr {
+			rq.Header.Set("X-OpenTGA", "1")
+		}
+		r, err := cl.Do(rq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		return r.StatusCode
+	}
+	p := strings.TrimSuffix(strings.Repeat("[0.5,0.5],", 21), ",")
+	good := `{"t":1,"h":[[` + p + `]]}`
+	base := urls[0][:strings.LastIndex(strings.TrimSuffix(urls[0], "/"), "/")+1]
+	for _, x := range []struct {
+		m, u, b string
+		h       bool
+		want    int
+	}{{"GET", urls[0], "", false, 200}, {"POST", urls[0] + "data", good, true, 204}, {"POST", urls[0] + "data", good, false, 403}, {"POST", urls[0] + "data", `{"h":[[[1,2]]]}`, true, 400},
+		{"POST", urls[0] + "data", `{"h":"x"}`, true, 400}, {"GET", base, "", false, 404}, {"GET", base + "wrong/", "", false, 404}, {"GET", base + "__otga/api/status", "", true, 404}, {"GET", urls[0] + "../launcher.log", "", false, 404}, {"GET", urls[0] + "hands.js", "", false, 200}} {
+		if got := do(x.m, x.u, x.b, x.h); got != x.want {
+			t.Errorf("%s %s: %d, want %d", x.m, x.u, got, x.want)
+		}
+	}
+	if len(c) != 1 {
+		t.Fatal("messages", len(c))
 	}
 }

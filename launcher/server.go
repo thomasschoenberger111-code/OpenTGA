@@ -87,7 +87,7 @@ func (s *Server) hostOK(r *http.Request) bool { // against other web pages talki
 }
 
 func inject(html []byte) []byte {
-	tag := []byte("<script>" + injectJS + "</script>")
+	tag := []byte("<script>" + injectJS + "</script><script>" + handJS + "</script>")
 	if i := bytes.LastIndex(html, []byte("</body>")); i >= 0 {
 		out := append([]byte{}, html[:i]...)
 		out = append(out, tag...)
@@ -147,6 +147,7 @@ func (s *Server) handler() http.Handler {
 			writeJSON(w, code, v)
 		}
 	}
+	s.handAPI(mux, api)
 	if isPortable() {
 		s.portableAPI(mux, api)
 	}

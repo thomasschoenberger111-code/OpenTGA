@@ -5861,7 +5861,15 @@ function View3D(canvas, host) {
   const stats = () => ({ tri: bufs.tri ? bufs.tri.n : 0, wall: bufs.wall ? bufs.wall.n : 0, line: bufs.line ? bufs.line.n : 0, lost: gl.isContextLost(), center, radius });
   // look at a point of the model (mm) from a distance (m)
   const focus = (x, y, z, dist, yaw, pitch) => { if (dirty) build(); cam.tx = x / 1000 - center[0]; cam.ty = y / 1000 - center[1]; cam.tz = z / 1000 - center[2]; cam.dist = dist; if (yaw != null) cam.yaw = yaw; if (pitch != null) cam.pitch = pitch; render(); };
-  return { stats, focus, invalidate() { dirty = true; render(); }, render, fit, pick, project, section, sectionOn: () => !!SEC };
+  // relative movement from another input (hand control): angles in rad, shift in px, zoom as a factor of the distance
+  function move(m) {
+    const f = Math.max(0.5, Math.min(2, m.zoom || 1));
+    if (SEC) { const k = 2 * SEC.hw / W; SEC.cx -= (m.px || 0) * k; SEC.cz += (m.py || 0) * k; SEC.hw = Math.max(0.5, Math.min(radius * 6, SEC.hw * f)); render(); return; }
+    cam.yaw += m.yaw || 0; cam.pitch = Math.max(0.05, Math.min(1.53, cam.pitch + (m.pitch || 0)));
+    if (m.px || m.py) panBy(m.px || 0, m.py || 0, [cam.tx, cam.ty, cam.tz]);
+    cam.dist = Math.max(0.5, Math.min(radius * 12, cam.dist * f)); render();
+  }
+  return { move, camera: () => ({ ...cam }), stats, focus, invalidate() { dirty = true; render(); }, render, fit, pick, project, section, sectionOn: () => !!SEC };
 }
 // ===================================================================
 // OpenTGA web app: editor, panels, files. Depends on calc.js + i18n.js

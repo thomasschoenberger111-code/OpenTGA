@@ -1,0 +1,27 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>OpenTGA Kamera</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>*{box-sizing:border-box}html,body{height:100%;margin:0;background:#14161c;color:#fff;font:17px/1.45 system-ui,sans-serif;overflow:hidden}
+#v,#c{position:fixed;inset:0;width:100%;height:100%;object-fit:contain}.m #v,.m #c{transform:scaleX(-1)}
+#s{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));padding:9px 14px;border-radius:10px;background:rgba(20,22,28,.82);text-align:center}
+#b{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center}
+button{font:inherit;font-weight:600;padding:13px 20px;border:0;border-radius:12px;background:#06afce;color:#fff}button.g{background:#343a46}
+#w{position:fixed;inset:0;background:#14161c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:26px;text-align:center}#w p{margin:0;max-width:440px;color:#c5ccd8}#w h1{font-size:23px;margin:0}
+body.l{font-size:12px}.l #s{padding:3px 6px;top:4px;left:4px;right:4px}.l #b{display:none}.l #w{padding:8px;gap:8px}.l #w h1{display:none}.l button{padding:7px 12px}</style></head><body class="m">
+<video id="v" playsinline muted></video><canvas id="c"></canvas><div id="s"></div><div id="b"><button class="g" id="sw"></button></div>
+<div id="w"><h1>OpenTGA</h1><p id="wt"></p><button id="go"></button></div>
+<script src="gesture.js"></script><script src="hands.js"></script><script>
+var ru=/(^|&)l=ru/.test(location.search.slice(1))||(!/(^|&)l=/.test(location.search.slice(1))&&navigator.language.slice(0,2)==='ru'),local=/(^|&)local=1/.test(location.search.slice(1)),$=function(i){return document.getElementById(i)};
+var T=ru?{w:'Поставьте телефон так, чтобы камера видела ваши руки. Видео не покидает телефон, на компьютер уходят только точки руки.',go:'Включить камеру',sw:'Сменить камеру',load:'Загрузка распознавания…',ok:'Подключено. Покажите руку.',h:'Рук видно: ',lost:'Нет связи с компьютером…',err:'Камера недоступна: '}:{w:'Telefon so aufstellen, dass die Kamera Ihre Hände sieht. Das Video bleibt auf dem Telefon, an den PC gehen nur die Handpunkte.',go:'Kamera einschalten',sw:'Kamera wechseln',load:'Erkennung wird geladen…',ok:'Verbunden. Hand zeigen.',h:'Hände sichtbar: ',lost:'Keine Verbindung zum PC…',err:'Kamera nicht verfügbar: '};
+if(local){document.body.classList.add('l');T.w=ru?'Камера этого компьютера':'Kamera dieses Computers'}
+$('wt').textContent=T.w;$('go').textContent=T.go;$('sw').textContent=T.sw;
+var v=$('v'),c=$('c'),g=c.getContext('2d'),face='user',stream=null,hands=null,fly=0,run=false,last=0,okAt=0;
+var L=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function say(t){$('s').textContent=t}
+function send(list){if(fly>1)return;fly++;fetch('data',{method:'POST',headers:{'Content-Type':'application/json','X-OpenTGA':'1'},body:JSON.stringify({t:Math.round(performance.now()),h:list})}).then(function(r){if(!r.ok)throw 0;okAt=Date.now()}).catch(function(){if(Date.now()-okAt>1500)say(T.lost)}).then(function(){fly--})}
+function onRes(r){var H=r.multiHandLandmarks||[],W=v.videoWidth,h=v.videoHeight;if(c.width!==W){c.width=W;c.height=h}g.clearRect(0,0,W,h);g.lineWidth=Math.max(2,W/220);g.strokeStyle='#06afce';g.fillStyle='#fff';
+ H.forEach(function(p){g.beginPath();L.forEach(function(q){g.moveTo(p[q[0]].x*W,p[q[0]].y*h);g.lineTo(p[q[1]].x*W,p[q[1]].y*h)});g.stroke();p.forEach(function(q){g.beginPath();g.arc(q.x*W,q.y*h,W/170,0,7);g.fill()})});
+ if(Date.now()-okAt<1500)say(H.length?T.h+H.length:T.ok);send(H.map(function(p){return p.map(function(q){return [+((1-q.x)*W/h).toFixed(4),+q.y.toFixed(4)]})}))}
+function cam(){if(stream)stream.getTracks().forEach(function(t){t.stop()});return navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:face,width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}}).then(function(s){stream=s;v.srcObject=s;return v.play()})}
+function loop(){if(!run)return;var n=function(){v.requestVideoFrameCallback?v.requestVideoFrameCallback(loop):requestAnimationFrame(loop)};var now=performance.now();if(now-last<(local?45:28)||v.readyState<2){n();return}last=now;hands.send({image:v}).then(n,function(e){say(String(e));setTimeout(loop,500)})}
+$('go').onclick=function(){$('go').disabled=true;say(T.load);cam().then(function(){$('w').style.display='none';hands=new Hands({locateFile:function(f){return f.replace('hands_solution_wasm_bin','hands_solution_simd_wasm_bin')}});hands.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.55});hands.onResults(onRes);return hands.initialize()}).then(function(){run=true;okAt=Date.now();loop();if(navigator.wakeLock){var k=function(){if(document.visibilityState==='visible')navigator.wakeLock.request('screen').catch(function(){})};k();document.addEventListener('visibilitychange',k)}}).catch(function(e){$('w').style.display='';$('go').disabled=false;$('wt').textContent=T.err+(e.message||e)})};
+$('sw').onclick=function(){face=face==='user'?'environment':'user';cam().catch(function(e){say(T.err+(e.message||e))})};
+</script></body></html>
