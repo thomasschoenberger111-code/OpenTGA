@@ -61,3 +61,22 @@ test('no movement, no hand and a held pose', () => {
 });
 test('built-in gestures stay for actions that were not learned', () => { const m = { rotate: learn('rotate', demo(u => [flat(.4 + .4 * u, .5)])) }; assert.ok(run(Control({ model: m }), 45, u => [fistH(.3 + .5 * u, .5)]).px > 100); });
 test('a sideways picture is turned upright', () => { const h = [[.2, .1]], r = turned([h], 16 / 9, 1); assert.ok(Math.abs(r.a - 9 / 16) < 1e-9); const b = turned(r.h.map(x => x), r.a, 3); assert.ok(Math.abs(b.h[0][0][0] - .2) < 1e-9 && Math.abs(b.h[0][0][1] - .1) < 1e-9 && Math.abs(b.a - 16 / 9) < 1e-9); });
+
+// ---------------- the model moves, the hand follows
+const { understand, certainty } = require('./gesture.js');
+const part = (dur, targets, f) => { const F = []; for (let t = 0; t < dur; t += 50) F.push({ t, h: f(Math.max(0, t - 350)).map(noisy) }); return { frames: F, targets }; };
+const sn = (T, a) => t => a * Math.sin(t / T * 2 * Math.PI);
+test('understands direction and kind of movement from following the model', () => {
+  const yaw = sn(3500, .8), pit = sn(3000, .3), zo = sn(4000, .5);
+  const usual = understand('rotate', [part(7000, { yaw }, t => [flat(.6 - .15 * yaw(t), .5)]), part(6000, { pitch: pit }, t => [flat(.6, .5 + .5 * pit(t))])]);
+  assert.equal(usual.map.yaw.k, 'x'); assert.ok(usual.map.yaw.g < 0); assert.equal(usual.map.pitch.k, 'y'); assert.ok(usual.map.pitch.g > 0);
+  const mirrored = understand('rotate', [part(7000, { yaw }, t => [flat(.6 + .15 * yaw(t), .5)])]); assert.ok(mirrored.map.yaw.g > 0);
+  const near = understand('zoom', [part(8000, { zoom: zo }, t => [two(.6, .5, .2 * Math.exp(-.4 * zo(t)))])]); assert.equal(near.map.zoom.k, 'depth'); assert.ok(near.map.zoom.g < 0);
+  const up = understand('zoom', [part(8000, { zoom: zo }, t => [two(.6, .5 + .3 * zo(t))])]); assert.equal(up.map.zoom.k, 'y'); assert.ok(up.map.zoom.g > 0);
+  const m = { rotate: mirrored, zoom: near }; assert.ok(certainty(m) > .95);
+  const r = run(Control({ model: { rotate: mirrored } }), 45, u => [flat(.4 + .3 * u, .5)]); assert.ok(r.yaw > .5, r.yaw);
+  assert.ok(run(Control({ model: { zoom: near } }), 45, u => [two(.6, .5, .15 + .12 * u)]).zoom < .7);
+});
+test('a hand that does something else is not taken for a gesture', () => {
+  const yaw = sn(3500, .8); assert.equal(understand('rotate', [part(7000, { yaw }, () => [flat(.6, .5)])]).error, 'follow'); assert.equal(understand('zoom', [part(7000, { zoom: yaw }, () => [])]).error, 'few');
+});

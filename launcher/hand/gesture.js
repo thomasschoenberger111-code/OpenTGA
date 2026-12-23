@@ -90,6 +90,40 @@
     const step = Math.max(1, U.length / 70), S = []; for (let i = 0; i < U.length; i += step) S.push(featAll(U[Math.floor(i)].h).map(q => +q.toFixed(3)));
     return { action, n, drive, S };
   }
+  // ---- find out what the user means: the model moves by itself, the user moves the hand as if he were steering it.
+  // The signal of the hand that follows the model tells the movement, its direction and its strength.
+  const GAIN = { yaw: { x: -0.8, roll: -1.6 }, pitch: { y: 0.6, depth: 1, roll: 1 }, px: { x: 170 }, py: { y: 170 }, zoom: { depth: -1.6, spread: -1.1, dist: -1.2, y: 0.35, x: -0.35, roll: -1 } };
+  function series(frames) { // signals over time of the frames with the usual number of hands
+    const F = frames.map(f => ({ t: f.t, h: clean(f.h) })).filter(f => f.h.length), n = F.filter(f => f.h.length === 2).length > F.length * 0.6 ? 2 : 1, U = F.filter(f => f.h.length === n);
+    let r = 0, last = null; const palms = U.map(f => signals(f.h).palm).sort((a, b) => a - b), palm = palms[palms.length >> 1] || 0.1;
+    return { n, U, G: U.map(f => { const g = signals(f.h.slice().sort((a, b) => a[9][0] - b[9][0])); r += last === null ? 0 : wrap(g.roll - last); last = g.roll; return { t: f.t, x: g.x / palm, y: g.y / palm, depth: g.depth, spread: g.spread, dist: g.dist, roll: r }; }) };
+  }
+  function follow(G, ch, target) { // target(t in ms): how the model moved in this channel
+    let best = null;
+    for (const k in GAIN[ch]) for (let lag = 0; lag <= 1000; lag += 50) {
+      const P = G.filter(g => g.t >= lag + 200).map(g => [g[k], target(g.t - lag)]); if (P.length < 12) continue;
+      const N = P.length, a = P.reduce((s, p) => s + p[0], 0) / N, b = P.reduce((s, p) => s + p[1], 0) / N; let sa = 0, sb = 0, sab = 0; for (const [u, v] of P) { sa += (u - a) ** 2; sb += (v - b) ** 2; sab += (u - a) * (v - b); }
+      const c = sab / Math.sqrt(sa * sb || 1), amp = Math.sqrt(sa / N) / { x: 0.45, y: 0.45, depth: 0.12, spread: 0.15, dist: 0.12, roll: 0.22 }[k], sc = Math.abs(c) * Math.min(1, amp) * (ch === 'zoom' && (k === 'x' || k === 'y' || k === 'roll') ? 0.85 : 1);
+      if (!best || sc > best.score) { const d0 = Math.abs(GAIN[ch][k]), g = Math.sqrt(sb / (sa || 1)); best = { k, g: +(Math.sign(c || 1) * Math.max(d0 * 0.35, Math.min(d0 * 3, g))).toFixed(4), corr: +c.toFixed(2), lag, score: sc }; }
+    }
+    return best;
+  }
+  // parts: [{frames, targets:{yaw:fn}}] of one action
+  function understand(action, parts) {
+    const all = parts.flatMap(p => p.frames), base = learn(action, all); if (base.error === 'few') return base;
+    const map = {}, seen = {}; for (const p of parts) { const { G } = series(p.frames); for (const ch in p.targets) { const b = follow(G, ch, p.targets[ch]); if (b) { seen[ch] = b; if (b.score > 0.4) map[ch] = { k: b.k, g: b.g }; } } }
+    const main = action === 'rotate' ? map.yaw : action === 'pan' ? map.px || map.py : map.zoom; if (!main) return { error: 'follow', seen };
+    if (action === 'rotate' && !map.pitch) map.pitch = { k: 'y', g: 0.6 * (main.k === 'x' && main.g > 0 ? -1 : 1) };
+    if (action === 'pan') { map.px = map.px || { k: 'x', g: 170 }; map.py = map.py || { k: 'y', g: 170 }; }
+    if (base.error) { const s = series(all), step = Math.max(1, s.U.length / 70); base.n = s.n; base.S = []; for (let i = 0; i < s.U.length; i += step) base.S.push(featAll(s.U[Math.floor(i)].h).map(q => +q.toFixed(3))); }
+    return { action, n: base.n, drive: action === 'rotate' ? (main.k === 'x' ? 'move' : main.k) : action === 'pan' ? 'move' : main.k, S: base.S, map, seen };
+  }
+  // how surely the learned poses are told apart: every pose is looked up without its own example
+  function certainty(model) {
+    const A = Object.values(model), rel = relations(model); let ok = 0, n = 0;
+    for (const a of A) a.S.forEach((s, i) => { let b = null, bd = 1e9; for (const m of A) if (m.n === a.n) m.S.forEach((q, j) => { if (m === a && Math.abs(i - j) < 2) return; const e = dist(q, s); if (e < bd) { bd = e; b = m; } }); n++; if (b === a || b && rel.same[a.action] && rel.same[a.action].has(b.action)) ok++; });
+    return n ? ok / n : 1;
+  }
   function nearest(model, hs) { // [action, distance] sorted
     const f = featAll(hs);
     return Object.values(model).filter(m => m.n === hs.length).map(m => { const q = m.S.map(s => dist(s, f)).sort((a, b) => a - b); return [m.action, (q[0] + q[Math.min(1, q.length - 1)] + q[Math.min(2, q.length - 1)]) / 3]; }).sort((a, b) => a[1] - b[1]);
@@ -134,6 +168,7 @@
           const D = { x: (now.x - prev.x) / g.palm, y: (now.y - prev.y) / g.palm, depth: now.depth - prev.depth, spread: now.spread - prev.spread, dist: now.dist - prev.dist, roll: wrap(now.roll - prev.roll) };
           if (Math.hypot(D.x, D.y) < 1.5 && Math.abs(D.depth) < 0.4 && Math.abs(D.dist) < 0.5 && Math.abs(D.roll) < 0.8) for (const a of out.modes) {
             const m = opt.model[a]; if (!m) continue;
+            if (m.map) { for (const ch in m.map) { const v = D[m.map[ch].k] * m.map[ch].g; if (ch === 'zoom') out.zoom *= Math.exp(v); else out[ch] += v; } continue; }
             if (a === 'rotate') { if (m.drive === 'roll') out.yaw -= D.roll * 1.6; else { out.yaw -= D.x * 0.8; out.pitch += D.y * 0.6; } }
             else if (a === 'pan') { out.px += D.x * 170; out.py += D.y * 170; }
             else if (a === 'zoom') { const v = { depth: D.depth * 1.6, spread: D.spread * 1.1, dist: D.dist * 1.2, y: -D.y * 0.35, x: D.x * 0.35, roll: D.roll * 1.0 }[m.drive] || 0; out.zoom *= Math.exp(-v); }
@@ -146,6 +181,6 @@
   // turns the points of a picture that arrives sideways, k quarter turns clockwise
   function turned(list, a, k) { let L = list, A = a; for (let i = 0; i < (k & 3); i++) { const b = A; L = L.map(h => h.map(([x, y]) => [(1 - y) / b, x / b])); A = 1 / b; } return { h: L, a: A }; }
 
-  const api = { Tracker, shape, learn, relations, nearest, Control, turned, clean, ACTIONS };
+  const api = { Tracker, shape, learn, understand, certainty, relations, nearest, Control, turned, clean, ACTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OtgaGesture = api;
 })(typeof window !== 'undefined' ? window : globalThis);

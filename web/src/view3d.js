@@ -700,5 +700,5 @@ function View3D(canvas, host) {
     if (m.px || m.py) panBy(m.px || 0, m.py || 0, [cam.tx, cam.ty, cam.tz]);
     cam.dist = Math.max(0.5, Math.min(radius * 12, cam.dist * f)); render();
   }
-  return { move, camera: () => ({ ...cam }), stats, focus, invalidate() { dirty = true; render(); }, render, fit, pick, project, section, sectionOn: () => !!SEC };
+  return { move, camera: () => ({ ...cam }), setCamera(c) { Object.assign(cam, c); render(); }, stats, focus, invalidate() { dirty = true; render(); }, render, fit, pick, project, section, sectionOn: () => !!SEC };
 }
