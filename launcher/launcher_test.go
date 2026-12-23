@@ -471,3 +471,29 @@ func TestProgramUpdatesItself(t *testing.T) {
 		}
 	}
 }
+
+func TestSimulatorPage(t *testing.T) {
+	p := simPage()
+	if len(p) < 1<<20 || !bytes.Contains(p, []byte("Симулятор пожара")) || !bytes.Contains(p, []byte(`id="worker-src"`)) || !bytes.Contains(p, []byte(`id="ifc-wasm"`)) {
+		t.Fatalf("simulator page is incomplete: %d bytes", len(p))
+	}
+	dir := t.TempDir()
+	s := newServer(dir, &Config{}, []byte("<html><head></head><body></body></html>"))
+	h := s.handler()
+	get := func(path, host string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Host = host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if w := get("/sim/", "127.0.0.1:47631"); w.Code != 200 || !strings.Contains(w.Body.String(), "/__otga/update") {
+		t.Fatalf("simulator not served: %d", w.Code)
+	}
+	if w := get("/sim", "127.0.0.1:47631"); w.Code != 302 {
+		t.Fatalf("no redirect: %d", w.Code)
+	}
+	if w := get("/sim/", "evil.example"); w.Code != 403 {
+		t.Fatalf("foreign host allowed: %d", w.Code)
+	}
+}

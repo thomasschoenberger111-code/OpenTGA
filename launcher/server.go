@@ -152,6 +152,16 @@ func (s *Server) handler() http.Handler {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
 			_, _ = w.Write(page)
+		case "/sim":
+			http.Redirect(w, r, "/sim/", http.StatusFound)
+		case "/sim/":
+			page := inject(simPage())
+			if isPortable() {
+				page = portablePage(page, s.dir)
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write(page)
 		case "/favicon.ico":
 			w.Header().Set("Content-Type", "image/x-icon")
 			_, _ = w.Write(iconICO)

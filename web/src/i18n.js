@@ -1,6 +1,7 @@
 // ===================== translations [de, ru, en] =====================
 const I18N = {
   file: ['Datei', 'Файл', 'File'],
+  fire_sim: ['Brandsimulator', 'Симулятор пожара', 'Fire simulator'],
   undo: ['Rückgängig', 'Отменить', 'Undo'],
   redo: ['Wiederholen', 'Повторить', 'Redo'],
   install: ['Als App installieren', 'Установить как приложение', 'Install as app'],

@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 python3 ../web/build.py --check >/dev/null
 cp ../OpenTGA.html app/OpenTGA.html
+if command -v node >/dev/null && [ -d ../sim/node_modules ]; then node ../sim/build.mjs && gzip -9 -n -c ../sim/dist/OpenTGA-Brandsimulator.html > app/sim.html.gz; fi   # otherwise the packed page from the repository is used
 VERSION="${1:-1.2.0}"
 COMMIT="$(git log -1 --format=%H -- ../OpenTGA.html 2>/dev/null || true)"
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

@@ -1,0 +1,10 @@
+{
+  "name": "opentga-brandsimulator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenTGA fire, smoke, structure and evacuation simulator",
+  "scripts": { "build": "node build.mjs", "test": "node --test test/*.test.js" },
+  "dependencies": { "@node-projects/acad-ts": "3.10.0", "three": "0.188.0", "web-ifc": "0.0.81" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

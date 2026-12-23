@@ -1,0 +1,5 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { buildDemo } from '../src/demo.js'; import { createFire } from '../src/fire.js';
+test('C kernel and JavaScript give the same fire, bit by bit', () => {
+  const run = plain => { const B = buildDemo(), f = createFire(B, { plain }); f.ignite(7 * B.A + (26 + B.M) * B.nx + 14 + B.M); f.ignite(3 * B.A + (30 + B.M) * B.nx + 20 + B.M, 2000); for (let i = 3 * B.A; i < 4 * B.A; i += 97) f.roofW[i] = .5; const t = performance.now(); for (let k = 0; k < 900; k++) f.step(1); return { f, ms: performance.now() - t }; };
+  const a = run(false), b = run(true); assert.equal(a.f.kernel, 'C'); assert.equal(b.f.kernel, 'JS'); console.log(`   900 s of fire: C ${a.ms.toFixed(0)} ms, JavaScript ${b.ms.toFixed(0)} ms, ${(a.f.hrr / 1000).toFixed(1)} MW`);
+  for (const k of ['M', 'E', 'S', 'C', 'D', 'Y', 'Sl', 'qx', 'qy', 'outE', 'F', 'T1', 'pE0', 'pst', 'act']) { let n = 0; for (let i = 0; i < a.f[k].length; i++) if (!Object.is(a.f[k][i], b.f[k][i])) n++; assert.equal(n, 0, k + ' differs in ' + n); } });

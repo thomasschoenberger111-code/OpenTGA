@@ -3569,6 +3569,8 @@ $('#sheetBtn').onclick = () => $('#app').classList.toggle('sheet');
 $('#undoBtn').onclick = undo;
 $('#redoBtn').onclick = redo;
 $('#helpBtn').onclick = showHelp;
+// the fire simulator lies beside OpenTGA in the Windows program
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { $('#fireBtn').hidden = false; $('#fireBtn').onclick = () => { location.href = '/sim/'; }; }
 $('#finishBtn').onclick = finishDraw;
 $('#orthoChip').onclick = toggleOrtho;
 $('#orthoSt').onclick = toggleOrtho;
