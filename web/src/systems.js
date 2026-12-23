@@ -36,6 +36,12 @@ const SYS_GROUPS = { hzg: ['vl', 'rl'], tw: ['pwc', 'pwh', 'pwhc'], aw: ['ww', '
 const PRODUCTS = {
   wcframe: { name: 'Geberit Duofix Element für Wand-WC, 112 cm, Sigma UP-Spülkasten 12 cm (111.300.00.5)', dims: '500 × 1120 × 120', note: 'Anschlussbogen PE-HD Ø 90 mm, Übergang Ø 90/110' },
   kwl: { name: 'Zehnder ComfoAir Q350 TR', w: 725, d: 570, h: 850, dims: '725 × 570 × 850', note: 'max. 350 m³/h bei 200 Pa' },
+  kwl450: { name: 'Zehnder ComfoAir Q450 TR', w: 725, d: 570, h: 850, dims: '725 × 570 × 850', note: 'max. 450 m³/h bei 200 Pa' },
+  kwl600: { name: 'Zehnder ComfoAir Q600 TR', w: 725, d: 570, h: 850, dims: '725 × 570 × 850', note: 'max. 600 m³/h bei 200 Pa' },
+  rlt1000: { name: 'RLT-Kompaktgerät bis 1000 m³/h (neutral)', w: 1100, d: 750, h: 1500, dims: '1100 × 750 × 1500', note: 'extern 300 Pa; Maße sind Platzhalter bis zur Geräteauswahl' },
+  rlt2000: { name: 'RLT-Kompaktgerät bis 2000 m³/h (neutral)', w: 1500, d: 900, h: 1700, dims: '1500 × 900 × 1700', note: 'extern 350 Pa; Maße sind Platzhalter bis zur Geräteauswahl' },
+  rlt4000: { name: 'RLT-Kompaktgerät bis 4000 m³/h (neutral)', w: 2000, d: 1200, h: 1850, dims: '2000 × 1200 × 1850', note: 'extern 400 Pa; Maße sind Platzhalter bis zur Geräteauswahl' },
+  rlt8000: { name: 'RLT-Kompaktgerät bis 8000 m³/h (neutral)', w: 2600, d: 1500, h: 1950, dims: '2600 × 1500 × 1950', note: 'extern 450 Pa; Maße sind Platzhalter bis zur Geräteauswahl' },
   hpOut: { name: 'Vaillant aroTHERM plus VWL 75/6 A (Monoblock, R290)', w: 1100, d: 450, h: 965, dims: '1100 × 450 × 965', note: '7 kW, 128 kg; Ausblasseite ≥ 3 m zum Gehweg' },
   dhw: { name: 'Vaillant uniSTOR plus VIH RW 200/2 B', w: 590, d: 590, h: 1280, V: 200, dims: '590 × 590 × 1280' },
   mag: { name: 'Reflex N 25 (4 bar, Vordruck 1,5 bar)', V: 25, w: 308, h: 477, dims: 'Ø 308 × 477' },
@@ -71,7 +77,8 @@ const wasteFlow = (sumDU, maxDU) => Math.max(maxDU, 0.5 * Math.sqrt(Math.max(0, 
 // horizontal pipes, half full, typical capacities [l/s]; DN -> outer diameter of PP/HT pipes
 const DRAIN_DN = [[40, 0.5], [50, 0.9], [70, 1.9], [90, 3.3], [100, 4.4], [125, 7.9], [150, 12.8]];
 const DRAIN_OD = { 40: 40, 50: 50, 70: 75, 90: 90, 100: 110, 125: 125, 150: 160 };
-const DUCT_DN = [100, 125, 160, 200, 250];
+if (typeof module !== 'undefined' && typeof ventSolve === 'undefined') Object.assign(globalThis, require('./vent.js'));
+const DUCT_DN = VENT_DN;
 // maximum support spacing [mm] (typical manufacturer values)
 // The four spigots on top of the ventilation unit sit on a 2 x 2 grid whose pitch grows with the duct size, so neighbouring
 // stubs keep the duct-to-duct clearance (a single row of four would overlap from DN 160 on). Order: aul, fol, zul, abl.
@@ -527,7 +534,7 @@ const isServiceRoom = (B, r) => r.role === 'hall' || r.role === 'none' || (B.fix
 // ===================================================================
 // main: all building services of the house
 // ===================================================================
-function buildSystems(P, B, G0, WL, R) {
+function buildSystems(P, B, G0, WL, R, vScale = 1) { // vScale < 1: larger ducts, second pass when the fan pressure is not enough
   const out = { segs: [], fits: [], sups: [], equip: [], prewalls: [], shafts: [], labels: [], marks: [], issues: [], clashes: [], probs: [], el: null, water: null, drain: null, vent: null, heat: null, E: null, ST: null };
   if (!B.rooms.length) return out;
   const ST = storeys(B), s0 = ST[0], sTop = ST[ST.length - 1]; out.ST = ST;
@@ -662,11 +669,16 @@ function buildSystems(P, B, G0, WL, R) {
   // ventilation unit stubs and duct risers
   const mech = B.vent.system === 'mech';
   const ductLevel = (st, d) => st.C - 40 - d / 2;
-  const unitTop = s0.E + 2050, unitBot = unitTop - PRODUCTS.kwl.h;
+  const dwell = ventIsDwell(B), VU = ventUnit(Math.max(B.rooms.reduce((s, r) => s + (r.sup || 0), 0), B.rooms.reduce((s, r) => s + (r.ext || 0), 0))), VP = PRODUCTS[VU.key];
+  { // a larger unit is moved so that it stands inside its room
+    const u = gridOf(s0).roomAt(E.unit.x, E.unit.y), al = Math.abs(outward(E.unit)[1]), uw = (al ? VP.w : VP.d) / 2 + 40, ud = (al ? VP.d : VP.w) / 2 + 40;
+    if (mech && u && !VU.key.startsWith('kwl') && u.x1 - u.x0 > 2 * uw && u.y1 - u.y0 > 2 * ud) E.unit = { ...E.unit, x: Math.max(u.x0 + uw, Math.min(u.x1 - uw, E.unit.x)), y: Math.max(u.y0 + ud, Math.min(u.y1 - ud, E.unit.y)) };
+  }
+  const unitTop = s0.E + 2050, unitBot = unitTop - VP.h, VN = {}; // VN: networks for the calculation
   const UK = ['aul', 'fol', 'zul', 'abl'];
   const ventRooms = { zul: B.rooms.filter(r => r.sup > 0), abl: B.rooms.filter(r => r.ext > 0) };
   const qTot = { zul: ventRooms.zul.reduce((s, r) => s + r.sup, 0), abl: ventRooms.abl.reduce((s, r) => s + r.ext, 0) };
-  const sizeD = q => { const vmax = q > 100 ? 3.0 : 2.5; for (const dn of DUCT_DN) if (q / 3600 / (Math.PI * (dn / 1000) ** 2 / 4) <= vmax) return dn; return 250; };
+  const sizeD = q => ventSize(q, dwell, vScale);
   const unitDN = sizeD(Math.max(qTot.zul, qTot.abl, 1));
   const uS = unitSpigots(unitDN, outward(E.unit)); // four spigots on top of the unit
   const ductRiser = {};
@@ -675,7 +687,7 @@ function buildSystems(P, B, G0, WL, R) {
     for (const k of ['zul', 'abl']) {
       const up = ST.filter(s => s !== s0 && ventRooms[k].some(r => r.floor === s.f.id));
       if (!up.length) continue;
-      const q = ventRooms[k].filter(r => r.floor !== s0.f.id).reduce((s, r) => s + (k === 'zul' ? r.sup : r.ext), 0), dn = sizeD(q), p = { x: E.vshaft.x + (k === 'zul' ? -130 : 130), y: E.vshaft.y };
+      const q = ventRooms[k].filter(r => r.floor !== s0.f.id).reduce((s, r) => s + (k === 'zul' ? r.sup : r.ext), 0), dn = sizeD(q), rp = Math.max(130, (sizeD(Math.max(qTot.zul, qTot.abl)) + CLEAR.duct) / 2 + 12), p = { x: E.vshaft.x + (k === 'zul' ? -rp : rp), y: E.vshaft.y };
       ductRiser[k] = { p, dn, q, top: up[up.length - 1] };
       add(k, [p.x, p.y, ductLevel(s0, dn)], [p.x, p.y, ductLevel(up[up.length - 1], dn)], dn, 0, { tree: k + '_riser', riser: true, label: `DN ${dn}`, q });
     }
@@ -940,7 +952,7 @@ function buildSystems(P, B, G0, WL, R) {
   out.water = water;
 
   // ---------- 7. ventilation in the ceiling zone of the service rooms ----------
-  let vent = null;
+  let vent = null; const ductBot = out.ductBot = {}; // underside of large ducts per storey
   if (mech && (qTot.zul > 0 || qTot.abl > 0)) {
     const res = {};
     const zD = {}; // centre line per storey and system: the largest duct hangs 40 mm below the slab
@@ -948,6 +960,8 @@ function buildSystems(P, B, G0, WL, R) {
       const q = ventRooms[k].filter(r => r.floor === st.f.id).reduce((s, r) => s + (k === 'zul' ? r.sup : r.ext), 0) + (st === s0 && ductRiser[k] ? ductRiser[k].q : 0);
       zD[st.f.id + k] = { dn: st === s0 ? unitDN : sizeD(q || 1), z: st.C - 40 - (st === s0 ? unitDN : sizeD(q || 1)) / 2 };
     }
+    // ducts from DN 315 on: supply and extract air in two layers, extract air below
+    for (const st of ST) { const Z = zD[st.f.id + 'zul'], A = zD[st.f.id + 'abl']; if (Math.max(Z.dn, A.dn) > 250) { A.z = Z.z - Z.dn / 2 - CLEAR.duct - A.dn / 2; ductBot[st.f.id] = A.z - A.dn / 2; } }
     // the unit stubs and risers end at these levels
     lines.forEach(l => { const k = l.tree && l.tree.startsWith('unit_') ? l.tree.slice(5) : null; if (k === 'zul' || k === 'abl') l.b[2] = zD[s0.f.id + k].z; if (k === 'aul' || k === 'fol') l.b[2] = zD[s0.f.id + 'zul'].z; });
     for (const k of ['zul', 'abl']) if (ductRiser[k]) { const l = lines.find(q => q.tree === k + '_riser'); l.a[2] = zD[s0.f.id + k].z; l.b[2] = zD[ductRiser[k].top.f.id + k].z; }
@@ -970,7 +984,9 @@ function buildSystems(P, B, G0, WL, R) {
       out.equip.push({ kind: 'grille', x: end[0], y: end[1], z: z - 250, floor: s0.f.id, w: nrmU[1] !== 0 ? 400 : 60, d: nrmU[1] !== 0 ? 60 : 400, h: 400, shape: 'box', label: k.toUpperCase(), col: SYSCOL[k], noClash: true });
     }
     for (const k of ['zul', 'abl']) {
-      let maxPath = 0, total = 0, nT = 0;
+      let total = 0, nT = 0;
+      const xU = E.unit.x + uS[UK.indexOf(k)][0], yU0 = E.unit.y + uS[UK.indexOf(k)][1], NN = [{ parent: -1, x: xU, y: yU0, z: unitTop, d: unitDN }, { parent: 0, x: xU, y: yU0, z: zD[s0.f.id + k].z, d: unitDN }], riserAt = {};
+      let rootS0 = 1; if (starter[k]) { rootS0 = 2; NN.push({ parent: 1, x: starter[k].x, y: starter[k].y, z: zD[s0.f.id + k].z, d: unitDN }); }
       for (const st of ST) {
         const rooms = ventRooms[k].filter(r => r.floor === st.f.id), G = gridOf(st);
         const svc = new Set(G.rooms.map((r, i) => (isServiceRoom(B, r) ? i : -1)).filter(i => i >= 0));
@@ -980,7 +996,11 @@ function buildSystems(P, B, G0, WL, R) {
           const q = k === 'zul' ? r.sup : r.ext;
           if (isServiceRoom(B, r)) { // ceiling valve in the suspended ceiling (not over the stair opening)
             const p = clearOfVoid(st, { x: Math.round((r.x0 + r.x1) / 2 + (k === 'abl' ? 250 : -250)), y: Math.round((r.y0 + r.y1) / 2 + Math.min(900, (r.y1 - r.y0) * 0.2)) }, rr + 200, r);
-            tg.push({ ...p, ref: { room: r, q } }); valves.push({ r, p, q, ceiling: true });
+            const nO = ventCount(q, true, dwell), ax = r.x1 - r.x0 >= r.y1 - r.y0;
+            for (let c = 0; c < nO; c++) { // several outlets: evenly along the longer side
+              const pc = nO === 1 ? p : clearOfVoid(st, ax ? { x: Math.round(r.x0 + (r.x1 - r.x0) * (c + 0.5) / nO), y: p.y } : { x: p.x, y: Math.round(r.y0 + (r.y1 - r.y0) * (c + 0.5) / nO) }, rr + 200, r), v = { r, p: pc, q: q / nO, ceiling: true };
+              valves.push(v); tg.push({ ...pc, ref: { room: r, q: q / nO, v } });
+            }
           } else { // wall valve above the door, fed from the neighbouring service room
             const svcR = G.rooms.filter(q2 => isServiceRoom(B, q2));
             let best = null;
@@ -999,13 +1019,17 @@ function buildSystems(P, B, G0, WL, R) {
               c = Math.max(lo, Math.min(hi, c));
               if (offS(c)) continue;
               const score = (door ? 0 : 1000) + Math.abs(c - (lo + hi) / 2) * 0.01;
-              if (!best || score < best.score) best = { s, side, gap, c, score, ax };
+              if (!best || score < best.score) best = { s, side, gap, c, score, ax, lo, hi };
             }
             if (!best) { issue('iss_novalve', [r.name || r.id]); continue; }
             const off = rr + 120, s = best.s;
+            const nO = ventCount(q, false, dwell), c0 = best.c;
+            for (let c = 0; c < nO; c++) {
+            if (nO > 1) best.c = best.lo + (best.hi - best.lo) * (c + 0.5) / nO; else best.c = c0;
             const inS = best.side === 'S' ? { x: best.c, y: s.y1 - off } : best.side === 'N' ? { x: best.c, y: s.y0 + off } : best.side === 'W' ? { x: s.x1 - off, y: best.c } : { x: s.x0 + off, y: best.c };
             const face = best.side === 'S' ? { x: best.c, y: r.y0 + 30 } : best.side === 'N' ? { x: best.c, y: r.y1 - 30 } : best.side === 'W' ? { x: r.x0 + 30, y: best.c } : { x: r.x1 - 30, y: best.c };
-            tg.push({ ...inS, ref: { room: r, q } }); valves.push({ r, p: inS, face, q, side: best.side });
+            const v = { r, p: inS, face, q: q / nO, side: best.side }; valves.push(v); tg.push({ ...inS, ref: { room: r, q: q / nO, v } });
+            }
           }
         }
         if (st === s0 && ductRiser[k]) tg.push({ ...ductRiser[k].p, ref: { up: true, q: ductRiser[k].q } });
@@ -1025,29 +1049,48 @@ function buildSystems(P, B, G0, WL, R) {
         }
         segs.forEach(s => add(k, s.a, s.b, dn[s.edge], 0, { tree: tr, label: 'DN ' + dn[s.edge], q: acc[s.edge] ? acc[s.edge].q : 0, hop: s.hop, ceiling: true }));
         out.fits.push(...em.fits.map(f => ({ ...f, sys: k })));
-        // pressure loss along the paths (galvanised spiral duct k = 0.15 mm), bends and branches
-        const air = { rho: 1.2, nu: 1.5e-5 }, dpE = nodes.map((n, i) => (n.parent < 0 || !acc[i] ? 0 : pipeDp(acc[i].q / 3600 * 1.2, dn[i] / 1000, Math.hypot(n.x - nodes[n.parent].x, n.y - nodes[n.parent].y) / 1000, 0.15e-3, air, 0).dp * 1.5 + 2));
+        // the same tree for the calculation (vent.js)
+        const base = NN.length, n45 = {}; segs.forEach(s => { if (Math.abs(s.a[2] - s.b[2]) > 1) n45[s.edge] = (n45[s.edge] || 0) + 2; });
+        nodes.forEach((n, i) => NN.push({ parent: n.parent < 0 ? (st === s0 ? rootS0 : riserAt[st.f.id]) : base + n.parent, x: n.x, y: n.y, z, d: n.parent < 0 ? dnMax : dn[i], n45: n45[i] || 0 }));
+        if (st === s0 && ductRiser[k]) { // riser, storey by storey
+          let par = base + nodes.findIndex(n => n.ref && n.ref.up); const R0 = ductRiser[k];
+          for (const su of ST) if (su !== s0 && su.E <= R0.top.E && ventRooms[k].some(r => r.floor === su.f.id)) { NN.push({ parent: par, x: R0.p.x, y: R0.p.y, z: zD[su.f.id + k].z, d: R0.dn }); par = riserAt[su.f.id] = NN.length - 1; }
+        }
+        if (st !== s0 && B.vent.bsk) { const f = NN.find((n, i) => i > base && n.parent === base); if (f) f.comp = [{ k: 'bsk', dp: 5 }]; }
         nodes.forEach((n, i) => {
           if (!n.ref || n.ref.up) return;
-          let d = 20; for (let j = i; j >= 0 && nodes[j].parent >= 0; j = nodes[j].parent) d += dpE[j];
-          maxPath = Math.max(maxPath, d + (st === s0 ? 0 : 15)); total += n.ref.q; nT++;
-          const v = valves.find(q => q.r === n.ref.room);
+          total += n.ref.q; nT++;
+          const v = n.ref.v, T = ventTerm(n.ref.q, !!(v && v.ceiling), dwell), dT = T.type === 'grille' ? Math.min(dnMax, Math.max(125, sizeD(n.ref.q))) : Math.min(dnMax, T.dn);
+          const tm = { q: n.ref.q, room: n.ref.room.id, floor: st.f.id, ...T };
           if (v && v.ceiling) {
-            const zp = st.C - 40 - dnMax - 90;
-            add(k, [n.x, n.y, z], [n.x, n.y, zp], Math.min(dnMax, 125), 0, { tree: tr + '_v' + i, stub: true, label: 'DN 125' });
-            out.equip.push({ kind: k, x: n.x, y: n.y, z: zp - 20, floor: st.f.id, w: 250, d: 250, h: 20, shape: 'cyl', label: `${Math.round(n.ref.q)} m³/h`, col: SYSCOL[k], room: v.r.id, noClash: true });
+            const zp = ductBot[st.f.id] != null ? ductBot[st.f.id] - 90 : st.C - 40 - dnMax - 90;
+            NN.push({ parent: base + i, x: n.x, y: n.y, z: zp, d: dT, term: tm });
+            add(k, [n.x, n.y, z], [n.x, n.y, zp], dT, 0, { tree: tr + '_v' + i, stub: true, label: 'DN ' + dT, q: n.ref.q });
+            out.equip.push({ kind: k, x: n.x, y: n.y, z: zp - 20, floor: st.f.id, w: T.type === 'valve' ? 250 : T.w, d: T.type === 'valve' ? 250 : T.w, h: 20, shape: T.type === 'valve' ? 'cyl' : 'box', label: `${Math.round(n.ref.q)} m³/h`, col: SYSCOL[k], room: v.r.id, noClash: true });
           } else if (v) {
-            add(k, [n.x, n.y, z], [v.face.x, v.face.y, z], 125, 0, { tree: tr + '_v' + i, label: 'DN 125', wallStub: true });
+            NN.push({ parent: base + i, x: v.face.x, y: v.face.y, z, d: dT, term: tm });
+            add(k, [n.x, n.y, z], [v.face.x, v.face.y, z], dT, 0, { tree: tr + '_v' + i, label: 'DN ' + dT, wallStub: true, q: n.ref.q });
             const horiz = v.side === 'S' || v.side === 'N';
-            out.equip.push({ kind: k, x: v.face.x, y: v.face.y, z: z - 110, floor: st.f.id, w: horiz ? 260 : 25, d: horiz ? 25 : 260, h: 220, shape: 'box', label: `${Math.round(n.ref.q)} m³/h`, col: SYSCOL[k], room: v.r.id, wall: true, noClash: true });
+            out.equip.push({ kind: k, x: v.face.x, y: v.face.y, z: z - 110, floor: st.f.id, w: horiz ? Math.max(260, T.w) : 25, d: horiz ? 25 : Math.max(260, T.w), h: Math.max(220, T.h), shape: 'box', label: `${Math.round(n.ref.q)} m³/h`, col: SYSCOL[k], room: v.r.id, wall: true, noClash: true });
           }
         });
       }
-      res[k] = { q: total, dp: maxPath, n: nT };
+      VN[k] = { nodes: NN }; res[k] = { q: total, n: nT };
     }
     const qN = Math.max(res.zul ? res.zul.q : 0, res.abl ? res.abl.q : 0);
-    out.equip.push({ kind: 'unit', x: E.unit.x, y: E.unit.y, z: unitBot, floor: s0.f.id, w: PRODUCTS.kwl.w, d: PRODUCTS.kwl.d, h: unitTop - unitBot, shape: 'box', label: 'KWL', col: '#cfd8e3', product: 'kwl', spig: uS });
-    vent = { q: qN, dpExt: (res.zul ? res.zul.dp : 0) + (res.abl ? res.abl.dp : 0) + 40, hr: B.vent.hr, zul: res.zul || null, abl: res.abl || null, dn: unitDN, nZ: res.zul ? res.zul.n : 0, nA: res.abl ? res.abl.n : 0 };
+    out.equip.push({ kind: 'unit', x: E.unit.x, y: E.unit.y, z: unitBot, floor: s0.f.id, w: Math.abs(nU[1]) ? VP.w : VP.d, d: Math.abs(nU[1]) ? VP.d : VP.w, h: unitTop - unitBot, shape: 'box', label: dwell ? 'KWL' : 'RLT', col: '#cfd8e3', product: VU.key, spig: uS });
+    // outdoor and exhaust air: unit, bend, weather louvre in the wall
+    for (const k of ['aul', 'fol']) { const l = lines.find(q => q.tree === 'out_' + k); if (l) { const v = ventV(qN, unitDN); VN[k] = { nodes: [{ parent: -1, x: l.a[0], y: l.a[1], z: unitTop, d: unitDN }, { parent: 0, x: l.a[0], y: l.a[1], z: l.a[2], d: unitDN }, { parent: 1, x: l.b[0], y: l.b[1], z: l.b[2], d: unitDN, term: { q: qN, dp: 3 * AIR.rho / 2 * v * v, lw: 0, type: 'louvre', size: 'DN ' + unitDN } }] }; } }
+    const VD = ventDesign(B), VC = ventAnalyse(B, VN, VD, VU);
+    if (!VC.okPressure && vScale > 0.6 && unitDN < 800) return buildSystems(P, B, G0, WL, R, vScale * 0.8); // larger ducts, once more
+    if (VU.over) issue('iss_vunit', [Math.round(qN), VU.qMax]);
+    if (!VC.okPressure) issue('iss_vpress', [Math.round(VC.dpExt), VU.dpMax]);
+    for (const id in VC.rooms) if (VC.rooms[id].L > VC.rooms[id].lim + 0.5) issue('iss_vnoise', [roomOf(id).name || id, Math.round(VC.rooms[id].L), VC.rooms[id].lim]);
+    if (!VD.incomplete && qN < 0.95 * VD.q) issue('iss_vlow', [Math.round(qN), VD.q]);
+    if (res.zul && res.abl && Math.abs(res.zul.q - res.abl.q) > 0.1 * qN) issue('iss_vbal', [Math.round(res.zul.q), Math.round(res.abl.q)]);
+    for (const st of ST) { const dm = Math.max(...['zul', 'abl'].map(k => zD[st.f.id + k].dn)), hc = (ductBot[st.f.id] ?? st.C - 40 - dm) - 60 - st.E; if (hc < 2200) issue('iss_vheight', [st.f.name || st.f.id, dm, Math.round(hc)]); }
+    { const u = gridOf(s0).roomAt(E.unit.x, E.unit.y), uw = Math.abs(nU[1]) ? VP.w : VP.d, ud = Math.abs(nU[1]) ? VP.d : VP.w; if (u && (E.unit.x - uw / 2 < u.x0 || E.unit.x + uw / 2 > u.x1 || E.unit.y - ud / 2 < u.y0 || E.unit.y + ud / 2 > u.y1)) issue('iss_vfit', [VP.name]); }
+    vent = { q: qN, dpExt: VC.dpExt, hr: B.vent.hr, zul: res.zul || null, abl: res.abl || null, dn: unitDN, nZ: res.zul ? res.zul.n : 0, nA: res.abl ? res.abl.n : 0, calc: VC, design: VD, vScale };
     if (Object.keys(ductRiser).length) out.marks.push({ k: 'vshaft', x: E.vshaft.x, y: E.vshaft.y, all: true });
   }
   out.vent = vent;
@@ -1231,7 +1274,7 @@ function buildElectrical(B, ST, E, fixtures, WL, out) {
   const el = { points: [], cables: [], circuits: [], board: null, earth: null, rcd: 0, issues: [] };
   const s0 = ST[0], hasFx = (r, types) => fixtures.some(f => f.room === r.id && types.includes(f.type));
   const kindOf = r => (hasFx(r, ['sp']) ? 'kitchen' : hasFx(r, ['bw', 'du']) ? 'bath' : hasFx(r, ['wc']) ? 'wc' : r.role === 'hall' ? 'hall' : r.role === 'none' ? 'tech' : 'living');
-  const zone = st => st.C - 300;
+  const zone = st => (out.ductBot && out.ductBot[st.f.id] != null ? Math.min(st.C - 300, out.ductBot[st.f.id] - 60) : st.C - 300); // upper installation zone, under large ducts
   const doorsOf = r => (B.doors || []).filter(d => d.room === r.id).map(d => ({ side: d.side, c: (d.side === 'S' || d.side === 'N' ? r.x0 : r.y0) + d.pos, w: d.w, d })).concat(
     (B.doors || []).filter(d => d.room !== r.id).map(d => { const o = B.rooms.find(q => q.id === d.room); if (!o || o.floor !== r.floor) return null; const opp = { S: 'N', N: 'S', W: 'E', E: 'W' }[d.side];
       const c = (d.side === 'S' || d.side === 'N' ? o.x0 : o.y0) + d.pos, gap = d.side === 'S' ? o.y0 - r.y1 : d.side === 'N' ? r.y0 - o.y1 : d.side === 'W' ? o.x0 - r.x1 : r.x0 - o.x1;

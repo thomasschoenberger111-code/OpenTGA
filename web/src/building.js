@@ -638,6 +638,7 @@ function demoNetwork(n) {
 }
 // Distribute the total extract air over the supply rooms by floor area (balanced system)
 function balanceSupply(B) {
+  if (B.vent.kind === 'use') { ventApply(B); return; } // other buildings: every room by persons and area
   const ext = B.rooms.reduce((s, r) => s + (r.role === 'extract' ? r.ext || 0 : 0), 0);
   const sup = B.rooms.filter(r => r.role === 'supply'), A = sup.reduce((s, r) => s + (r.x1 - r.x0) * (r.y1 - r.y0), 0);
   for (const r of B.rooms) { if (r.role !== 'supply') r.sup = 0; if (r.role !== 'extract') r.ext = 0; }

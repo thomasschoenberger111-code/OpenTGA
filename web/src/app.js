@@ -82,7 +82,7 @@ function sanitizeBuilding(b) {
     const x0 = num(r.x0), x1 = num(r.x1), y0 = num(r.y0), y1 = num(r.y1);
     return { id: r.id.slice(0, 20), floor: r.floor, name: String(r.name ?? '').slice(0, 60), x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1),
       ti: num(r.ti, 20), role: ['supply', 'extract', 'hall', 'none'].includes(r.role) ? r.role : 'none', sup: Math.max(0, num(r.sup)), ext: Math.max(0, num(r.ext)),
-      use: USES.includes(r.use) ? r.use : (r.role === 'hall' ? 'hall' : r.role === 'none' ? 'tech' : 'other'), finish: FINISHES.includes(r.finish) ? r.finish : 'estrich' };
+      use: USES.includes(r.use) ? r.use : (r.role === 'hall' ? 'hall' : r.role === 'none' ? 'tech' : 'other'), finish: FINISHES.includes(r.finish) ? r.finish : 'estrich', ...(r.pers != null && Number.isFinite(+r.pers) ? { pers: clamp(+r.pers, 0, 5000) } : {}) };
   }).filter(r => r.x1 - r.x0 >= 300 && r.y1 - r.y0 >= 300);
   const rids = new Set(D.rooms.map(r => r.id));
   D.windows = (Array.isArray(b.windows) ? b.windows : []).filter(w => w && rids.has(w.room) && SIDES_ALL.includes(w.side)).slice(0, 2000)
@@ -98,7 +98,7 @@ function sanitizeBuilding(b) {
   }
   if (c.window) D.cons.window = { u: Math.max(0.3, num(c.window.u, 0.95)), g: clamp(num(c.window.g, 0.5), 0, 1) };
   if (c.door) D.cons.door = { u: Math.max(0.3, num(c.door.u, 1.3)) };
-  D.vent = { system: vent.system === 'none' ? 'none' : 'mech', hr: clamp(num(vent.hr, 0.8), 0, 0.95), n_inf: clamp(num(vent.n_inf, 0.1), 0, 3) };
+  D.vent = { system: vent.system === 'none' ? 'none' : 'mech', hr: clamp(num(vent.hr, 0.8), 0, 0.95), n_inf: clamp(num(vent.n_inf, 0.1), 0, 3), kind: vent.kind === 'use' ? 'use' : 'dwell', cat: ['I', 'II', 'III'].includes(vent.cat) ? vent.cat : 'II', bsk: vent.bsk === true };
   D.fixtures = (Array.isArray(b.fixtures) ? b.fixtures : []).filter(f => f && FIXTURES[f.type] && rids.has(f.room)).slice(0, 1000)
     .map(f => ({ id: String(f.id || uuid()).slice(0, 40), type: f.type, room: f.room, x: num(f.x), y: num(f.y), rot: [0, 90, 180, 270].includes(+f.rot) ? +f.rot : 0 }));
   D.stairs = (Array.isArray(b.stairs) ? b.stairs : []).filter(q => q && fids.has(q.floor)).slice(0, 50).map(q => {
@@ -282,6 +282,7 @@ function demoProject() {
   p.name = t('demo_name'); p.supply_temp_c = 55; p.return_temp_c = 45;
   p.building = demoBuilding({ eg: t('fl_eg'), og: t('fl_og'), living: t('room_living'), kitchen: t('room_kitchen'), office: t('room_office'),
     hall: t('room_hall'), wc: t('room_wc'), tech: t('room_tech'), sleep: t('room_sleep'), kid1: t('room_kid') + ' 1', kid2: t('room_kid') + ' 2', bath: t('room_bath') });
+  ventApply(p.building);
   p.info.theta_e = p.building.site.te;
   const net = demoNetwork({ hk: t('hk'), src: t('src_name'), hallEG: t('room_hall') + ' ' + t('fl_eg'), hallOG: t('room_hall') + ' ' + t('fl_og'), wc: t('room_wc'), kitchen: t('room_kitchen'),
     living: t('room_living'), office: t('room_office'), sleep: t('room_sleep'), kid1: t('room_kid') + ' 1', kid2: t('room_kid') + ' 2', bath: t('room_bath') });
@@ -710,7 +711,7 @@ function flushText() {
 const reserve = (x0, y0, x1, y1) => LBL.push([x0 * DPR, y0 * DPR, x1 * DPR, y1 * DPR]);
 
 // ---------------- room stamps (DIN 277 terms: net floor area, perimeter, clear height) ----------------
-const USES = ['living', 'kitchen', 'office', 'sleep', 'kid', 'hall', 'wc', 'bath', 'tech', 'store', 'other'];
+const USES = ['living', 'kitchen', 'office', 'sleep', 'kid', 'hall', 'wc', 'bath', 'tech', 'store', 'meeting', 'class', 'shop', 'resto', 'work', 'other'];
 const FINISHES = ['parkett', 'fliesen', 'vinyl', 'estrich', 'teppich'];
 function roomNo(r) {
   const fl = floors(), i = fl.findIndex(f => f.id === r.floor), list = P.building.rooms.filter(q => q.floor === r.floor);
@@ -2202,8 +2203,9 @@ function paneRoom(r) {
   h += ro(t('r_no'), roomNo(r)) + fSel(t('r_use'), 'r.use', r.use || 'other', USES.map(u => [u, t('use_' + u)])) + fSel(t('r_finish'), 'r.finish', r.finish || 'estrich', FINISHES.map(u => [u, t('fin_' + u)]));
   h += ro(t('r_lh'), `${fmt(clearHeight(r) / 1000, 2)} m`) + ro(t('r_perim'), `${fmt(2 * (r.x1 - r.x0 + r.y1 - r.y0) / 1000, 2)} m`);
   h += fSel(t('r_role'), 'r.role', r.role, ROLE_OPTS());
-  if (r.role === 'extract') h += fIn(t('air_ext_l'), 'r.ext', r.ext, 'm³/h');
-  if (r.role === 'supply') h += ro(t('air_sup_l'), `${fmt(r.sup)} m³/h`);
+  const vUse = B.vent.kind === 'use';
+  if (r.role === 'extract' || (vUse && r.role === 'hall')) h += fIn(t('air_ext_l'), 'r.ext', r.ext, 'm³/h');
+  if (r.role === 'supply') h += (vUse ? fIn(t('air_sup_l'), 'r.sup', r.sup, 'm³/h') : ro(t('air_sup_l'), `${fmt(r.sup)} m³/h`)) + fIn(t('vc_pers'), 'r.pers', ventDesign(B).rooms[r.id].pers, '');
   const F = simFrame(), i = roomIdx(r.id);
   if (F && i >= 0) {
     h += `<h3>${esc(t('h_simnow'))}</h3>` + ro(t('sim_ta'), `${fmt(F.Ta[i], 1)} °C (${t('sim_sp')} ${fmt(F.sp[i], 0)} °C)`, 'hl') + ro(t('sim_valve'), `${fmt(F.valve[i] * 100, 0)} %`) + ro(t('sim_heat'), `${fmt(F.qRoom[i])} W`) + ro(t('sim_sun'), `${fmt(F.qSol[i])} W`);
@@ -2556,6 +2558,7 @@ function sysSummary() {
   out.unshift(cl);
   const ve = { key: 'h_vent', rows: [] };
   if (Vn) ve.rows.push([t('v_q'), `${fmt(Vn.q)} m³/h`], [t('v_terms'), `${fmt(Vn.nZ)} / ${fmt(Vn.nA)}`], [t('v_dp'), `${fmt(Vn.dpExt)} Pa`], [t('v_duct'), `DN ${Vn.dn}`], [t('b_hr'), `${fmt(Vn.hr * 100)} %`]);
+  if (Vn && Vn.calc) ve.rows.push([t('vc_power'), `${fmt(Vn.calc.P)} W · ${fmt(Vn.calc.spec, 2)} Wh/m³`], [t('vc_loud'), Object.keys(Vn.calc.rooms).length ? `${fmt(Math.max(...Object.values(Vn.calc.rooms).map(r => r.L)))} dB(A)` : '–', Vn.calc.okNoise ? '' : 'w']);
   out.push(ve);
   const el = { key: 'h_elec', rows: [] };
   if (SYS.el) {
@@ -2601,7 +2604,7 @@ function sysSummary() {
   if ((P.building.fixtures || []).some(f => f.type === 'wc')) usedP.add('wcframe');
   if (SYS.el && SYS.el.board) usedP.add('board');
   if (SYS.equip.some(e => e.kind === 'entry')) usedP.add('msh');
-  for (const k of ['wcframe', 'kwl', 'hpOut', 'dhw', 'mag', 'board', 'msh']) if (usedP.has(k)) pr.rows.push([t('pr_' + k), `${PRODUCTS[k].name}${PRODUCTS[k].dims ? ' · ' + PRODUCTS[k].dims + ' mm' : ''}${PRODUCTS[k].note ? ' · ' + PRODUCTS[k].note : ''}`]);
+  for (const k of ['wcframe', 'kwl', 'kwl450', 'kwl600', 'rlt1000', 'rlt2000', 'rlt4000', 'rlt8000', 'hpOut', 'dhw', 'mag', 'board', 'msh']) if (usedP.has(k)) pr.rows.push([t('pr_' + (/^(kwl|rlt)/.test(k) ? 'kwl' : k)), `${PRODUCTS[k].name}${PRODUCTS[k].dims ? ' · ' + PRODUCTS[k].dims + ' mm' : ''}${PRODUCTS[k].note ? ' · ' + PRODUCTS[k].note : ''}`]);
   if (pr.rows.length) out.push(pr);
   const ovl = SYS.overlaps || [];
   cl.rows.push([t('ov_count'), ovl.length ? t('ov_n', ovl.length) : t('ov_none'), ovl.length ? 'w' : '']);
@@ -2642,6 +2645,7 @@ function elNavigator() {
   h += `</details></div><p class="note">${esc(t('nav_note'))}</p>`;
   return h;
 }
+//@@VENTUI@@
 function paneSystems() {
   const B = P.building;
   if (!B.rooms.length || !SYS) return `<p class="note">${esc(t('no_results'))}</p>`;
@@ -2649,6 +2653,7 @@ function paneSystems() {
   for (const sec of sysSummary()) {
     h += `<h3>${esc(t(sec.key))}</h3>`;
     if (sec.key === 'h_plant') h += fSel(t('gen_type'), 'eq.gen', B.equip.gen, [['hp', t('gen_hp')], ['gas', t('gen_gas')]]);
+    if (sec.key === 'h_vent') h += ventPane();
     if (sec.key === 'h_water') h += fIn(t('persons'), 'eq.persons', B.equip.persons, '');
     for (const [l, v, c] of sec.rows) if (l !== t('gen_type')) h += ro(l, v, c || '');
     if (sec.key === 'h_fire') h += detectorPane();
@@ -2691,11 +2696,11 @@ function sysBom() {
   }
   if (SYS.vent) {
     add('lu', t('cp_unit', fmt(SYS.vent.q), fmt(SYS.vent.hr * 100)), 1); add('lu', t('eq_zul'), SYS.vent.nZ); add('lu', t('eq_abl'), SYS.vent.nA);
-    add('lu', t('cp_sil'), 2); add('lu', t('cp_grille'), 2);
+    if (SYS.vent.calc) { for (const k of ['zul', 'abl']) { const f = SYS.vent.calc.fans[k]; if (f && f.sil) add('lu', `${t('cp_sil')} DN ${SYS.vent.dn}, L = ${f.sil.L} mm`, 1); } } else add('lu', t('cp_sil'), 2); add('lu', t('cp_grille'), 2);
   }
   // real products, site drainage, fire protection, stairs
   const wcs = fx.filter(f => f.type === 'wc').length; if (wcs) add('tw', PRODUCTS.wcframe.name, wcs);
-  for (const e of SYS.equip) if (e.product && PRODUCTS[e.product]) add(e.product === 'kwl' ? 'lu' : e.product === 'dhw' ? 'tw' : 'hzg', `${PRODUCTS[e.product].name} (${PRODUCTS[e.product].dims} mm)`, 1);
+  for (const e of SYS.equip) if (e.product && PRODUCTS[e.product]) add(/^(kwl|rlt)/.test(e.product) ? 'lu' : e.product === 'dhw' ? 'tw' : 'hzg', `${PRODUCTS[e.product].name} (${PRODUCTS[e.product].dims} mm)`, 1);
   if (SYS.site && SYS.site.drain) { add('site', t('cp_ks', t('si_ks_sw')), 1); add('site', t('cp_ak'), 1); }
   if (SYS.site && SYS.site.rain && SYS.site.rain.shaft) { add('site', t('cp_ks', t('si_ks_rw')), 1); add('site', t('cp_dp'), SYS.site.rain.downpipes.length); add('site', t('cp_standrohr'), SYS.site.rain.downpipes.length); }
   if (SYS.equip.some(e => e.kind === 'entry')) add('site', PRODUCTS.msh.name, 1);
@@ -2884,7 +2889,7 @@ function setField(key, el) {
   }
   if (['b', 'r', 'w', 'fl'].includes(o)) {
     const B = P.building, v = el.value, nv = parseNum(v);
-    const numeric = !['site', 'vsys', 'name', 'role', 'side', 'floor', 'mesh', 'kind', 'use', 'finish'].includes(f);
+    const numeric = !['site', 'vsys', 'name', 'role', 'side', 'floor', 'mesh', 'kind', 'use', 'finish', 'vkind', 'vcat', 'vbsk', 'pers'].includes(f);
     if (numeric && !Number.isFinite(nv)) { toast(t('bad_number')); updatePanel(); return; }
     pushUndo();
     if (o === 'b') {
@@ -2895,6 +2900,9 @@ function setField(key, el) {
       else if (f === 'uwin') B.cons.window.u = clamp(nv, 0.3, 6);
       else if (f === 'gwin') B.cons.window.g = clamp(nv, 0, 1);
       else if (f === 'vsys') { B.vent.system = v === 'none' ? 'none' : 'mech'; balanceSupply(B); }
+      else if (f === 'vkind') { B.vent.kind = v === 'use' ? 'use' : 'dwell'; B.vent.bsk = v === 'use'; ventApply(B); }
+      else if (f === 'vcat') { B.vent.cat = v; ventApply(B); }
+      else if (f === 'vbsk') B.vent.bsk = el.checked;
       else if (f === 'hr') B.vent.hr = clamp(nv / 100, 0, 0.95);
       else if (f === 'ninf') B.vent.n_inf = clamp(nv, 0, 3);
       else if (f === 'frost') B.found.frost = clamp(Math.round(nv), 300, 3000);
@@ -2903,11 +2911,13 @@ function setField(key, el) {
       const r = B.rooms.find(q => q.id === (sel && sel.id)); if (!r) return;
       if (f === 'name') r.name = String(v).slice(0, 60);
       else if (f === 'role') { r.role = v; if (v === 'extract' && !r.ext) r.ext = 45; balanceSupply(B); }
-      else if (f === 'use') r.use = USES.includes(v) ? v : 'other';
+      else if (f === 'use') { r.use = USES.includes(v) ? v : 'other'; if (B.vent.kind === 'use') ventApply(B); }
       else if (f === 'finish') r.finish = FINISHES.includes(v) ? v : 'estrich';
       else if (f === 'floor') r.floor = v;
       else if (f === 'ti') r.ti = clamp(nv, 5, 35);
-      else if (f === 'ext') { r.ext = clamp(nv, 0, 2000); balanceSupply(B); }
+      else if (f === 'pers') { if (String(v).trim() === '' || !Number.isFinite(nv)) delete r.pers; else r.pers = clamp(Math.round(nv), 0, 5000); if (B.vent.kind === 'use') ventApply(B); }
+      else if (f === 'sup') r.sup = clamp(nv, 0, 10000);
+      else if (f === 'ext') { r.ext = clamp(nv, 0, 10000); if (B.vent.kind !== 'use') balanceSupply(B); }
       else if (['x0', 'x1', 'y0', 'y1'].includes(f)) { r[f] = Math.round(nv); const [a, b] = f[0] === 'x' ? ['x0', 'x1'] : ['y0', 'y1']; if (r[a] > r[b]) [r[a], r[b]] = [r[b], r[a]]; if (r[b] - r[a] < 300) r[b] = r[a] + 300; }
     } else if (o === 'w') {
       const w = B.windows.find(q => q.id === el.dataset.wid); if (!w) return;
@@ -3166,6 +3176,7 @@ function csvExport() {
   const sb = sysBom();
   if (sb.lines.length) { L.push('', q(t('bom_sys')), [t('c_sys'), t('c_dim'), t('c_len') + ' [m]'].map(q).join(';')); for (const l of sb.lines) L.push([q(t('sy_' + l.sys)), q(l.label), N(l.len, 2)].join(';')); }
   if (sb.comps.length) { L.push('', q(t('bom_comp')), [t('c_sys'), t('bom_dev'), t('c_count')].map(q).join(';')); for (const c of sb.comps) L.push([q(t('ly_' + c.sys)), q(c.txt), c.n].join(';')); }
+  L.push(...ventCsv(q));
   for (const sec of sysSummary()) if (sec.rows.length) { L.push('', q(t(sec.key))); for (const [l, v] of sec.rows) L.push([q(l), q(v)].join(';')); }
   return '﻿' + L.join('\r\n') + '\r\n';
 }
@@ -3350,6 +3361,7 @@ function reportBody() {
     P.issues.forEach((q, i) => { h += `<tr><td>${i + 1}</td><td style="text-align:left;white-space:normal">${esc(q.title)}${q.desc ? `<br><span class="note">${esc(q.desc)}</span>` : ''}</td><td>${esc(t(q.status === 'open' ? 'is_open' : 'is_closed'))}</td><td>${esc(q.author)}</td></tr>`; });
     h += '</tbody></table>';
   }
+  if (SYS && SYS.vent && SYS.vent.calc) h += `<h1>${esc(t('vc_title'))}</h1>` + ventCalcHtml(false);
   h += `<p class="note">${esc(t('r_disclaimer'))}</p>`;
   return h;
 }
@@ -3511,6 +3523,8 @@ function act(a, el) {
     case 'simon': setSim(true); break;
     case 'wintool': setTool('window'); if (isNarrow()) $('#app').classList.remove('sheet'); toast(t('win_place'), 3000); break;
     case 'delwin': pushUndo(); P.building.windows = P.building.windows.filter(w => w.id !== el.dataset.wid); commit(); break;
+    case 'ventauto': { const B = P.building; pushUndo(); const D = ventApply(B); commit(); toast(t('vc_done', fmt(D.q), SYS && SYS.vent ? SYS.vent.dn : '–', SYS && SYS.vent ? fmt(SYS.vent.dpExt) : '–'), 6000); break; }
+    case 'ventcalc': ventCalcOpen(); break;
     case 'addfloor': {
       pushUndo(); const top = floors()[floors().length - 1]; let k = P.building.floors.length, id;
       do { id = 'F' + k++; } while (P.building.floors.some(f => f.id === id));
