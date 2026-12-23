@@ -1,32 +1,35 @@
-# OpenTGA für Windows: Installer und Updates
+# OpenTGA для Windows: OpenTGA.exe и обновления
 
-## Aufbau
-`desktop/` ist eine dünne Electron-Hülle um die Ein-Datei-App `OpenTGA.html`:
-- **Installer** `OpenTGA-Setup-X.Y.Z.exe` (NSIS): pro Benutzer, ohne Administratorrechte, Desktop- und Startmenü-Verknüpfung, Installationsordner wählbar. Projekte liegen im Browser-Speicher der App (`%APPDATA%\OpenTGA`) und bleiben bei Updates und Neuinstallation erhalten.
-- Die App wird unter einer festen Adresse `opentga://app/` geladen, deshalb ändert sich der Speicher weder bei Updates noch bei einem anderen Installationsordner.
-- **Schnelles Update (ca. 1 MB):** beim Start (4 s nach dem Fenster) und über *Hilfe → Nach Programm-Updates suchen* wird das neueste Release mit Tag `app-…` gesucht. Die Datei wird geladen, per SHA-256 geprüft, als `OpenTGA.html` im Datenordner abgelegt; die vorige Version bleibt als `OpenTGA.prev.html`. Danach fragt die App, ob sie neu laden soll.
-- **Installer-Update:** Tag `vX.Y.Z` baut einen neuen Installer; die App findet ihn, prüft SHA-512 aus `latest.yml` und startet ihn leise (`/S --updated --force-run`). Nötig nur, wenn sich die Hülle ändert (Fenster, Menü, Updater).
-- **Sicherheitsnetz:** *Hilfe → Auf mitgelieferte Version zurücksetzen* verwirft geladene Updates. Eine beschädigte oder ältere Datei wird automatisch ignoriert; nach einem Absturz der Seite fragt die App, ob sie neu lädt.
+## Что это
+Один файл `OpenTGA.exe` (около 8 МБ, Go, без зависимостей). Внутри вшита программа `OpenTGA.html`.
+- **Первый запуск**: файл копирует себя в `%LOCALAPPDATA%\Programs\OpenTGA`, создаёт ярлыки на рабочем столе и в меню «Пуск» и запускается оттуда. Права администратора не нужны.
+- **Окно**: программа открывается в отдельном окне Microsoft Edge (или Chrome) без адресной строки, с собственным профилем. Нужен Edge или Chrome, в Windows 10/11 Edge есть всегда.
+- **Проекты** хранятся в этом профиле (`%APPDATA%\OpenTGA\profile`) под адресом `http://127.0.0.1:47631`. Адрес фиксирован, поэтому проекты остаются при обновлениях. Делайте также экспорт проекта из программы как резервную копию.
+- Сервер слушает только `127.0.0.1`, обращения с чужих страниц отклоняются.
+- Программа закрывается сама после закрытия окна.
 
-## Privates Repository
-Das Repository ist privat, deshalb braucht die App einmalig ein GitHub-Token mit **nur Lesezugriff** (fine-grained token → Repository `OpenTGA` → *Contents: Read-only*). Eingabe: *Hilfe → Update-Zugang einrichten…*. Das Token wird mit dem Windows-Schlüsselspeicher verschlüsselt (`safeStorage`) abgelegt. Alternativ: Umgebungsvariable `OPENTGA_UPDATE_TOKEN`. Ohne Token läuft die App normal, nur die Updates fehlen (dann den Installer aus den Releases laden).
+## Обновления без переустановки
+Кнопка **⟳** в левом нижнем углу окна. Оранжевая точка на ней означает, что есть новая версия.
+1. Вы говорите мне в Claude, что исправить или добавить.
+2. Я правлю, проверяю тестами и публикую в репозиторий (ветка `dds-analogs`, файл `OpenTGA.html`).
+3. В программе: **⟳ → «Проверить обновления» → «Установить»**. Программа сама перезагрузится. (Проверка идёт и автоматически через 3 секунды после запуска.)
 
-## Veröffentlichen (macht normalerweise Claude)
-```
-python web/build.py                     # OpenTGA.html neu bauen
-git tag app-20261213.1 && git push origin app-20261213.1     # schnelles Update
-git tag v1.1.0         && git push origin v1.1.0             # neuer Installer
-```
-Der Workflow `release.yml` führt die Tests aus und legt das Release an (Fortschritt im Reiter *Actions*). Zähler `.N` pro Tag hochzählen. Ein Release kann auch im Browser angelegt werden (*Releases → Draft a new release*, Tag neu erstellen).
+Как это устроено: берётся последний коммит ветки, менявший `OpenTGA.html`; файл скачивается ровно по этому коммиту и проверяется по контрольной сумме git (blob sha). Если сумма не сходится или файл не похож на OpenTGA, он отбрасывается. Предыдущая версия лежит рядом (`OpenTGA.prev.html`).
+**«Вернуться к версии из программы»** отбрасывает все загруженные обновления. Повреждённый загруженный файл игнорируется автоматически. Новый `OpenTGA.exe`, собранный позже скачанного обновления, берёт верх.
 
-## Lokal ausprobieren
-```
-python web/build.py
-cd desktop && npm install && npm start      # Fenster mit Entwicklerversion
-npm run dist                                # Installer in desktop/dist (nur unter Windows)
-```
+### Доступ к приватному репозиторию (один раз)
+GitHub → Settings → Developer settings → Fine-grained tokens → Generate: репозиторий `OpenTGA`, право **Contents: Read-only**. Токен вставляется в окне обновления (⟳). Он хранится зашифрованным ключом Windows (DPAPI) в `%APPDATA%\OpenTGA\config.json`.
 
-## Grenzen
-- Der Installer ist **nicht signiert** (Code-Signing-Zertifikat kostet Geld): Windows SmartScreen zeigt beim ersten Start „Weitere Informationen → Trotzdem ausführen“.
-- Die Update-Prüfung braucht Internet; offline läuft die installierte Version unverändert.
-- Es gibt noch keinen macOS/Linux-Build.
+### Когда нужен новый exe
+Только если меняется сама оболочка (окно, установка, механизм обновления). Тогда я присылаю новый `OpenTGA.exe`: его достаточно запустить, он заменит установленный. Обычные правки программы идут через ⟳.
+
+## Удаление
+`OpenTGA.exe --uninstall` (из папки установки) убирает ярлыки и программу, проекты остаются в `%APPDATA%\OpenTGA`.
+
+## Сборка (делает Claude)
+`launcher/build.sh 1.0.0` → `launcher/dist/OpenTGA.exe`. Нужен только Go (кросс-компиляция под Windows). Тесты (`go test`) проверяют обновление, откат, защиту локального API и подмену файла.
+
+## Ограничения
+- Файл не подписан: при первом запуске Windows SmartScreen покажет «Weitere Informationen → Trotzdem ausführen», антивирус может отреагировать на незнакомый exe.
+- Для проверки обновлений нужен интернет, без него работает установленная версия.
+- Windows-часть (запуск окна, ярлыки, DPAPI) в среде разработки не запускалась, потому что здесь нет Windows. Проверены логика и сервер на Linux и компиляция под Windows.
