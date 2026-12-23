@@ -11,6 +11,8 @@ Für diese Werte wurde keine Quelle gefunden. Die Funktionen nehmen sie nur an, 
 | k-stahl | Heizung | Rauheit k neuer Stahlrohre | mm | 0,045 in web/src/calc.js |
 | k-kupfer | Heizung / Sanitär | Rauheit k von Kupfer- und Edelstahlrohr | mm | 0,0015 in web/src/calc.js |
 | k-wickelfalz | Lüftung | Rauheit k von Wickelfalzrohr | mm | 0,15 in web/src/vent.js |
+| luft-stoffwerte | Lüftung | Dichte und kinematische Viskosität der Luft bei 20 °C | kg/m³, m²/s | 1,2 kg/m³ und 1,51e-5 m²/s in web/src/vent.js |
+| wasser-dichte | Heizung / Sanitär | Dichte des Wassers bei Betriebstemperatur | kg/m³ | Formel in web/src/calc.js (waterAt) |
 | zeta-rohr | Heizung / Sanitär | Zeta-Werte von Bogen, T-Stück, Ventil je Hersteller | – | – |
 | zeta-kanal | Lüftung | Zeta-Werte von Bogen, T-Stück, Übergang (Lindab nennt nur Diagramme) | – | – |
 | v-kanal | Lüftung | Empfohlene Luftgeschwindigkeiten in Haupt-, Verteil- und Anschlussleitungen | m/s | – |

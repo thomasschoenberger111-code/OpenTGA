@@ -6,6 +6,8 @@
  { "id": "k-stahl", "thema": "Heizung", "frage": "Rauheit k neuer Stahlrohre", "im_programm": "0,045 in web/src/calc.js", "einheit": "mm", "wert": null, "quelle": null, "bestaetigt": false },
  { "id": "k-kupfer", "thema": "Heizung / Sanitär", "frage": "Rauheit k von Kupfer- und Edelstahlrohr", "im_programm": "0,0015 in web/src/calc.js", "einheit": "mm", "wert": null, "quelle": null, "bestaetigt": false },
  { "id": "k-wickelfalz", "thema": "Lüftung", "frage": "Rauheit k von Wickelfalzrohr", "im_programm": "0,15 in web/src/vent.js", "einheit": "mm", "wert": null, "quelle": null, "bestaetigt": false },
+ { "id": "luft-stoffwerte", "thema": "Lüftung", "frage": "Dichte und kinematische Viskosität der Luft bei 20 °C", "im_programm": "1,2 kg/m³ und 1,51e-5 m²/s in web/src/vent.js", "einheit": "kg/m³, m²/s", "wert": null, "quelle": null, "bestaetigt": false },
+ { "id": "wasser-dichte", "thema": "Heizung / Sanitär", "frage": "Dichte des Wassers bei Betriebstemperatur", "im_programm": "Formel in web/src/calc.js (waterAt)", "einheit": "kg/m³", "wert": null, "quelle": null, "bestaetigt": false },
  { "id": "zeta-rohr", "thema": "Heizung / Sanitär", "frage": "Zeta-Werte von Bogen, T-Stück, Ventil je Hersteller", "im_programm": null, "einheit": "–", "wert": null, "quelle": null, "bestaetigt": false },
  { "id": "zeta-kanal", "thema": "Lüftung", "frage": "Zeta-Werte von Bogen, T-Stück, Übergang (Lindab nennt nur Diagramme)", "im_programm": null, "einheit": "–", "wert": null, "quelle": null, "bestaetigt": false },
  { "id": "v-kanal", "thema": "Lüftung", "frage": "Empfohlene Luftgeschwindigkeiten in Haupt-, Verteil- und Anschlussleitungen", "im_programm": null, "einheit": "m/s", "wert": null, "quelle": null, "bestaetigt": false },
