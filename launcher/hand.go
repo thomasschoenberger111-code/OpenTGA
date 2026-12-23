@@ -58,6 +58,8 @@ type handMsg struct {
 	T float64        `json:"t"`
 	A float64        `json:"a"` // width / height of the camera picture
 	H [][][2]float64 `json:"h"`
+	S string         `json:"s,omitempty"` // state of the phone page without hand data: open, load, wait, err
+	E string         `json:"e,omitempty"` // error text of the phone
 }
 
 // receive accepts one message with at most two hands of 21 points and writes it again itself, nothing else gets through.
@@ -70,6 +72,15 @@ func (h *handHub) receive(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&m); err != nil || len(m.H) > 2 {
 		http.Error(w, "bad data", 400)
 		return
+	}
+	switch m.S {
+	case "", "open", "load", "wait", "err":
+	default:
+		http.Error(w, "bad data", 400)
+		return
+	}
+	if r := []rune(m.E); len(r) > 200 {
+		m.E = string(r[:200])
 	}
 	for _, p := range m.H {
 		if len(p) != 21 {
@@ -111,7 +122,11 @@ func handFile(w http.ResponseWriter, name string) {
 		}
 	}
 	w.Header().Set("Content-Type", ct)
-	w.Header().Set("Cache-Control", "private, max-age=3600")
+	if strings.HasPrefix(name, "hand") { // the large recognition files; pages and own scripts change with every version
+		w.Header().Set("Cache-Control", "private, max-age=86400")
+	} else {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	_, _ = w.Write(b)
 }
@@ -186,7 +201,27 @@ func handCert(dir string, ips []string) (tls.Certificate, error) {
 	return tls.X509KeyPair(b, b)
 }
 
-// start opens the page for the phone in the local network. The address contains a random key that is new every time.
+// handKey is the random part of the address. It is kept, so that the page on the phone connects again by itself after the
+// program or the hand control was closed.
+func handKey(dir string) (string, error) {
+	f := filepath.Join(dir, "hand-key.txt")
+	if b, err := os.ReadFile(f); err == nil {
+		if k, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(string(b))); err == nil && len(k) == 16 {
+			return strings.TrimSpace(string(b)), nil
+		}
+	}
+	k := make([]byte, 16)
+	if _, err := rand.Read(k); err != nil {
+		return "", err
+	}
+	s := base64.RawURLEncoding.EncodeToString(k)
+	if err := os.WriteFile(f, []byte(s), 0o600); err != nil {
+		log.Println("hand key:", err)
+	}
+	return s, nil
+}
+
+// start opens the page for the phone in the local network. The address contains a random key.
 func (h *handHub) start(dir string) ([]string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -201,13 +236,17 @@ func (h *handHub) start(dir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	k := make([]byte, 12)
-	if _, err := rand.Read(k); err != nil {
+	if h.token, err = handKey(dir); err != nil {
 		return nil, err
 	}
-	h.token = base64.RawURLEncoding.EncodeToString(k)
 	var ln net.Listener
-	for p := 47671; p < 47680; p++ {
+	for i := 0; i < 8; i++ { // the same port every time; a program that has just closed may still hold it for a moment
+		if ln, err = net.Listen("tcp4", ":47671"); err == nil {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	for p := 47672; err != nil && p < 47680; p++ {
 		if ln, err = net.Listen("tcp4", fmt.Sprintf(":%d", p)); err == nil {
 			break
 		}
@@ -279,11 +318,15 @@ func (s *Server) handAPI(mux *http.ServeMux, api func(bool, func(*http.Request) 
 		defer func() {
 			h.mu.Lock()
 			delete(h.subs, c)
-			last := len(h.subs) == 0
 			h.mu.Unlock()
-			if last {
-				h.stop() // no program window is listening any more
-			}
+			time.AfterFunc(20*time.Second, func() { // a short interruption must not cut off the phone
+				h.mu.Lock()
+				last := len(h.subs) == 0
+				h.mu.Unlock()
+				if last {
+					h.stop()
+				}
+			})
 		}()
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("Cache-Control", "no-store")

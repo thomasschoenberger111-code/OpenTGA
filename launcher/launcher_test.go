@@ -378,7 +378,8 @@ func TestHandLink(t *testing.T) {
 	h := newHandHub()
 	c := make(chan []byte, 2)
 	h.subs[c] = true
-	urls, err := h.start(t.TempDir())
+	dir := t.TempDir()
+	urls, err := h.start(dir)
 	if err != nil {
 		t.Skip("no network here:", err)
 	}
@@ -404,12 +405,16 @@ func TestHandLink(t *testing.T) {
 		h       bool
 		want    int
 	}{{"GET", urls[0], "", false, 200}, {"POST", urls[0] + "data", good, true, 204}, {"POST", urls[0] + "data", good, false, 403}, {"POST", urls[0] + "data", `{"h":[[[1,2]]]}`, true, 400},
-		{"POST", urls[0] + "data", `{"h":"x"}`, true, 400}, {"GET", base, "", false, 404}, {"GET", base + "wrong/", "", false, 404}, {"GET", base + "__otga/api/status", "", true, 404}, {"GET", urls[0] + "../launcher.log", "", false, 404}, {"GET", urls[0] + "hands.js", "", false, 200}} {
+		{"POST", urls[0] + "data", `{"h":"x"}`, true, 400}, {"POST", urls[0] + "data", `{"s":"load"}`, true, 204}, {"POST", urls[0] + "data", `{"s":"<b>"}`, true, 400}, {"GET", base, "", false, 404}, {"GET", base + "wrong/", "", false, 404}, {"GET", base + "__otga/api/status", "", true, 404}, {"GET", urls[0] + "../launcher.log", "", false, 404}, {"GET", urls[0] + "hands.js", "", false, 200}} {
 		if got := do(x.m, x.u, x.b, x.h); got != x.want {
 			t.Errorf("%s %s: %d, want %d", x.m, x.u, got, x.want)
 		}
 	}
-	if len(c) != 1 {
+	h.stop() // closed and opened again: the phone finds the same address
+	if again, err := h.start(dir); err != nil || again[0] != urls[0] {
+		t.Fatal("address changed", err, urls, again)
+	}
+	if len(c) != 2 {
 		t.Fatal("messages", len(c))
 	}
 }
