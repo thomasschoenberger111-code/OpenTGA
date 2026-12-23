@@ -1,0 +1,22 @@
+const test = require('node:test'), assert = require('node:assert/strict'), S = require('../src/sanitaer.js'), { WertFehlt } = require('../src/daten.js');
+const nah = (a, b, e) => assert.ok(Math.abs(a - b) <= e, `${a} statt ${b}`);
+// flows printed on the riser diagram of a real school building, sections from the far end; what every section adds [l/s]
+const STRANG_OG = [[0.67, 0.42], [0.30, 0.52], [0.30, 0.60], [0.30, 0.67], [0.13, 0.69], [0.13, 0.72], [0.13, 0.74], [0.13, 0.76], [0.13, 0.79], [0.13, 0.81], [0.13, 0.83], [0.07, 0.84], [0.07, 0.85], [0.30, 0.89], [0.07, 0.90], [0.07, 0.91], [0.14, 0.93]];
+const STRANG_EG = [[0.60, 0.40], [0.30, 0.50], [0.07, 0.52], [0.30, 0.60], [0.30, 0.67], [0.13, 0.69], [0.13, 0.72], [0.13, 0.74], [0.13, 0.76], [0.13, 0.79], [0.13, 0.81], [0.07, 0.82], [0.07, 0.83]];
+test('peak flow: all 30 sections of two real risers to 0.01 l/s (PLAN-2021)', () => { let n = 0; for (const R of [STRANG_OG, STRANG_EG]) { let s = 0; for (const [d, soll] of R) { s += d; nah(S.spitzendurchfluss(s, 'schule', 0.3).VS, soll, 0.0056); n++; } } assert.equal(n, 30); });
+test('units: bath with tub and basin 0.22, tub and WC 0.28 l/s (SHK-BSP, example 1)', () => { nah(S.nutzungseinheit([0.15, 0.07]).VS, 0.22, 1e-9); nah(S.nutzungseinheit([0.15, 0.13, 0.07, 0.07]).VS, 0.28, 1e-9); });
+test('two units: the smaller of sum and formula (SHK-BSP, example 2: 0.32 / 0.25 and 0.38 / 0.29)', () => {
+  const f = S.spitzendurchfluss(0.32, 'wohnen', 0.15); nah(f.formel, 0.25, 0.005); nah(S.spitzendurchfluss(0.38, 'wohnen', 0.15).formel, 0.29, 0.005); const z = S.zweiEinheiten([0.15, 0.07], [0.10], 'wohnen'); nah(z.summe, 0.32, 1e-9); nah(z.VS, 0.25, 0.005);
+});
+test('peak flow is never above the sum and never below the largest outlet', () => { assert.equal(S.spitzendurchfluss(0.07, 'schule', 0.07).VS, 0.07); assert.equal(S.spitzendurchfluss(0.30, 'schule', 0.30).VS, 0.30); assert.equal(S.spitzendurchfluss(0, 'wohnen').VS, 0); assert.throws(() => S.spitzendurchfluss(0.1, 'wohnen', 0.3)); assert.throws(() => S.spitzendurchfluss(1, 'kirche')); });
+test('outlets are counted for cold and hot water', () => { const L = [{ art: 'waschtisch', anzahl: 2 }, { art: 'wc-spk', anzahl: 3 }]; nah(S.durchfluesse(L).vr.reduce((a, b) => a + b), 0.53, 1e-9); nah(S.durchfluesse(L, 'warm').vr.reduce((a, b) => a + b), 0.14, 1e-9); assert.throws(() => S.durchfluesse([{ art: 'springbrunnen' }])); });
+test('house connection: 2 m/s from the source, other sections need a given limit', () => { const r = S.trinkwasserRohr({ q: 1.66, reihe: 'edelstahl-press', abschnitt: 'hausanschluss' }); assert.equal(r.teil.bezeichnung, '42x1,5'); nah(r.v, 1.39, 0.005); // 35x1,5 would run at 2.06 m/s
+  assert.throws(() => S.trinkwasserRohr({ q: 0.5, reihe: 'edelstahl-press' }), WertFehlt); });
+test('stack of the example: ΣDU 7.6, formula 1.4, counted 2.0 l/s, DN 70 by flow, DN 80 because of the WCs (SBZ-SW-2008, S. 7–8)', () => {
+  const r = S.fallleitung([{ art: 'waschtisch', anzahl: 4 }, { art: 'wc-6', anzahl: 2 }, { art: 'dusche-m', anzahl: 2 }], 'unreg', { innenradius: true }); nah(r.sum, 7.6, 1e-9); nah(r.formel, 1.38, 0.005); assert.equal(r.Qww, 2.0); assert.equal(r.dnRechnerisch, 70); assert.equal(r.dn, 80);
+});
+test('ground pipe: ΣDU 28.2 gives 2.65 l/s (S. 9), ΣDU 73.1 gives 4.28 l/s as printed on the ground plan (PLAN-2021; the outlets here only add up to that sum)', () => { nah(0.5 * Math.sqrt(28.2), 2.655, 0.001); const L = [{ art: 'wc-6', anzahl: 36 }, { art: 'waschtisch', anzahl: 1 }, { art: 'dusche-o', anzahl: 1 }]; const r = S.schmutzwasserabfluss(L, 'unreg'); nah(r.sum, 73.1, 1e-9); nah(r.Qww, 4.28, 0.006); });
+test('collecting branch: bidet and basin, 3 m, DN 50 (S. 7); limits ask for ventilation', () => {
+  assert.equal(S.sammelanschluss([{ art: 'waschtisch', anzahl: 2 }], 'unreg', { laenge: 3, hoehe: 0.7 }).dn, 50); assert.equal(S.sammelanschluss([{ art: 'wc-6', anzahl: 1 }, { art: 'waschtisch', anzahl: 1 }], 'unreg', { laenge: 3 }).dn, 80); assert.equal(S.sammelanschluss([{ art: 'wc-6', anzahl: 3 }], 'unreg', { laenge: 3 }).dn, 100);
+  assert.equal(S.sammelanschluss([{ art: 'wc-9', anzahl: 1 }], 'unreg', { laenge: 3 }).dn, 100); const v = S.sammelanschluss([{ art: 'waschtisch', anzahl: 2 }], 'unreg', { laenge: 5 }); assert.notEqual(v.dn, 50); assert.equal(S.sammelanschluss([{ art: 'waschtisch', anzahl: 2 }], 'unreg', { laenge: 3, boegen: 4 }).belueftungNoetig, true); assert.equal(S.sammelanschluss([{ art: 'wc-6', anzahl: 20 }], 'unreg', { laenge: 3 }).dn, null);
+});
