@@ -30,3 +30,6 @@ func browseFolder(initial string) string        { return "" }
 func confirm(title, text string) bool           { return true }
 func doUninstall(dir string)                    { log.Println("uninstall", dir) }
 func showMessage(title, text string)            { log.Println(title+":", text) }
+
+// the native (WinForms) wizard exists only on Windows; elsewhere the browser wizard is used
+func runNativeWizard(port int, quit <-chan struct{}) bool { return false }

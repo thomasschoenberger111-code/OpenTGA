@@ -273,6 +273,10 @@ func runSetup() {
 	s.port = ln.Addr().(*net.TCPAddr).Port
 	hs := &http.Server{Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = hs.Serve(ln) }()
+	if runNativeWizard(s.port, s.quit) { // normal Windows window
+		return
+	}
+	log.Println("natives Setup-Fenster nicht möglich, benutze das Browserfenster") // fallback: wizard page in an Edge/Chrome app window
 	profile := filepath.Join(os.TempDir(), "OpenTGA-Setup-profile")
 	defer os.RemoveAll(profile)
 	wait, err := launchApp(fmt.Sprintf("http://127.0.0.1:%d/", s.port), profile, "780,560")
