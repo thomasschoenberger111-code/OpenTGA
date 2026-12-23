@@ -80,3 +80,8 @@ test('understands direction and kind of movement from following the model', () =
 test('a hand that does something else is not taken for a gesture', () => {
   const yaw = sn(3500, .8); assert.equal(understand('rotate', [part(7000, { yaw }, () => [flat(.6, .5)])]).error, 'follow'); assert.equal(understand('zoom', [part(7000, { zoom: yaw }, () => [])]).error, 'few');
 });
+
+test('the hands drawn in the guide are recognised as what they show', () => {
+  const { POSE } = require('./guide.js'), S = k => shape(POSE[k].map(([x, y]) => [.6 + x * .15, .5 + y * .15]));
+  assert.ok(S('fist').fist); assert.ok(!S('pinch').fist && S('pinch').pinch < .3); assert.ok(!S('open').fist && S('open').pinch > .45);
+});

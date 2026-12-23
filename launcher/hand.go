@@ -30,7 +30,7 @@ import (
 // Hand control: a phone (or the camera of this computer) recognises the hands and sends only the 21 hand points.
 // The network part runs only while the user has the hand control switched on. It accepts hand points and nothing else.
 
-//go:embed hand/cam.html hand/gesture.js hand/hands.js hand/hands.binarypb hand/hand_landmark_lite.tflite hand/hands_solution_packed_assets.data hand/hands_solution_packed_assets_loader.js hand/hands_solution_simd_wasm_bin.js hand/hands_solution_simd_wasm_bin.wasm hand/qrcode.js hand/LICENSE-mediapipe.txt
+//go:embed hand/cam.html hand/gesture.js hand/guide.js hand/hands.js hand/hands.binarypb hand/hand_landmark_lite.tflite hand/hands_solution_packed_assets.data hand/hands_solution_packed_assets_loader.js hand/hands_solution_simd_wasm_bin.js hand/hands_solution_simd_wasm_bin.wasm hand/qrcode.js hand/LICENSE-mediapipe.txt
 var handFS embed.FS
 
 type handHub struct {
